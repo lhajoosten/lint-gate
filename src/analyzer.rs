@@ -228,7 +228,7 @@ fn register_callable(
             rule,
             identity: identity.clone(),
             name: identity.scope.last().expect("callable scope").name.clone(),
-            range: node.range().into(),
+            range: callable_range(node, identity.language),
             score: if rule == Rule::CallableLines {
                 callable_lines(node, identity.language, source)
             } else {
@@ -263,6 +263,23 @@ fn collect_finally(
             message: "Control flow leaving finally can suppress an exception or override an earlier return.",
         });
     }
+}
+
+// Orchard attaches Rust attributes to function nodes; preserve the previous
+// report range, which started at the declaration following those attributes.
+fn callable_range(node: Node<'_>, language: Language) -> crate::model::Range {
+    let mut range = node.range();
+    if language == Language::Rust && node.kind() == "function_item" {
+        let mut cursor = node.walk();
+        if let Some(start) = node
+            .children(&mut cursor)
+            .find(|child| child.kind() != "attributes" && !child.is_extra())
+        {
+            range.start_byte = start.start_byte();
+            range.start_point = start.start_position();
+        }
+    }
+    range.into()
 }
 
 // Only tokens in the body belong to this callable; nested callables own their bodies.
