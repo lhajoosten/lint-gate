@@ -255,3 +255,33 @@ fn mixed_language_action_report_only() {
             .contains("callable lines")
     );
 }
+
+#[test]
+fn rust_attributes_do_not_change_callable_range_or_body_lines() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(
+        dir.path().join(".lint-action.json"),
+        json!({"mode":"report-only", "limits":{"rust":1}, "callable_line_limits":{"rust":1}})
+            .to_string(),
+    )
+    .unwrap();
+    fs::write(dir.path().join("attributed.rs"), "#[cfg(test)]\n#[allow(dead_code)]\n// documentation\npub fn outer(flag: bool) {\n    #[allow(dead_code)]\n    fn inner() {\n        let a = 1;\n        let b = 2;\n    }\n    if flag { inner(); }\n    let value = 1;\n}\n").unwrap();
+    let (status, report) = run(dir.path(), &["scan"]);
+    assert_eq!(status, 0, "{report}");
+    let findings = report["findings"].as_array().unwrap();
+    let outer: Vec<_> = findings.iter().filter(|f| f["name"] == "outer").collect();
+    assert_eq!(outer.len(), 2, "{report}");
+    for item in &outer {
+        assert_eq!(item["range"]["start"], json!({"line":4, "column":1}));
+    }
+    assert_eq!(
+        outer
+            .iter()
+            .find(|f| f["rule"] == "callable-lines")
+            .unwrap()["score"],
+        2
+    );
+    let inner = findings.iter().find(|f| f["name"] == "inner").unwrap();
+    assert_eq!(inner["range"]["start"], json!({"line":6, "column":5}));
+    assert_eq!(inner["score"], 2);
+}
