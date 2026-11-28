@@ -5,7 +5,7 @@ The opt-in Action input `timing-file` writes startup and gate durations in nanos
 Build with `cargo +1.88.0 build --locked --release`. Set `corpus` to the path of a clean Rolling Release checkout at commit `8c4ff5a195dc2b757760d59db1298e4358cbe378`, then run from Lint Gate:
 
 ```sh
-python3 benchmarks/timing/run.py --cli "$PWD/target/release/lint-gate" --root "$corpus" --complexity-policy benchmarks/timing/complexity.json --duplication-policy benchmarks/timing/duplication.json --repeat 5 --output /tmp/lint-gate-timings.json
+python3 benchmarks/timing/run.py --cli "$PWD/target/release/lint-gate" --root "$corpus" --complexity-policy benchmarks/timing/complexity.json --duplication-policy benchmarks/timing/duplication.json --analyzer-revision "$(git rev-parse HEAD)" --repeat 5 --output /tmp/lint-gate-timings.json
 ```
 
 Optionally pass `--reference-cli /absolute/path` to require identical reports, diagnostics and status from an older compatible scanner. Every sample compares timed and untimed structured output, stderr and exit status. Each invocation starts a fresh process; the harness does not flush operating-system caches. It records revision, dirty state, executable and policy hashes, runner details, rule configuration, selected file counts, samples and medians/ranges; compare measurements only on equivalent runner classes and inputs. Timed and untimed measurements run consecutively, so cache effects and noise can affect apparent instrumentation overhead.

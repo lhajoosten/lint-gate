@@ -43,7 +43,7 @@ jobs:
             --cli "$RUNNER_TEMP/lint-gate-build/release/lint-gate" --root "$GITHUB_WORKSPACE/timing-corpus" \
             --complexity-policy benchmarks/timing/complexity.json \
             --duplication-policy benchmarks/timing/duplication.json \
-            --repeat 5 --output "$RUNNER_TEMP/lint-gate-timing/samples.json"
+            --analyzer-revision "$GITHUB_SHA" --repeat 5 --output "$RUNNER_TEMP/lint-gate-timing/samples.json"
       - name: Record source-build reference
         id: reference
         run: |

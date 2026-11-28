@@ -19,6 +19,8 @@ p.add_argument('--duplication-policy', required=True, type=Path)
 p.add_argument('--reference-cli', type=Path, help='optional compatible earlier scanner')
 p.add_argument('--repeat', type=int, default=5)
 p.add_argument('--output', required=True, type=Path)
+p.add_argument('--analyzer-revision', required=True, help='Git revision used to build --cli')
+p.add_argument('--rust-toolchain', default='1.88.0', help='Rustup toolchain used to build --cli')
 a = p.parse_args()
 if a.repeat < 1:
     p.error('--repeat must be positive')
@@ -44,7 +46,35 @@ def run(cli, policy, timing):
     elapsed = time.perf_counter_ns() - start
     return (result.returncode, json.loads(result.stdout), result.stderr.decode()), elapsed
 
-result = {'format_version': 1, 'runner': {'os': platform.platform(), 'architecture': platform.machine(), 'processor': platform.processor() or next((line.split(':', 1)[1].strip() for line in Path('/proc/cpuinfo').read_text().splitlines() if line.startswith('model name')), '') if Path('/proc/cpuinfo').exists() else platform.processor(), 'python': platform.python_version()}, 'revision': git('rev-parse', 'HEAD'), 'dirty': bool(git('status', '--porcelain')), 'git_status': git('status', '--porcelain'), 'rustc': command('rustc', '--version').stdout.decode().strip(), 'cli_sha256': digest(a.cli), 'cache_state': 'first sample process-cold; subsequent process-cold and filesystem-warm; no cache eviction', 'cases': {}}
+def processor():
+    cpuinfo = Path('/proc/cpuinfo')
+    if cpuinfo.is_file():
+        for line in cpuinfo.read_text().splitlines():
+            if line.startswith('model name'):
+                return line.split(':', 1)[1].strip()
+    return platform.processor()
+
+rustc = command('rustup', 'run', a.rust_toolchain, 'rustc', '--version')
+if rustc.returncode != 0:
+    raise SystemExit(rustc.stderr.decode().strip())
+
+result = {
+    'format_version': 1,
+    'runner': {
+        'os': platform.platform(),
+        'architecture': platform.machine(),
+        'processor': processor(),
+        'python': platform.python_version(),
+    },
+    'analyzer_revision': a.analyzer_revision,
+    'revision': git('rev-parse', 'HEAD'),
+    'dirty': bool(git('status', '--porcelain')),
+    'git_status': git('status', '--porcelain'),
+    'rustc': rustc.stdout.decode().strip(),
+    'cli_sha256': digest(a.cli),
+    'cache_state': 'fresh process per sample, no filesystem cache eviction',
+    'cases': {},
+}
 with tempfile.TemporaryDirectory() as temp:
     for name, policy in [('complexity', a.complexity_policy.resolve()), ('duplication', a.duplication_policy.resolve())]:
         samples = []
