@@ -1,129 +1,87 @@
 {
   "schema": 1,
-  "producer": "3d8396d8b20db120b44a97d4e917dfe6e8d80760",
+  "producer": "374cd9c43636af7a4529e57a9915da025d96cf49",
   "publishImage": false,
   "repository": "lhajoosten/lint-gate",
   "branch": "main",
-  "baseline": "6428fafe869e14013fecec735374053f408ca452",
-  "source": "80d14491f6d6501cf709f4fbae78ec8d2880a5ce",
-  "previousVersion": "0.1.1",
+  "baseline": "97e2e519ec909fba3b4f32e9b53cd55a2592085a",
+  "source": "bb0a859e12243fed2493ec57b45f79a9ec916a6f",
+  "previousVersion": "0.2.0",
   "changes": [
     {
-      "number": 27,
-      "title": "docs: add a Lint Gate banner to the README",
+      "number": 63,
+      "title": "feat(rules): flag empty catch-all handlers",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 31,
-      "title": "feat(pr-feedback): publish advisory Lint Gate checks with a GitHub App",
+      "number": 64,
+      "title": "feat(cli): preview policy and baseline changes",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 32,
-      "title": "ci(release): verify tagged releases for GitHub Marketplace",
+      "number": 66,
+      "title": "ci(release): make pull request release context optional",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 34,
-      "title": "feat(policy): configure per-rule severity",
+      "number": 67,
+      "title": "docs(github): track the pull request template",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 35,
-      "title": "ci(lint-gate): restore the App pilot with a pinned reusable scanner",
+      "number": 68,
+      "title": "feat(rules): add opt-in callable body line limits",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 36,
-      "title": "feat: propose safe baseline reductions",
+      "number": 69,
+      "title": "feat(rules): add opt-in Python cognitive complexity",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 39,
-      "title": "test: cover interacting syntax in CLI fixtures",
+      "number": 70,
+      "title": "feat(coverage): gate changed lines using consumer LCOV",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 40,
-      "title": "feat(report): compare lint findings across pull requests",
+      "number": 71,
+      "title": "fix(rust): parse borrows of variables named raw",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 41,
-      "title": "ci(release): validate Conventional Commit PR titles",
+      "number": 72,
+      "title": "perf(ci): measure startup and rehearse a verified binary",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 42,
-      "title": "feat(pr-feedback): publish severity-aware review conversations",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 44,
-      "title": "refactor(github): port GitHub tooling to Rust",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 45,
-      "title": "fix(github): enable blocking lint conversations",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 58,
-      "title": "fix(github): reconcile denied review-thread resolutions",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 59,
-      "title": "feat(rules): flag control flow that exits finally blocks",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 60,
-      "title": "test(duplication): benchmark exact pairs on pinned and repetitive inputs",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 61,
-      "title": "feat(cli): add actionable terminal scan reports",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 62,
-      "title": "ci(release): prepare the Rolling Release v0.10.0 cutover",
+      "number": 73,
+      "title": "fix(ci): use Rolling Release v0.10.1",
       "author": "lhajoosten",
       "requiredAction": null
     }
   ],
-  "version": "0.2.0",
+  "version": "0.3.0",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "2d1d9bfb62191a155f6ce6b8bf26622c2f6ecccd4a1b86765c2b4b977edc282a"
+      "sha256": "f5815704e478d127903e5a5240980a1aa6e5ec921855d645e781b8577b448386"
     },
     {
       "path": "Cargo.lock",
-      "sha256": "5fb227af0cf04fcb0bbfd5742dfe3b2dbb855399c2218e741cb5249ec7c5857b"
+      "sha256": "cd98429342fcff1c7e2803a3d5a38048eeabab1506024b8650437000313af576"
     },
     {
       "path": "Cargo.toml",
-      "sha256": "5a343569bad6d02d72a729f6e59b9d34554e18b352f000f49a6657da4fecb589"
+      "sha256": "f9bd043f2c5887d1464107e8552ef79c9fe566188595e3617737f6161b9d4658"
     }
   ]
 }

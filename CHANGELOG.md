@@ -2,6 +2,32 @@
 
 <!-- release-log:pending:v1 sha256:62e6a04c819cc7ae795011be4b388124f6df6f4b358ea5d2b73abef9f14c1341 -->
 
+## v0.3.0
+
+### ✨ Features
+
+- flag empty catch-all handlers ([#63](https://github.com/lhajoosten/lint-gate/pull/63)) by [@lhajoosten](https://github.com/lhajoosten)
+- preview policy and baseline changes ([#64](https://github.com/lhajoosten/lint-gate/pull/64)) by [@lhajoosten](https://github.com/lhajoosten)
+- add opt-in callable body line limits ([#68](https://github.com/lhajoosten/lint-gate/pull/68)) by [@lhajoosten](https://github.com/lhajoosten)
+- add opt-in Python cognitive complexity ([#69](https://github.com/lhajoosten/lint-gate/pull/69)) by [@lhajoosten](https://github.com/lhajoosten)
+- gate changed lines using consumer LCOV ([#70](https://github.com/lhajoosten/lint-gate/pull/70)) by [@lhajoosten](https://github.com/lhajoosten)
+
+### 🐛 Fixes
+
+- parse borrows of variables named raw ([#71](https://github.com/lhajoosten/lint-gate/pull/71)) by [@lhajoosten](https://github.com/lhajoosten)
+- measure startup and rehearse a verified binary ([#72](https://github.com/lhajoosten/lint-gate/pull/72)) by [@lhajoosten](https://github.com/lhajoosten)
+- use Rolling Release v0.10.1 ([#73](https://github.com/lhajoosten/lint-gate/pull/73)) by [@lhajoosten](https://github.com/lhajoosten)
+
+### 📚 Documentation
+
+- track the pull request template ([#67](https://github.com/lhajoosten/lint-gate/pull/67)) by [@lhajoosten](https://github.com/lhajoosten)
+
+### 🔧 Internal maintenance
+
+- make pull request release context optional ([#66](https://github.com/lhajoosten/lint-gate/pull/66)) by [@lhajoosten](https://github.com/lhajoosten)
+
+[Full changelog v0.2.0...v0.3.0](https://github.com/lhajoosten/lint-gate/compare/v0.2.0...v0.3.0)
+
 ## v0.2.0
 
 ### ✨ Features
