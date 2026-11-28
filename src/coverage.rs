@@ -373,11 +373,13 @@ fn source_diff(
             "--no-ext-diff",
             "--no-textconv",
             "--unified=0",
+            "--inter-hunk-context=0",
             "--no-color",
             "--",
         ])
         .arg(&before)
         .arg(&after)
+        .env_remove("GIT_DIFF_OPTS")
         .env("GIT_EXTERNAL_DIFF", "")
         .env("GIT_CONFIG_NOSYSTEM", "1")
         .output()

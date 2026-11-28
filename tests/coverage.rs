@@ -177,3 +177,53 @@ fn literal_git_paths_and_zero_instrumented_changes() {
     assert_eq!(code, 0, "{report}");
     assert_eq!(report["status"], "not_applicable");
 }
+
+#[test]
+fn configured_diff_context_does_not_count_unchanged_lines() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    git(root, &["init", "-q"]);
+    git(root, &["config", "user.name", "Test"]);
+    git(root, &["config", "user.email", "test@example.com"]);
+    fs::write(
+        root.join(".lint-gate-coverage.json"),
+        r#"{"mode":"strict","minimum":50,"include":["*.rs"]}"#,
+    )
+    .unwrap();
+    fs::write(root.join("main.rs"), "old1\na\nb\nc\nold5\n").unwrap();
+    git(root, &["add", "."]);
+    git(root, &["commit", "-qm", "base"]);
+    let base = git(root, &["rev-parse", "HEAD"]);
+    fs::write(root.join("main.rs"), "new1\na\nb\nc\nnew5\n").unwrap();
+    git(root, &["commit", "-qam", "candidate"]);
+    let candidate = git(root, &["rev-parse", "HEAD"]);
+    let trace = root.join("trace.lcov");
+    fs::write(
+        &trace,
+        "SF:main.rs\nDA:1,0\nDA:2,1\nDA:3,1\nDA:4,1\nDA:5,0\nend_of_record\n",
+    )
+    .unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_lint-gate"))
+        .args(["coverage", "--root"])
+        .arg(root)
+        .args([
+            "--base",
+            &base,
+            "--candidate",
+            &candidate,
+            "--evidence-revision",
+            &candidate,
+            "--lcov",
+        ])
+        .arg(trace)
+        .env("GIT_CONFIG_COUNT", "1")
+        .env("GIT_CONFIG_KEY_0", "diff.interHunkContext")
+        .env("GIT_CONFIG_VALUE_0", "3")
+        .env("GIT_DIFF_OPTS", "--unified=3")
+        .output()
+        .unwrap();
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(output.status.code(), Some(1), "{report}");
+    assert_eq!(report["covered"], 0);
+    assert_eq!(report["total"], 2);
+}
