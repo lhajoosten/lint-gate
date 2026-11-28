@@ -2,7 +2,7 @@
 
 <img width="2172" height="724" alt="image" src="https://github.com/user-attachments/assets/ce155939-1d71-4150-8afa-b5ba263b1e34" />
 
-A Tree-sitter CLI and composite GitHub Action for cyclomatic complexity in Rust, TypeScript, TSX, and Python, and cognitive complexity and opt-in source duplication in TypeScript and TSX. The CLI and Action use the same parser, scoring contract, and policy.
+A Tree-sitter CLI and composite GitHub Action for cyclomatic complexity in Rust, TypeScript, TSX, and Python, opt-in callable body line limits in those languages, cognitive complexity in TypeScript, TSX, and opt-in Python, and opt-in source duplication in TypeScript and TSX. The CLI and Action use the same parser, scoring contract, and policy.
 
 ## Run locally
 
@@ -30,7 +30,9 @@ Create `.lint-action.json` at the source root. This example reports findings wit
 }
 ```
 
-Both complexity rules default to a limit of **12**. Omitting `limits` enables cyclomatic complexity in all supported languages. If supplied, `limits` selects the enabled languages and gives their cyclomatic limits. Cognitive complexity runs for enabled TypeScript and TSX. Set `cognitive_limits` to override either cognitive limit independently.
+Optionally set `"callable_line_limits": {"rust": 50, "typescript": 50, "tsx": 50, "python": 50}` to report long callable bodies; this map independently selects languages and has no default. See the [counting contract](docs/rules/callable-lines.md) before choosing limits.
+
+Both complexity rules default to a limit of **12**. Omitting `limits` enables cyclomatic complexity in all supported languages. If supplied, `limits` selects the enabled languages and gives their cyclomatic limits. Cognitive complexity runs for enabled TypeScript and TSX. Set `cognitive_limits` to override either cognitive limit independently. To enable Python cognitive complexity, set `cognitive_limits.python` alongside `limits.python`; omitting it leaves Python cognitive analysis disabled.
 
 Set `severities` to override enforcement per stable rule ID. `pass` disables the rule, `warn` reports findings without blocking or using baseline exceptions, and `error` follows the configured mode. Missing entries retain the existing mode behavior, and severity does not enable a rule that is otherwise inactive.
 
@@ -55,6 +57,8 @@ TypeScript uses limits 10 and 15 in this example. TSX uses 12 for both rules. Se
 To compare TypeScript and TSX for source duplication, add `"duplication": {}` to the policy. It uses a minimum of 50 shared syntax tokens by default. See the [source duplication rule](docs/rules/source-duplication.md) for matching and rollout details.
 
 Set `"finally_exit": true` to report `return`, `break`, or `continue` when the statement leaves a `finally` block in TypeScript, TSX or Python. Start with `"severities": {"finally-exit": "warn"}` to review existing findings. Each finding points at the transfer and explains which pending outcome it can discard. [Finally exit rule](docs/rules/finally-exit.md)
+
+Set `"empty_handler": true` to report empty TypeScript/TSX catches and Python bare or `Exception` handlers containing only `pass` or `...`. Findings are advisory by default; opt into enforcement with `"severities": {"empty-handler": "error"}`. [Empty exception handler rule](docs/rules/empty-handler.md)
 
 Use `--config /path/to/policy.json` to select another policy. To scan specific files or directories within the configured selection, pass their root-relative paths after `--`.
 
@@ -142,13 +146,31 @@ Comparison uses the policy and baseline from the base directory for both scans. 
 
 The Actions summary shows new and worsened findings before improvements, fixes, and removals. It counts unchanged findings and displays both locations of each duplicate. The full candidate report remains available through the Action's `report` output. The composite Action labels a clean candidate checkout with its HEAD SHA. A checkout with local changes still uses the working tree for the gate.
 
+### Preview policy changes
+
+Use `policy-preview` to evaluate the same candidate tree with an explicitly trusted policy and baseline and a proposed pair. For example, after preparing proposed files in the candidate tree:
+
+```sh
+lint-gate policy-preview --root ./candidate \
+  --base-config ./trusted/.lint-action.json \
+  --base-baseline ./trusted/.lint-action-baseline.json \
+  --proposed-config ./candidate/.lint-action.json \
+  --proposed-baseline ./candidate/.lint-action-baseline.json
+```
+
+For example, a callable with score 3 and a trusted limit of 3 passes; lowering the proposed limit to 2 reports it as newly blocking, with `base_limit: 3`, `proposed_limit: 2`, `base_outcome: "not_reported"`, and `proposed_outcome: "blocking"`.
+
+The JSON output includes each side's gate outcome and findings, paired changes with both limits and outcomes, and per-rule coverage changes for analyzed files. For example, `waiver_gained` identifies a blocking finding covered by the proposed baseline; `error_to_warn` highlights a severity downgrade. `coverage_dropped` means the proposed policy no longer selects the finding's path or rule; `no_longer_reported` can instead reflect a changed threshold and does not mean source was fixed. Duplication is paired by both exact occurrence ranges. The command only reads files and returns 0 for a complete advisory preview, even if a side blocks. It returns 2 with side-specific diagnostics and no change claims when either evaluation is incomplete, including malformed baselines and empty source selections. Both baseline files are required even outside baseline mode.
+
+This preview does not replace the normal PR gate: run `compare` with the trusted base policy and baseline to determine whether the candidate passes.
+
 ## Report contract
 
 `scan` writes JSON with `format_version: 2`, `scoring_version`, `mode`, file counts, `findings`, and `diagnostics`. Scored findings include a stable rule ID, severity, score, limit, and disposition (`reported`, `baselined`, or `blocking`). Locations use one-based lines and UTF-8 byte columns, with an exclusive end. Findings are sorted by the first occurrence's path and start position, then by rule. Complexity findings retain the source path, language, callable name, scope, and range. Cognitive findings include the scoring contributions. Duplication findings carry two locations in `occurrences`, and `limit` is an inclusive minimum. Diagnostics have distinct types for configuration, baseline, path, source reads, encoding, file size, parser errors, empty scans, and the duplication analysis budget.
 
 `compare` adds a `comparison` object with its own `format_version: 1`, the base and candidate revisions when supplied, and a coverage status. A complete comparison includes an `unchanged` count and an ordered `changes` list. Each change has a category, match status, rule, limit, and previous and current observations when available. Observations include scores, locations, and enforcement disposition. A passing score has a null disposition. A callable crossing the limit is `new`, a callable returning to the limit or below is `fixed`, and a finding without a trusted counterpart is listed as `new` or `removed`. Ambiguous entries are marked and sorted after other entries within their category. Changes between two passing scores are omitted.
 
-Enabling `finally_exit` selects report format 3 and comparison format 2. Existing scored findings retain their fields. A `finally-exit` finding carries the statement location, transfer kind and explanation. Its finding and comparison observations omit numeric measurements. Repositories using the GitHub App should upgrade their publisher before enabling the rule in the scanner policy.
+Enabling `finally_exit` or `empty_handler` selects report format 3 and comparison format 2. Existing scored findings retain their fields. A `finally-exit` finding carries the statement location, transfer kind and explanation. Its finding and comparison observations omit numeric measurements. Repositories using the GitHub App should upgrade their publisher before enabling the rule in the scanner policy.
 
 When analysis is incomplete, the comparison reports `unavailable` with a reason and any base diagnostics. With an explicit trusted `--config`, you can omit `--base-root` and still receive the full candidate report. The exit code always reflects the candidate gate.
 

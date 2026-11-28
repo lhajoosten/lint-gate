@@ -363,6 +363,124 @@ fn compare_finally_exits_under_base_policy() {
 }
 
 #[test]
+fn empty_handler_contract_and_waivers() {
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path();
+    let tools = common::without_python();
+    fs::write(
+        dir.join(".lint-action.json"),
+        r#"{"mode":"strict","limits":{},"empty_handler":true}"#,
+    )
+    .unwrap();
+    fs::write(
+        dir.join("file.py"),
+        r#"try: run()
+except: pass
+try: run()
+except Exception: ...
+try: run()
+except FileNotFoundError: pass
+try: run()
+except Exception: raise
+try: run()
+except Exception: retry()
+try: run()
+except* Exception: pass
+try: run()
+except Exception:
+    # lint-gate: allow empty-handler -- expected absence
+    pass
+try: run()
+except Exception:
+    # lint-gate: allow empty-handler --
+    pass
+# lint-gate: allow empty-handler -- outside
+try: run()
+except Exception: pass
+try: run()
+except Exception:
+# lint-gate: allow empty-handler -- outside suite
+    pass
+try: run()
+except Exception as error: pass
+"#,
+    )
+    .unwrap();
+    fs::write(dir.join("file.ts"), r#"try { run() } catch (e) {} try { run() } catch (e) { /* lint-gate: allow empty-handler -- expected */ }
+try { run() } catch (e) { // lint-gate: allow empty-handler --
+}
+// lint-gate: allow empty-handler -- outside
+try { run() } catch (e) { /* harmless */ }
+try { run() } catch (e) { throw e }
+try { run() } catch (e) { const x = "lint-gate: allow empty-handler -- reason"; }
+"#).unwrap();
+    fs::write(dir.join("file.tsx"), "try { run() } catch (e) {}\n").unwrap();
+    let run = || {
+        common::command(&tools)
+            .current_dir(dir)
+            .arg("scan")
+            .output()
+            .unwrap()
+    };
+    let output = run();
+    assert_eq!(output.status.code(), Some(0));
+    let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let findings = report["findings"].as_array().unwrap();
+    assert_eq!(findings.len(), 10, "{findings:#?}");
+    assert!(findings.iter().all(|f| f["rule"] == "empty-handler"
+        && f["severity"] == "warn"
+        && f["status"] == "reported"
+        && f.get("score").is_none()));
+    assert_eq!(findings[0]["cause"], "bare except");
+    assert_eq!(findings[0]["body_shape"], "pass");
+    assert_eq!(findings[1]["body_shape"], "ellipsis");
+    assert_eq!(findings[0]["range"]["start"], json!({"line":2,"column":1}));
+    let mut policy = json!({"mode":"strict","limits":{},"empty_handler":true,"severities":{"empty-handler":"error"}});
+    fs::write(dir.join(".lint-action.json"), policy.to_string()).unwrap();
+    assert_eq!(run().status.code(), Some(1));
+    policy["empty_handler"] = json!(false);
+    policy["limits"] = json!({"python":12});
+    fs::write(dir.join(".lint-action.json"), policy.to_string()).unwrap();
+    let report: Value = serde_json::from_slice(&run().stdout).unwrap();
+    assert_eq!(report["format_version"], 2);
+    assert_eq!(report["findings"], json!([]));
+}
+
+#[test]
+fn compare_empty_handlers_under_base_policy() {
+    let base = tempfile::tempdir().unwrap();
+    let candidate = tempfile::tempdir().unwrap();
+    let tools = common::without_python();
+    fs::write(base.path().join(".lint-action.json"), r#"{"mode":"strict","limits":{},"empty_handler":true,"severities":{"empty-handler":"error"}}"#).unwrap();
+    let unsafe_source = "try: run()\nexcept Exception: pass\n";
+    let safe_source = "try: run()\nexcept Exception: raise\n";
+    for (file, before, after) in [
+        ("new.py", safe_source, unsafe_source),
+        ("removed.py", unsafe_source, safe_source),
+        ("same.py", unsafe_source, unsafe_source),
+    ] {
+        fs::write(base.path().join(file), before).unwrap();
+        fs::write(candidate.path().join(file), after).unwrap();
+    }
+    let output = common::command(&tools)
+        .args(["compare", "--root"])
+        .arg(candidate.path())
+        .arg("--base-root")
+        .arg(base.path())
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let c = &report["comparison"];
+    assert_eq!(c["format_version"], 2);
+    assert_eq!(c["unchanged"], 1);
+    assert_eq!(c["changes"].as_array().unwrap().len(), 2);
+    assert_eq!(c["changes"][0]["category"], "new");
+    assert_eq!(c["changes"][0]["current"]["cause"], "except Exception");
+    assert_eq!(c["changes"][1]["category"], "removed");
+}
+
+#[test]
 fn scan_text_and_json_formats_follow_the_gate() {
     let tools = common::without_python();
     let tree = tempfile::tempdir().unwrap();
@@ -455,4 +573,298 @@ fn scan_text_and_json_formats_follow_the_gate() {
     let text = check(2);
     assert!(text.contains("invalid_config"), "{text}");
     assert!(text.contains("incomplete:"), "{text}");
+}
+
+#[test]
+fn policy_preview_is_advisory_and_trusted_comparison_still_blocks() {
+    let base = tempfile::tempdir().unwrap();
+    let candidate = tempfile::tempdir().unwrap();
+    let tools = common::without_python();
+    let root = candidate.path();
+    let file = "def f(x):\n    if x: return 1\n    return 0\n";
+    fs::write(root.join("debt.py"), file).unwrap();
+    fs::write(base.path().join("clean.py"), "def ok():\n    return 0\n").unwrap();
+    let config = r#"{"mode":"baseline","limits":{"python":1}}"#;
+    fs::write(base.path().join("policy.json"), config).unwrap();
+    fs::write(root.join("proposed.json"), config).unwrap();
+    let empty = r#"{"scoring_version":1,"entries":[]}"#;
+    fs::write(base.path().join("baseline.json"), empty).unwrap();
+    let generated = common::command(&tools)
+        .args(["baseline", "--root"])
+        .arg(root)
+        .arg("--config")
+        .arg(root.join("proposed.json"))
+        .output()
+        .unwrap();
+    assert!(generated.status.success());
+    fs::write(root.join("proposed-baseline.json"), &generated.stdout).unwrap();
+    let invoke = || {
+        common::command(&tools)
+            .args(["policy-preview", "--root"])
+            .arg(root)
+            .arg("--base-config")
+            .arg(base.path().join("policy.json"))
+            .arg("--base-baseline")
+            .arg(base.path().join("baseline.json"))
+            .arg("--proposed-config")
+            .arg(root.join("proposed.json"))
+            .arg("--proposed-baseline")
+            .arg(root.join("proposed-baseline.json"))
+            .output()
+            .unwrap()
+    };
+    let output = invoke();
+    assert_eq!(output.status.code(), Some(0));
+    let value: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(value["complete"], true);
+    assert!(
+        value["changes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|c| c["disposition"] == "waiver_gained"
+                && c["base"]["status"] == "blocking"
+                && c["proposed"]["status"] == "baselined")
+    );
+    assert_eq!(
+        fs::read(root.join("proposed-baseline.json")).unwrap(),
+        generated.stdout
+    );
+    let comparison = common::command(&tools)
+        .args(["compare", "--root"])
+        .arg(root)
+        .arg("--base-root")
+        .arg(base.path())
+        .arg("--config")
+        .arg(base.path().join("policy.json"))
+        .arg("--baseline")
+        .arg(base.path().join("baseline.json"))
+        .output()
+        .unwrap();
+    assert_eq!(comparison.status.code(), Some(1));
+    fs::write(root.join("proposed-baseline.json"), "invalid").unwrap();
+    let output = invoke();
+    assert_eq!(output.status.code(), Some(2));
+    let value: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(value["complete"], false);
+    assert_eq!(
+        value["proposed"]["report"]["diagnostics"][0]["kind"],
+        "invalid_baseline"
+    );
+    assert!(value.get("changes").is_none());
+}
+
+#[test]
+fn policy_preview_reports_dropped_coverage_and_empty_selection() {
+    let tree = tempfile::tempdir().unwrap();
+    let tools = common::without_python();
+    let root = tree.path();
+    fs::create_dir(root.join("old")).unwrap();
+    fs::write(root.join("old/a.py"), "def f(x):\n    if x: return 1\n").unwrap();
+    fs::write(root.join("old/clean.py"), "def f():\n    return 1\n").unwrap();
+    fs::write(root.join("keep.py"), "def g():\n    return 1\n").unwrap();
+    fs::write(
+        root.join("base.json"),
+        r#"{"mode":"strict","limits":{"python":1}}"#,
+    )
+    .unwrap();
+    fs::write(
+        root.join("new.json"),
+        r#"{"mode":"strict","limits":{"python":1},"exclude":["old"]}"#,
+    )
+    .unwrap();
+    fs::write(
+        root.join("baseline.json"),
+        r#"{"scoring_version":1,"entries":[]}"#,
+    )
+    .unwrap();
+    let invoke = || {
+        common::command(&tools)
+            .args(["policy-preview", "--root"])
+            .arg(root)
+            .arg("--base-config")
+            .arg(root.join("base.json"))
+            .arg("--base-baseline")
+            .arg(root.join("baseline.json"))
+            .arg("--proposed-config")
+            .arg(root.join("new.json"))
+            .arg("--proposed-baseline")
+            .arg(root.join("baseline.json"))
+            .output()
+            .unwrap()
+    };
+    let output = invoke();
+    assert_eq!(output.status.code(), Some(0));
+    let value: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert!(
+        value["changes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|c| c["disposition"] == "coverage_dropped")
+    );
+    assert!(
+        value["coverage_changes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|c| c["path"] == "old/clean.py"
+                && c["rule"] == "cyclomatic-complexity"
+                && c["proposed"] == false)
+    );
+    fs::write(
+        root.join("new.json"),
+        r#"{"mode":"strict","limits":{"python":1},"include":["missing/**"]}"#,
+    )
+    .unwrap();
+    let output = invoke();
+    assert_eq!(output.status.code(), Some(2));
+    let value: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(
+        value["proposed"]["report"]["diagnostics"][0]["kind"],
+        "empty_scan"
+    );
+    assert!(value.get("coverage_changes").is_none());
+}
+
+#[test]
+fn policy_preview_reports_thresholds_severities_and_all_rule_types() {
+    let tree = tempfile::tempdir().unwrap();
+    let tools = common::without_python();
+    let root = tree.path();
+    let source = "function f(x: number) {\n try { if (x) { if (x > 1) { return x + 1; } }\n return x + 2; } finally { return 3; }\n}\n";
+    fs::write(root.join("a.ts"), source).unwrap();
+    fs::write(root.join("b.ts"), source.replace("f(", "g(")).unwrap();
+    fs::write(root.join("empty.py"), "try: run()\nexcept Exception: pass\n\ndef choose(x, y):\n    if x:\n        if y:\n            return 1\n    return 0\n").unwrap();
+    fs::write(root.join("base.json"), r#"{"mode":"strict","limits":{"typescript":5,"python":5},"cognitive_limits":{"typescript":5,"python":5},"callable_line_limits":{"typescript":10},"empty_handler":true,"duplication":{"minimum_tokens":10},"finally_exit":true}"#).unwrap();
+    fs::write(root.join("new.json"), r#"{"mode":"strict","limits":{"typescript":1,"python":5},"cognitive_limits":{"typescript":1,"python":1},"callable_line_limits":{"typescript":1},"duplication":{"minimum_tokens":10},"finally_exit":true,"severities":{"finally-exit":"warn","source-duplication":"warn"}}"#).unwrap();
+    fs::write(
+        root.join("baseline.json"),
+        r#"{"scoring_version":1,"entries":[]}"#,
+    )
+    .unwrap();
+    let output = common::command(&tools)
+        .args(["policy-preview", "--root"])
+        .arg(root)
+        .arg("--base-config")
+        .arg(root.join("base.json"))
+        .arg("--base-baseline")
+        .arg(root.join("baseline.json"))
+        .arg("--proposed-config")
+        .arg(root.join("new.json"))
+        .arg("--proposed-baseline")
+        .arg(root.join("baseline.json"))
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(0));
+    let value: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let changes = value["changes"].as_array().unwrap();
+    for rule in ["cyclomatic-complexity", "cognitive-complexity"] {
+        assert!(
+            changes.iter().any(|c| c["proposed"]["rule"] == rule
+                && c["base_limit"] == 5
+                && c["proposed_limit"] == 1
+                && c["base_outcome"] == "not_reported"
+                && c["proposed_outcome"] == "blocking"),
+            "{rule}: {value}"
+        );
+    }
+    for rule in ["source-duplication", "finally-exit"] {
+        assert!(
+            changes.iter().any(|c| c["proposed"]["rule"] == rule
+                && c["disposition"] == "error_to_warn"
+                && c["base_outcome"] == "blocking"
+                && c["proposed_outcome"] == "reported"),
+            "{rule}: {value}"
+        );
+    }
+    assert!(
+        changes
+            .iter()
+            .any(|c| c["proposed"]["rule"] == "callable-lines"
+                && c["base_limit"] == 10
+                && c["proposed_limit"] == 1
+                && c["proposed_outcome"] == "blocking"),
+        "{value}"
+    );
+    assert!(
+        changes
+            .iter()
+            .any(|c| c["proposed"]["rule"] == "cognitive-complexity"
+                && c["proposed"]["language"] == "python"
+                && c["proposed_outcome"] == "blocking"),
+        "{value}"
+    );
+    assert!(
+        changes.iter().any(|c| c["base"]["rule"] == "empty-handler"
+            && c["disposition"] == "coverage_dropped"
+            && c["proposed_outcome"] == "not_covered"),
+        "{value}"
+    );
+    assert!(
+        value["coverage_changes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|c| c["path"] == "empty.py"
+                && c["rule"] == "empty-handler"
+                && c["base"] == true
+                && c["proposed"] == false),
+        "{value}"
+    );
+    assert_eq!(value["base_gate"], "blocking");
+    assert_eq!(value["proposed_gate"], "blocking");
+}
+
+#[test]
+fn python_cognitive_opt_in_threshold_severity_and_baseline() {
+    let root = tempfile::tempdir().unwrap();
+    let tools = common::without_python();
+    let dir = root.path();
+    let policy = dir.join(".lint-action.json");
+    let source = dir.join("example.py");
+    fs::write(&source, "def f(a, b):\n    if a:\n        if b: pass\n").unwrap();
+    let configure = |config: Value| fs::write(&policy, config.to_string()).unwrap();
+    let run = |command: &str| {
+        let output = common::command(&tools)
+            .args([command, "--root"])
+            .arg(dir)
+            .output()
+            .unwrap();
+        (
+            output.status.code().unwrap(),
+            serde_json::from_slice::<Value>(&output.stdout).unwrap(),
+        )
+    };
+    configure(json!({"mode":"strict", "limits":{"python":100}}));
+    assert!(run("scan").1["findings"].as_array().unwrap().is_empty());
+    assert!(run("baseline").1["entries"].as_array().unwrap().is_empty());
+    configure(json!({"mode":"strict", "limits":{"python":100}, "cognitive_limits":{"python":3}}));
+    assert!(run("scan").1["findings"].as_array().unwrap().is_empty());
+    configure(
+        json!({"mode":"strict", "limits":{"python":100}, "cognitive_limits":{"python":2}, "severities":{"cognitive-complexity":"warn"}}),
+    );
+    let (status, report) = run("scan");
+    assert_eq!(status, 0);
+    assert_eq!(report["findings"][0]["severity"], "warn");
+    assert_eq!(report["findings"][0]["status"], "reported");
+    configure(json!({"mode":"strict", "limits":{"python":100}, "cognitive_limits":{"python":2}}));
+    let (status, report) = run("scan");
+    assert_eq!(status, 1);
+    assert_eq!(report["findings"][0]["status"], "blocking");
+    let (_, baseline) = run("baseline");
+    fs::write(dir.join(".lint-action-baseline.json"), baseline.to_string()).unwrap();
+    configure(json!({"mode":"baseline", "limits":{"python":100}, "cognitive_limits":{"python":2}}));
+    let (status, report) = run("scan");
+    assert_eq!(status, 0);
+    assert_eq!(report["findings"][0]["status"], "baselined");
+    fs::write(
+        &source,
+        "def f(a, b):\n    if a:\n        if b:\n            if a: pass\n",
+    )
+    .unwrap();
+    let (status, report) = run("scan");
+    assert_eq!(status, 1);
+    assert_eq!(report["findings"][0]["status"], "blocking");
+    assert_eq!(report["findings"][0]["score"], 6);
 }
