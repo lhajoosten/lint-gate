@@ -12,6 +12,7 @@ mod policy;
 mod preview;
 mod scan;
 mod text;
+mod timing;
 
 use crate::analyzer::Analysis;
 use crate::duplication::{Duplication, Match, Pair};
@@ -815,6 +816,7 @@ fn duplication_matches<'a>(
         .duplication_minimum
         .filter(|_| policy.active(Rule::SourceDuplication))
     {
+        let _timing = timing::span("repository_matching");
         match duplication::find(sources, limit as usize) {
             Ok(matches) => return matches,
             Err(diagnostic) => diagnostics.push(diagnostic),
@@ -824,6 +826,7 @@ fn duplication_matches<'a>(
 }
 
 fn match_pairs(matches: &[Match<'_>], counts: &BTreeMap<Identity, usize>) -> Vec<Option<Pair>> {
+    let _timing = timing::span("repository_matching");
     duplication::unique_pairs(matches)
         .into_iter()
         .map(|pair| pair.filter(|pair| pair.iter().all(|identity| unique(identity, counts))))
@@ -962,6 +965,7 @@ fn review_output(settings: Settings) -> io::Result<u8> {
 }
 
 fn main() -> ExitCode {
+    timing::start();
     let command = Cli::parse().command;
     let text_output = matches!(
         &command,
@@ -970,7 +974,9 @@ fn main() -> ExitCode {
             ..
         }
     );
-    match run(command) {
+    let result = run(command);
+    timing::finish();
+    match result {
         Ok(status) => status.into(),
         Err(error) => {
             let format = if text_output { "text" } else { "JSON" };

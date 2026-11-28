@@ -1,0 +1,152 @@
+name: Timing rehearsal
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'benchmarks/timing/**'
+      - '.github/workflows/timing-rehearsal.yml'
+permissions:
+  contents: read
+jobs:
+  timing:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      binary-digest: ${{ steps.reference.outputs.binary-digest }}
+      complexity-digest: ${{ steps.reference.outputs.complexity-digest }}
+      duplication-digest: ${{ steps.reference.outputs.duplication-digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check out the pinned TypeScript corpus
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: lhajoosten/rolling-release
+          ref: 8c4ff5a195dc2b757760d59db1298e4358cbe378
+          path: timing-corpus
+          persist-credentials: false
+      - name: Prepare timing directory
+        run: mkdir -p "$RUNNER_TEMP/lint-gate-timing"
+      - name: Cold source build and gate
+        uses: ./
+        with:
+          timing-file: ${{ runner.temp }}/lint-gate-timing/cold-action.json
+      - name: Warm source build and gate
+        uses: ./
+        with:
+          timing-file: ${{ runner.temp }}/lint-gate-timing/warm-action.json
+      - name: Repeated scanner measurements
+        run: |
+          python3 benchmarks/timing/run.py \
+            --cli "$RUNNER_TEMP/lint-gate-build/release/lint-gate" --root "$GITHUB_WORKSPACE/timing-corpus" \
+            --complexity-policy benchmarks/timing/complexity.json \
+            --duplication-policy benchmarks/timing/duplication.json \
+            --analyzer-revision "$GITHUB_SHA" --repeat 5 --output "$RUNNER_TEMP/lint-gate-timing/samples.json"
+      - name: Record source-build reference
+        id: reference
+        run: |
+          test "$RUNNER_ARCH" = X64
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          artifact="$RUNNER_TEMP/lint-gate-binary"
+          binary="$RUNNER_TEMP/lint-gate-build/release/lint-gate"
+          mkdir "$artifact"
+          cp "$binary" "$artifact/lint-gate"
+          printf '%s\n' "$GITHUB_SHA" > "$artifact/revision.txt"
+          digest=$(sha256sum < "$binary")
+          printf 'binary-digest=%s\n' "${digest%% *}" >> "$GITHUB_OUTPUT"
+          for policy in complexity duplication; do
+            report="$RUNNER_TEMP/$policy.json"
+            diagnostics="$RUNNER_TEMP/$policy.stderr"
+            "$binary" scan --root "$GITHUB_WORKSPACE/timing-corpus" \
+              --config "benchmarks/timing/$policy.json" > "$report" 2> "$diagnostics"
+            test ! -s "$diagnostics"
+            digest=$(sha256sum < "$report")
+            printf '%s-digest=%s\n' "$policy" "${digest%% *}" >> "$GITHUB_OUTPUT"
+          done
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: lint-gate-binary-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/lint-gate-binary/
+          if-no-files-found: error
+          retention-days: 1
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: lint-gate-timing-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/lint-gate-timing/
+          if-no-files-found: error
+  binary-trial:
+    needs: timing
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check out the pinned TypeScript corpus
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: lhajoosten/rolling-release
+          ref: 8c4ff5a195dc2b757760d59db1298e4358cbe378
+          path: timing-corpus
+          persist-credentials: false
+      - name: Start download timing
+        run: date +%s%N > "$RUNNER_TEMP/lint-gate-download-start"
+      - uses: actions/download-artifact@fa0a91b85d4f404e444e00e005971372dc801d16 # v4.3.0
+        with:
+          name: lint-gate-binary-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/lint-gate-binary/
+      - name: Time verified binary and compare reports
+        env:
+          EXPECTED_DIGEST: ${{ needs.timing.outputs.binary-digest }}
+          COMPLEXITY_DIGEST: ${{ needs.timing.outputs.complexity-digest }}
+          DUPLICATION_DIGEST: ${{ needs.timing.outputs.duplication-digest }}
+        run: |
+          download_ns=$(($(date +%s%N) - $(cat "$RUNNER_TEMP/lint-gate-download-start")))
+          test "$RUNNER_ARCH" = X64
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          artifact="$RUNNER_TEMP/lint-gate-binary"
+          output="$RUNNER_TEMP/lint-gate-binary-timing.tsv"
+          printf 'phase\tpolicy\tsample\tnanoseconds\n' > "$output"
+          printf 'download\t-\t1\t%s\n' "$download_ns" >> "$output"
+          for sample in 1 2 3 4 5; do
+            for policy in complexity duplication; do
+              report="$RUNNER_TEMP/$policy.json"
+              diagnostics="$RUNNER_TEMP/$policy.stderr"
+              started=$(date +%s%N)
+              bash benchmarks/timing/run-verified.sh "$artifact" "$GITHUB_SHA" "$EXPECTED_DIGEST" \
+                scan --root "$GITHUB_WORKSPACE/timing-corpus" --config "benchmarks/timing/$policy.json" \
+                > "$report" 2> "$diagnostics"
+              elapsed=$(($(date +%s%N) - started))
+              test ! -s "$diagnostics"
+              digest_var="${policy^^}_DIGEST"
+              digest=$(sha256sum < "$report")
+              test "${digest%% *}" = "${!digest_var}"
+              printf 'verify_and_scan\t%s\t%s\t%s\n' "$policy" "$sample" "$elapsed" >> "$output"
+            done
+          done
+      - name: Confirm failed integrity prevents execution
+        run: |
+          probe="$RUNNER_TEMP/lint-gate-integrity-probe"
+          mkdir "$probe"
+          printf '%s\n' "$GITHUB_SHA" > "$probe/revision.txt"
+          printf '#!/usr/bin/env bash\ntouch "$1"\n' > "$probe/lint-gate"
+          invalid_digest=$(printf '%064d' 0)
+          digest=$(sha256sum < "$probe/lint-gate")
+          status=0
+          bash benchmarks/timing/run-verified.sh "$probe" "$GITHUB_SHA" "$invalid_digest" "$probe/ran" || status=$?
+          test "$status" = 2
+          test ! -e "$probe/ran"
+          status=0
+          bash benchmarks/timing/run-verified.sh "$probe" "${invalid_digest:0:40}" "${digest%% *}" "$probe/ran" || status=$?
+          test "$status" = 2
+          test ! -e "$probe/ran"
+          bash benchmarks/timing/run-verified.sh "$probe" "$GITHUB_SHA" "${digest%% *}" "$probe/ran"
+          test -f "$probe/ran"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: lint-gate-binary-timing-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/lint-gate-binary-timing.tsv
+          if-no-files-found: error

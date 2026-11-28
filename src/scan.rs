@@ -34,6 +34,7 @@ pub fn scan(root: &Path, paths: &[PathBuf], policy: &Policy, capture_paths: bool
         }
     };
 
+    let discovery = crate::timing::span("discovery");
     let mut files = BTreeSet::new();
     let mut diagnostics = Vec::new();
     let active = policy.any_active();
@@ -52,6 +53,7 @@ pub fn scan(root: &Path, paths: &[PathBuf], policy: &Policy, capture_paths: bool
             }
         }
     }
+    drop(discovery);
     diagnostics
         .sort_by(|left, right| (&left.path, &left.message).cmp(&(&right.path, &right.message)));
     scan.analysis.diagnostics.extend(diagnostics);
@@ -220,6 +222,7 @@ fn scan_file(
             "source path changed or traverses a symlink".into(),
         ));
     }
+    let reading = crate::timing::span("source_reading");
     let bytes = bounded_read(full_path, MAX_FILE_BYTES)
         .map_err(|io| error(ErrorKind::UnreadableSource, io.to_string()))?
         .ok_or_else(|| {
@@ -228,6 +231,7 @@ fn scan_file(
                 format!("source exceeds {MAX_FILE_BYTES} bytes"),
             )
         })?;
+    drop(reading);
     let source = std::str::from_utf8(&bytes)
         .map_err(|io| error(ErrorKind::InvalidEncoding, io.to_string()))?;
     let budget =

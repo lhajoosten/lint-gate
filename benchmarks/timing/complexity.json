@@ -1,0 +1,1 @@
+{"mode":"report-only","include":["src/**"],"exclude":["**/generated/**"],"limits":{"typescript":10}}

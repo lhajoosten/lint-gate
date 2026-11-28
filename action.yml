@@ -13,6 +13,9 @@ inputs:
   policy-ref:
     description: Optional trusted full Git object ID, overriding the default PR base
     default: ""
+  timing-file:
+    description: Optional absolute path for advisory timing JSON
+    default: ""
 outputs:
   report:
     description: Absolute path to the complete JSON report
@@ -23,9 +26,20 @@ runs:
     - name: Build lint-gate
       shell: bash
       working-directory: ${{ github.action_path }}
+      env:
+        LINT_GATE_ACTION_TIMING: ${{ inputs.timing-file }}
       run: |
-        rustup toolchain install 1.88.0 --profile minimal
-        cargo +1.88.0 build --locked --release --target-dir "$RUNNER_TEMP/lint-gate-build"
+        if [[ -n "$LINT_GATE_ACTION_TIMING" ]]; then
+          start=$(date +%s%N)
+          rustup toolchain install 1.88.0 --profile minimal
+          installed=$(date +%s%N)
+          cargo +1.88.0 build --locked --release --target-dir "$RUNNER_TEMP/lint-gate-build"
+          built=$(date +%s%N)
+          printf '%s %s\n' "$((installed - start))" "$((built - installed))" > "$RUNNER_TEMP/lint-gate-startup-timing" || true
+        else
+          rustup toolchain install 1.88.0 --profile minimal
+          cargo +1.88.0 build --locked --release --target-dir "$RUNNER_TEMP/lint-gate-build"
+        fi
     - name: lint-gate quality gate
       id: gate
       shell: bash
@@ -34,5 +48,24 @@ runs:
         LINT_GATE_REPOSITORY: ${{ inputs.repository }}
         LINT_GATE_POLICY_DIRECTORY: ${{ inputs.policy-directory }}
         LINT_GATE_POLICY_REF: ${{ inputs.policy-ref }}
+        LINT_GATE_ACTION_TIMING: ${{ inputs.timing-file }}
         LINT_GATE_PR_BASE: ${{ github.event.pull_request.base.sha }}
-      run: '"$RUNNER_TEMP/lint-gate-build/release/lint-gate" github-scan'
+      run: |
+        if [[ -z "$LINT_GATE_ACTION_TIMING" ]]; then
+          "$RUNNER_TEMP/lint-gate-build/release/lint-gate" github-scan
+        else
+          start=$(date +%s%N)
+          export LINT_GATE_TIMING_FILE="${LINT_GATE_ACTION_TIMING}.analysis.json"
+          status=0
+          "$RUNNER_TEMP/lint-gate-build/release/lint-gate" github-scan || status=$?
+          end=$(date +%s%N)
+          # Timing is advisory and cannot change the gate result.
+          python3 - "$LINT_GATE_ACTION_TIMING" "$RUNNER_TEMP/lint-gate-startup-timing" "$((end - start))" <<'PYTIMING' || true
+        import json, sys
+        with open(sys.argv[2]) as f:
+            toolchain, build = map(int, f.read().split())
+        with open(sys.argv[1], "w") as f:
+            json.dump({"format_version": 1, "toolchain_ns": toolchain, "build_ns": build, "gate_ns": int(sys.argv[3])}, f, indent=2)
+        PYTIMING
+          exit "$status"
+        fi

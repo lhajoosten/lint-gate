@@ -723,10 +723,32 @@ mod unix {
         );
     }
 
+    fn timing_preserves_github_scan() {
+        let fixture = Fixture::new();
+        for (repository, status) in [("action-fixture-pass", 0), ("action-fixture-fail", 1)] {
+            let (_, _, plain) =
+                fixture.run(&mut fixture.command(&fixture.workspace, repository), status);
+            let plain: Value = serde_json::from_slice(&fs::read(plain.unwrap()).unwrap()).unwrap();
+            let artifact = fixture.path("timing.json");
+            let (_, _, measured) = fixture.run(
+                fixture
+                    .command(&fixture.workspace, repository)
+                    .env("LINT_GATE_TIMING_FILE", &artifact),
+                status,
+            );
+            let measured: Value =
+                serde_json::from_slice(&fs::read(measured.unwrap()).unwrap()).unwrap();
+            assert_eq!(plain, measured);
+            let timing: Value = serde_json::from_slice(&fs::read(artifact).unwrap()).unwrap();
+            assert!(timing["total_ns"].as_u64().is_some());
+        }
+    }
+
     pub fn main() {
         let args: Vec<_> = env::args_os().skip(1).collect();
         match args.as_slice() {
             [] => {
+                timing_preserves_github_scan();
                 trusted_policy_and_output();
                 finally_exit_annotations();
                 empty_handler_annotations();
