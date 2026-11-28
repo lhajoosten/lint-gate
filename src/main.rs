@@ -1,6 +1,7 @@
 mod analyzer;
 mod cognitive;
 mod comparison;
+mod coverage;
 mod duplication;
 mod empty_handler;
 mod finally;
@@ -39,6 +40,21 @@ enum Command {
     #[command(flatten)]
     Github(GithubCommand),
 
+    /// Measure changed-line coverage using a consumer-produced LCOV tracefile.
+    Coverage {
+        #[arg(long, default_value = ".")]
+        root: PathBuf,
+        #[arg(long)]
+        base: String,
+        #[arg(long)]
+        candidate: String,
+        #[arg(long)]
+        evidence_revision: String,
+        #[arg(long)]
+        lcov: PathBuf,
+        #[arg(long, default_value = "")]
+        source_prefix: String,
+    },
     /// Scan source and write a report to stdout.
     Scan {
         /// Output format (JSON is the default).
@@ -108,6 +124,8 @@ enum OutputFormat {
 
 #[derive(Subcommand)]
 enum GithubCommand {
+    #[command(name = "github-coverage", hide = true)]
+    Coverage,
     #[command(name = "github-scan", hide = true)]
     Scan,
     #[command(name = "github-app-report", hide = true)]
@@ -822,6 +840,23 @@ fn run(command: Command) -> io::Result<u8> {
     let mut format = OutputFormat::Json;
     match command {
         Command::Github(command) => return Ok(run_github(command)),
+        Command::Coverage {
+            root,
+            base,
+            candidate,
+            evidence_revision,
+            lcov,
+            source_prefix,
+        } => {
+            return coverage::run(
+                &root,
+                &base,
+                &candidate,
+                &evidence_revision,
+                &lcov,
+                &source_prefix,
+            );
+        }
         Command::Scan {
             settings,
             paths,
@@ -880,6 +915,7 @@ fn run(command: Command) -> io::Result<u8> {
 fn run_github(command: GithubCommand) -> u8 {
     match command {
         GithubCommand::Scan => github::scan_action(),
+        GithubCommand::Coverage => github::coverage_action(),
         GithubCommand::AppReport => match github::app_report::normalize_action() {
             Ok(()) => 0,
             Err(error) => {

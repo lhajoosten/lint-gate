@@ -199,3 +199,5 @@ cargo fmt --check
 cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked --release
 ```
+
+Changed-line test coverage is an optional, separate gate using a consumer-produced LCOV tracefile. See [changed-line coverage](docs/changed-line-coverage.md) for the trusted policy, producer contract, CLI, Action, and reproducible fixture.

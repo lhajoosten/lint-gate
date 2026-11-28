@@ -1,0 +1,46 @@
+name: Lint Gate changed-line coverage
+description: Check consumer-produced LCOV against trusted base policy
+inputs:
+  repository:
+    description: Repository directory within the workspace
+    default: .
+  base:
+    description: Exact base commit ID
+    required: true
+  candidate:
+    description: Exact candidate commit ID
+    required: true
+  evidence-revision:
+    description: Candidate commit ID recorded by the LCOV producer
+    required: true
+  lcov:
+    description: Path to the consumer-produced LCOV tracefile
+    required: true
+  source-prefix:
+    description: Literal prefix to remove from each LCOV source path
+    default: ""
+outputs:
+  report:
+    description: Path to the JSON coverage report
+    value: ${{ steps.coverage.outputs.report }}
+runs:
+  using: composite
+  steps:
+    - name: Build lint-gate
+      shell: bash
+      working-directory: ${{ github.action_path }}/..
+      run: |
+        rustup toolchain install 1.88.0 --profile minimal
+        cargo +1.88.0 build --locked --release --target-dir "$RUNNER_TEMP/lint-gate-coverage-build"
+    - name: Changed-line coverage
+      id: coverage
+      shell: bash
+      env:
+        LINT_GATE_REPOSITORY: ${{ inputs.repository }}
+        LINT_GATE_COVERAGE_BASE: ${{ inputs.base }}
+        LINT_GATE_COVERAGE_CANDIDATE: ${{ inputs.candidate }}
+        LINT_GATE_COVERAGE_EVIDENCE_REVISION: ${{ inputs.evidence-revision }}
+        LINT_GATE_COVERAGE_LCOV: ${{ inputs.lcov }}
+        LINT_GATE_COVERAGE_PREFIX: ${{ inputs.source-prefix }}
+        LINT_GATE_PR_BASE: ${{ github.event.pull_request.base.sha }}
+      run: '"$RUNNER_TEMP/lint-gate-coverage-build/release/lint-gate" github-coverage'

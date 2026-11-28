@@ -149,3 +149,98 @@ fn persist_report(runner_temp: &Path, report: &Report) -> Result<PathBuf> {
     let (_, output) = output.keep()?;
     Ok(output)
 }
+
+pub fn coverage_action() -> u8 {
+    match run_coverage_action() {
+        Ok(code) => code,
+        Err(error) => {
+            render::annotation("error", &error.to_string(), None, None);
+            2
+        }
+    }
+}
+
+fn run_coverage_action() -> Result<u8> {
+    let workspace = fs::canonicalize(env_path("GITHUB_WORKSPACE")?)?;
+    let repository = repository::path_within(&workspace)?;
+    let base = env::var("LINT_GATE_COVERAGE_BASE")?;
+    let candidate = env::var("LINT_GATE_COVERAGE_CANDIDATE")?;
+    validate_coverage_checkout(&repository, &base, &candidate)?;
+    let evidence = env::var("LINT_GATE_COVERAGE_EVIDENCE_REVISION")?;
+    let lcov = env_path("LINT_GATE_COVERAGE_LCOV")?;
+    let prefix = optional("LINT_GATE_COVERAGE_PREFIX").unwrap_or_default();
+    let (report, code) =
+        crate::coverage::calculate(&repository, &base, &candidate, &evidence, &lcov, &prefix);
+    persist_coverage_report(&report)?;
+    render_coverage_report(&report, repository.strip_prefix(&workspace)?)?;
+    Ok(code)
+}
+
+fn validate_coverage_checkout(repository: &Path, base: &str, candidate: &str) -> Result<()> {
+    if optional("GITHUB_EVENT_NAME").as_deref() == Some("pull_request_target") {
+        return Err("use the pull_request event for candidate coverage analysis".into());
+    }
+    if optional("GITHUB_EVENT_NAME").as_deref() == Some("pull_request")
+        && optional("LINT_GATE_PR_BASE").as_deref() != Some(base)
+    {
+        return Err("coverage base must equal the pull request base SHA".into());
+    }
+    let head = repository::output(repository, &["rev-parse", "--verify", "HEAD"])?;
+    if !head.status.success() || head.stdout.strip_suffix(b"\n") != Some(candidate.as_bytes()) {
+        return Err("coverage candidate must equal the checked-out HEAD".into());
+    }
+    Ok(())
+}
+
+fn persist_coverage_report(report: &crate::coverage::Report) -> Result<()> {
+    let runner_temp = env_path("RUNNER_TEMP")?;
+    let mut file = tempfile::Builder::new()
+        .prefix("lint-gate-coverage-")
+        .suffix(".json")
+        .tempfile_in(runner_temp)?;
+    write_json(&mut file, report)?;
+    let (_, file) = file.keep()?;
+    append("GITHUB_OUTPUT", &format!("report={}\n", file.display()))?;
+    Ok(())
+}
+
+fn render_coverage_report(report: &crate::coverage::Report, repo: &Path) -> Result<()> {
+    for item in report.missed.iter().take(50) {
+        let path = repo.join(&item.path).to_string_lossy().into_owned();
+        render::annotation(
+            "warning",
+            "Changed line was not covered",
+            Some(&path),
+            Some(crate::model::Position {
+                line: item.line,
+                column: 1,
+            }),
+        );
+    }
+    for error in &report.errors {
+        render::annotation("error", error, None, None);
+    }
+    let mut summary = format!(
+        "## Changed-line coverage\n\nOutcome: **{}**; covered {}/{} (minimum {}%).\n",
+        report.status,
+        report.covered,
+        report.total,
+        report
+            .minimum
+            .map_or_else(|| "unavailable".into(), |n| n.to_string())
+    );
+    if !report.excluded.is_empty() {
+        summary.push_str("\nExcluded changed files:\n");
+        for path in report.excluded.iter().take(50) {
+            summary.push_str(&format!(
+                "- {}\n",
+                render::summary_text(&render::truncate(path, 300))
+            ));
+        }
+        if report.excluded.len() > 50 {
+            summary.push_str("- Additional excluded files are in the report.\n");
+        }
+    }
+    append("GITHUB_STEP_SUMMARY", &summary)?;
+    Ok(())
+}
