@@ -41,9 +41,13 @@ struct Config {
     #[serde(default)]
     cognitive_limits: BTreeMap<Language, u32>,
     #[serde(default)]
+    callable_line_limits: BTreeMap<Language, u32>,
+    #[serde(default)]
     duplication: Option<DuplicationConfig>,
     #[serde(default)]
     finally_exit: bool,
+    #[serde(default)]
+    empty_handler: bool,
     #[serde(default = "all_paths")]
     include: Vec<String>,
     #[serde(default)]
@@ -66,8 +70,10 @@ pub struct Policy {
     severities: BTreeMap<Rule, Severity>,
     pub duplication_minimum: Option<u32>,
     pub finally_exit: bool,
+    pub empty_handler: bool,
     limits: BTreeMap<Language, u32>,
     cognitive_limits: BTreeMap<Language, u32>,
+    callable_line_limits: BTreeMap<Language, u32>,
     include: GlobSet,
     exclude: GlobSet,
 }
@@ -83,8 +89,10 @@ impl Policy {
             severities: config.severities,
             duplication_minimum,
             finally_exit: config.finally_exit,
+            empty_handler: config.empty_handler,
             limits: config.limits,
             cognitive_limits: config.cognitive_limits,
+            callable_line_limits: config.callable_line_limits,
             include: compile_globs(&config.include).map_err(invalid)?,
             exclude: compile_globs(&config.exclude).map_err(invalid)?,
         })
@@ -94,7 +102,11 @@ impl Policy {
         self.severities
             .get(&rule)
             .copied()
-            .unwrap_or(Severity::Error)
+            .unwrap_or(if rule == Rule::EmptyHandler {
+                Severity::Warn
+            } else {
+                Severity::Error
+            })
     }
 
     pub fn active(&self, rule: Rule) -> bool {
@@ -102,7 +114,8 @@ impl Policy {
     }
 
     pub fn any_active(&self) -> bool {
-        (self.active(Rule::CyclomaticComplexity) && !self.limits.is_empty())
+        (self.active(Rule::CallableLines) && !self.callable_line_limits.is_empty())
+            || (self.active(Rule::CyclomaticComplexity) && !self.limits.is_empty())
             || (self.active(Rule::CognitiveComplexity)
                 && self
                     .limits
@@ -110,14 +123,17 @@ impl Policy {
                     .any(|language| self.limit(*language, Rule::CognitiveComplexity).is_some()))
             || (self.active(Rule::SourceDuplication) && self.duplication_minimum.is_some())
             || (self.active(Rule::FinallyExit) && self.finally_exit)
+            || (self.active(Rule::EmptyHandler) && self.empty_handler)
     }
 
     pub fn active_for(&self, language: Language, rule: Rule) -> bool {
         self.active(rule)
             && match rule {
                 Rule::CyclomaticComplexity => self.limits.contains_key(&language),
+                Rule::CallableLines => self.callable_line_limits.contains_key(&language),
                 Rule::CognitiveComplexity => self.limit(language, rule).is_some(),
                 Rule::FinallyExit => self.finally_exit && rule.supports(language),
+                Rule::EmptyHandler => self.empty_handler && rule.supports(language),
                 Rule::SourceDuplication => {
                     self.duplication_minimum.is_some() && rule.supports(language)
                 }
@@ -125,25 +141,36 @@ impl Policy {
     }
 
     pub fn limit(&self, language: Language, rule: Rule) -> Option<u32> {
-        let cyclomatic_limit = self.limits.get(&language).copied()?;
         match rule {
-            Rule::CyclomaticComplexity => Some(cyclomatic_limit),
-            Rule::CognitiveComplexity if language == Language::Python => {
+            Rule::CallableLines => self.callable_line_limits.get(&language).copied(),
+            Rule::CyclomaticComplexity => self.limits.get(&language).copied(),
+            Rule::CognitiveComplexity
+                if language == Language::Python && self.limits.contains_key(&language) =>
+            {
                 self.cognitive_limits.get(&language).copied()
             }
-            Rule::CognitiveComplexity if rule.supports(language) => Some(
-                self.cognitive_limits
-                    .get(&language)
-                    .copied()
-                    .unwrap_or(DEFAULT_LIMIT),
-            ),
-            Rule::CognitiveComplexity | Rule::SourceDuplication | Rule::FinallyExit => None,
+            Rule::CognitiveComplexity
+                if rule.supports(language) && self.limits.contains_key(&language) =>
+            {
+                Some(
+                    self.cognitive_limits
+                        .get(&language)
+                        .copied()
+                        .unwrap_or(DEFAULT_LIMIT),
+                )
+            }
+            Rule::CognitiveComplexity
+            | Rule::SourceDuplication
+            | Rule::FinallyExit
+            | Rule::EmptyHandler => None,
         }
     }
 
     pub fn selects(&self, language: Language) -> bool {
         self.limits.contains_key(&language)
+            || self.callable_line_limits.contains_key(&language)
             || (self.finally_exit && Rule::FinallyExit.supports(language))
+            || (self.empty_handler && Rule::EmptyHandler.supports(language))
             || (self.duplication_minimum.is_some() && Rule::SourceDuplication.supports(language))
     }
 
@@ -168,10 +195,21 @@ fn validate_config(config: &Config, duplication_minimum: Option<u32>) -> Result<
     if duplication_minimum == Some(0) {
         return Err("duplication.minimum_tokens must be positive".into());
     }
-    if (config.limits.is_empty() && duplication_minimum.is_none() && !config.finally_exit)
+    if (config.limits.is_empty()
+        && config.callable_line_limits.is_empty()
+        && duplication_minimum.is_none()
+        && !config.finally_exit
+        && !config.empty_handler)
         || config.limits.values().any(|&limit| limit == 0)
     {
         return Err("limits must enable at least one language and be positive".into());
+    }
+    if config
+        .callable_line_limits
+        .values()
+        .any(|&limit| limit == 0)
+    {
+        return Err("callable_line_limits must be positive".into());
     }
     if config.cognitive_limits.iter().any(|(&language, &limit)| {
         limit == 0
@@ -297,7 +335,10 @@ impl Baseline {
         {
             if !valid_identity(identity)
                 || !rule.supports(identity.language)
-                || matches!(*rule, Rule::SourceDuplication | Rule::FinallyExit)
+                || matches!(
+                    *rule,
+                    Rule::SourceDuplication | Rule::FinallyExit | Rule::EmptyHandler
+                )
                 || *score == 0
             {
                 return Err(invalid(format!(

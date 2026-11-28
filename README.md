@@ -2,7 +2,7 @@
 
 <img width="2172" height="724" alt="image" src="https://github.com/user-attachments/assets/ce155939-1d71-4150-8afa-b5ba263b1e34" />
 
-A Tree-sitter CLI and composite GitHub Action for cyclomatic complexity in Rust, TypeScript, TSX, and Python, cognitive complexity in TypeScript, TSX, and opt-in Python, and opt-in source duplication in TypeScript and TSX. The CLI and Action use the same parser, scoring contract, and policy.
+A Tree-sitter CLI and composite GitHub Action for cyclomatic complexity in Rust, TypeScript, TSX, and Python, opt-in callable body line limits in those languages, cognitive complexity in TypeScript, TSX, and opt-in Python, and opt-in source duplication in TypeScript and TSX. The CLI and Action use the same parser, scoring contract, and policy.
 
 ## Run locally
 
@@ -30,6 +30,8 @@ Create `.lint-action.json` at the source root. This example reports findings wit
 }
 ```
 
+Optionally set `"callable_line_limits": {"rust": 50, "typescript": 50, "tsx": 50, "python": 50}` to report long callable bodies; this map independently selects languages and has no default. See the [counting contract](docs/rules/callable-lines.md) before choosing limits.
+
 Both complexity rules default to a limit of **12**. Omitting `limits` enables cyclomatic complexity in all supported languages. If supplied, `limits` selects the enabled languages and gives their cyclomatic limits. Cognitive complexity runs for enabled TypeScript and TSX. Set `cognitive_limits` to override either cognitive limit independently. To enable Python cognitive complexity, set `cognitive_limits.python` alongside `limits.python`; omitting it leaves Python cognitive analysis disabled.
 
 Set `severities` to override enforcement per stable rule ID. `pass` disables the rule, `warn` reports findings without blocking or using baseline exceptions, and `error` follows the configured mode. Missing entries retain the existing mode behavior, and severity does not enable a rule that is otherwise inactive.
@@ -55,6 +57,8 @@ TypeScript uses limits 10 and 15 in this example. TSX uses 12 for both rules. Se
 To compare TypeScript and TSX for source duplication, add `"duplication": {}` to the policy. It uses a minimum of 50 shared syntax tokens by default. See the [source duplication rule](docs/rules/source-duplication.md) for matching and rollout details.
 
 Set `"finally_exit": true` to report `return`, `break`, or `continue` when the statement leaves a `finally` block in TypeScript, TSX or Python. Start with `"severities": {"finally-exit": "warn"}` to review existing findings. Each finding points at the transfer and explains which pending outcome it can discard. [Finally exit rule](docs/rules/finally-exit.md)
+
+Set `"empty_handler": true` to report empty TypeScript/TSX catches and Python bare or `Exception` handlers containing only `pass` or `...`. Findings are advisory by default; opt into enforcement with `"severities": {"empty-handler": "error"}`. [Empty exception handler rule](docs/rules/empty-handler.md)
 
 Use `--config /path/to/policy.json` to select another policy. To scan specific files or directories within the configured selection, pass their root-relative paths after `--`.
 
@@ -148,7 +152,7 @@ The Actions summary shows new and worsened findings before improvements, fixes, 
 
 `compare` adds a `comparison` object with its own `format_version: 1`, the base and candidate revisions when supplied, and a coverage status. A complete comparison includes an `unchanged` count and an ordered `changes` list. Each change has a category, match status, rule, limit, and previous and current observations when available. Observations include scores, locations, and enforcement disposition. A passing score has a null disposition. A callable crossing the limit is `new`, a callable returning to the limit or below is `fixed`, and a finding without a trusted counterpart is listed as `new` or `removed`. Ambiguous entries are marked and sorted after other entries within their category. Changes between two passing scores are omitted.
 
-Enabling `finally_exit` selects report format 3 and comparison format 2. Existing scored findings retain their fields. A `finally-exit` finding carries the statement location, transfer kind and explanation. Its finding and comparison observations omit numeric measurements. Repositories using the GitHub App should upgrade their publisher before enabling the rule in the scanner policy.
+Enabling `finally_exit` or `empty_handler` selects report format 3 and comparison format 2. Existing scored findings retain their fields. A `finally-exit` finding carries the statement location, transfer kind and explanation. Its finding and comparison observations omit numeric measurements. Repositories using the GitHub App should upgrade their publisher before enabling the rule in the scanner policy.
 
 When analysis is incomplete, the comparison reports `unavailable` with a reason and any base diagnostics. With an explicit trusted `--config`, you can omit `--base-root` and still receive the full candidate report. The exit code always reflects the candidate gate.
 
@@ -162,9 +166,9 @@ See the [cyclomatic scoring contract](docs/rules/cyclomatic-complexity.md), the 
 
 ## Rolling Release
 
-Configure `RELEASE_APP_ID` and `RELEASE_BOT_USER_ID` as Actions variables and `RELEASE_APP_PRIVATE_KEY` as an Actions secret. The existing `RELEASE_LOG_PRIVATE_KEY` secret is accepted as a fallback. The caller pins one Rolling Release workflow revision for the read-only preview and separate release writer. Set `RELEASE_LOG_WRITE_ENABLED=false` to pause merge writes. Manual dispatch on `main` runs a read-only preview.
+Configure `RELEASE_APP_ID` and `ROLLING_RELEASE_BOT` as Actions variables and `RELEASE_APP_PRIVATE_KEY` as an Actions secret. The existing `RELEASE_LOG_PRIVATE_KEY` is accepted as a fallback. Set `RELEASE_LOG_WRITE_ENABLED=false` to pause release writes. Manual dispatch on `main` without a retry PR runs a read-only preview.
 
-The **Release Log metadata** workflow checks ordinary PR titles, release context, and authored commits against the same release policy. It reads current PR metadata through GitHub with read-only permissions and reruns after title edits. After observing a successful check, require **`release-log / metadata`** from **GitHub Actions** on `main` in branch protection or a ruleset; preserve existing required checks such as **`quality`**. Merge queues need a separate check on `merge_group`.
+Use a scoped Conventional Commit title and the repository PR template. If an upgrade requires action, put it in a plain `Required action: ...` line in the description. The **Release Log metadata** workflow validates ordinary PR titles and authored commits with read-only access and reruns when the title or description changes.
 
 To verify a release tag and publish the composite Action, see [GitHub Marketplace releases](docs/marketplace-release.md).
 
