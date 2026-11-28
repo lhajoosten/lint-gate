@@ -253,7 +253,7 @@ fn callable_lines(node: Node<'_>, language: Language, source: &str) -> u64 {
     let mut rows = std::collections::BTreeSet::new();
     let mut stack = vec![body];
     while let Some(current) = stack.pop() {
-        if current != body && language.callable(current, source).is_some() {
+        if starts_nested_callable(current, language, source) {
             continue;
         }
         if matches!(current.kind(), "comment" | "line_comment" | "block_comment") {
@@ -275,4 +275,13 @@ fn callable_lines(node: Node<'_>, language: Language, source: &str) -> u64 {
         }
     }
     rows.len() as u64
+}
+
+fn starts_nested_callable(node: Node<'_>, language: Language, source: &str) -> bool {
+    let declaration = if language == Language::Python && node.kind() == "decorated_definition" {
+        node.child_by_field_name("definition").unwrap_or(node)
+    } else {
+        node
+    };
+    language.callable(declaration, source).is_some()
 }
