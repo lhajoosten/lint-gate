@@ -44,6 +44,8 @@ struct Finding {
     limit: Option<u64>,
     message: Option<String>,
     transfer: Option<String>,
+    cause: Option<String>,
+    body_shape: Option<String>,
     #[serde(flatten)]
     locations: Locations,
 }
@@ -168,14 +170,7 @@ fn samples_and_counts(report: &ScanReport) -> (Vec<String>, Counts) {
                     Locations::Duplication { occurrences } => &occurrences[0],
                     Locations::Single(location) => location,
                 };
-                let metrics = match (item.score, item.limit) {
-                    (Some(score), Some(limit)) => format!(", score {score}, limit {limit}"),
-                    _ => format!(
-                        ", {}: {}",
-                        item.transfer.as_deref().unwrap(),
-                        item.message.as_deref().unwrap()
-                    ),
-                };
+                let metrics = sample_metrics(item);
                 let sample = format!(
                     "{}:{} ({}, {status}{metrics})",
                     location.path, location.range.start.line, item.rule
@@ -195,7 +190,32 @@ fn samples_and_counts(report: &ScanReport) -> (Vec<String>, Counts) {
     )
 }
 
+fn sample_metrics(item: &Finding) -> String {
+    match (item.rule.as_str(), item.score.zip(item.limit)) {
+        (_, Some((score, limit))) => format!(", score {score}, limit {limit}"),
+        ("empty-handler", None) => format!(
+            ", {}, {}: {}",
+            item.cause.as_deref().unwrap_or_default(),
+            item.body_shape.as_deref().unwrap_or_default(),
+            item.message.as_deref().unwrap_or_default()
+        ),
+        (_, None) => format!(
+            ", {}: {}",
+            item.transfer.as_deref().unwrap_or_default(),
+            item.message.as_deref().unwrap_or_default()
+        ),
+    }
+}
+
 fn valid_metrics(item: &Value, version: u64) -> bool {
+    if item["rule"] == "empty-handler" {
+        return version == 3
+            && item.get("score").is_none()
+            && item.get("limit").is_none()
+            && ["message", "cause", "body_shape"]
+                .iter()
+                .all(|key| item[*key].as_str().is_some_and(|v| !v.is_empty()));
+    }
     if item["rule"] == "finally-exit" {
         return version == 3
             && item.get("score").is_none()

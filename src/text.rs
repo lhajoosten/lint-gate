@@ -20,8 +20,10 @@ fn rule(rule: Rule) -> &'static str {
     match rule {
         Rule::CyclomaticComplexity => "cyclomatic-complexity",
         Rule::CognitiveComplexity => "cognitive-complexity",
+        Rule::CallableLines => "callable-lines",
         Rule::SourceDuplication => "source-duplication",
         Rule::FinallyExit => "finally-exit",
+        Rule::EmptyHandler => "empty-handler",
     }
 }
 
@@ -78,6 +80,13 @@ fn write_finding(mut out: impl Write, finding: &Finding) -> io::Result<()> {
             )?;
         }
         Detail::FinallyExit(item) => writeln!(out, ": {}", safe(item.message))?,
+        Detail::EmptyHandler(item) => writeln!(
+            out,
+            ": {} ({}, {})",
+            safe(item.message),
+            safe(item.cause),
+            safe(item.body_shape)
+        )?,
     }
     Ok(())
 }

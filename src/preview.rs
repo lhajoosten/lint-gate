@@ -65,6 +65,7 @@ fn key(finding: &Finding) -> FindingKey {
     match &finding.detail {
         Detail::Complexity(item) => (item.rule, vec![location(&item.identity.path, item.range)]),
         Detail::FinallyExit(item) => (item.rule, vec![location(&item.identity.path, item.range)]),
+        Detail::EmptyHandler(item) => (item.rule, vec![location(&item.identity.path, item.range)]),
         Detail::Duplication(item) => (
             item.rule,
             item.occurrences
@@ -79,7 +80,7 @@ fn limit(policy: &Policy, finding: &Finding) -> Option<u32> {
     match &finding.detail {
         Detail::Complexity(item) => policy.limit(item.identity.language, item.rule),
         Detail::Duplication(_) => policy.duplication_minimum,
-        Detail::FinallyExit(_) => None,
+        Detail::FinallyExit(_) | Detail::EmptyHandler(_) => None,
     }
 }
 
@@ -105,6 +106,7 @@ fn finding_covered(policy: &Policy, finding: &Finding) -> bool {
     match &finding.detail {
         Detail::Complexity(item) => covered(policy, Path::new(&item.identity.path), item.rule),
         Detail::FinallyExit(item) => covered(policy, Path::new(&item.identity.path), item.rule),
+        Detail::EmptyHandler(item) => covered(policy, Path::new(&item.identity.path), item.rule),
         Detail::Duplication(item) => item
             .occurrences
             .iter()
@@ -239,12 +241,7 @@ pub fn run(
         let paths: BTreeSet<_> = base.paths.iter().chain(&proposed.paths).collect();
         let mut coverage = Vec::new();
         for path in paths {
-            for rule in [
-                Rule::CyclomaticComplexity,
-                Rule::CognitiveComplexity,
-                Rule::SourceDuplication,
-                Rule::FinallyExit,
-            ] {
+            for rule in Rule::ALL {
                 let a = covered(old, path, rule);
                 let b = covered(new, path, rule);
                 if a != b {

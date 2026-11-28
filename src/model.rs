@@ -9,21 +9,34 @@ pub enum Rule {
     #[default]
     CyclomaticComplexity,
     CognitiveComplexity,
+    CallableLines,
     SourceDuplication,
     FinallyExit,
+    EmptyHandler,
 }
 
 impl Rule {
+    pub const ALL: [Self; 6] = [
+        Self::CyclomaticComplexity,
+        Self::CognitiveComplexity,
+        Self::CallableLines,
+        Self::SourceDuplication,
+        Self::FinallyExit,
+        Self::EmptyHandler,
+    ];
+
     pub fn supports(self, language: Language) -> bool {
         match self {
-            Self::CyclomaticComplexity => true,
-            Self::FinallyExit => matches!(
+            Self::CyclomaticComplexity | Self::CallableLines => true,
+            Self::FinallyExit | Self::EmptyHandler => matches!(
                 language,
                 Language::Typescript | Language::Tsx | Language::Python
             ),
-            Self::CognitiveComplexity | Self::SourceDuplication => {
-                matches!(language, Language::Typescript | Language::Tsx)
-            }
+            Self::CognitiveComplexity => matches!(
+                language,
+                Language::Typescript | Language::Tsx | Language::Python
+            ),
+            Self::SourceDuplication => matches!(language, Language::Typescript | Language::Tsx),
         }
     }
 }
@@ -124,5 +137,17 @@ pub struct FinallyExit {
     pub name: String,
     pub range: Range,
     pub transfer: String,
+    pub message: &'static str,
+}
+
+#[derive(Serialize)]
+pub struct EmptyHandler {
+    pub rule: Rule,
+    #[serde(flatten)]
+    pub identity: Identity,
+    pub name: String,
+    pub range: Range,
+    pub cause: &'static str,
+    pub body_shape: &'static str,
     pub message: &'static str,
 }
