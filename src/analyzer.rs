@@ -1,5 +1,5 @@
 use crate::grammar::{Decision, Language, Scope};
-use crate::model::{Callable, Diagnostic, ErrorKind, FinallyExit, Identity, Rule};
+use crate::model::{Callable, Diagnostic, EmptyHandler, ErrorKind, FinallyExit, Identity, Rule};
 use crate::{cognitive, duplication};
 use std::collections::BTreeMap;
 use tree_sitter::{Node, Parser};
@@ -8,6 +8,7 @@ use tree_sitter::{Node, Parser};
 pub struct Analysis {
     pub callables: Vec<Callable>,
     pub finally_exits: Vec<FinallyExit>,
+    pub empty_handlers: Vec<EmptyHandler>,
     pub diagnostics: Vec<Diagnostic>,
     pub scope_counts: BTreeMap<Identity, usize>,
     pub duplication: Vec<duplication::Source>,
@@ -19,19 +20,20 @@ struct Frame {
     depth: u32,
 }
 
-pub struct Enabled {
-    pub cyclomatic: bool,
-    pub cognitive: bool,
-    pub lines: bool,
-    pub finally: bool,
+pub struct AnalysisOptions {
+    pub duplication_budget: Option<(usize, usize)>,
+    pub cyclomatic_enabled: bool,
+    pub cognitive_enabled: bool,
+    pub finally_enabled: bool,
+    pub empty_handler_enabled: bool,
+    pub callable_lines_enabled: bool,
 }
 
 pub fn analyze(
     path: &str,
     language: Language,
     source: &str,
-    duplication_budget: Option<(usize, usize)>,
-    enabled: Enabled,
+    options: AnalysisOptions,
 ) -> Result<Analysis, Diagnostic> {
     let parser_error =
         |message: &str| Diagnostic::new(ErrorKind::ParseError, Some(path.to_owned()), message);
@@ -44,9 +46,11 @@ pub fn analyze(
         .ok_or_else(|| parser_error("Tree-sitter returned no syntax tree"))?;
 
     let mut result = Analysis::default();
-    let mut duplicate_source = duplication_budget.map(|_| duplication::Source::new(path));
+    let mut duplicate_source = options
+        .duplication_budget
+        .map(|_| duplication::Source::new(path));
     let mut scope = Vec::<Scope>::new();
-    let cognitive = enabled.cognitive && Rule::CognitiveComplexity.supports(language);
+    let cognitive = options.cognitive_enabled && Rule::CognitiveComplexity.supports(language);
     let mut active = Vec::<Frame>::new();
     let mut entries = Vec::new();
     let mut ancestors = Vec::new();
@@ -81,13 +85,13 @@ pub fn analyze(
                     &mut result.callables,
                     &identity,
                     node,
-                    &enabled,
+                    &options,
                     cognitive,
                     source,
                 ));
             }
         }
-        if enabled.finally {
+        if options.finally_enabled {
             collect_finally(
                 &mut result.finally_exits,
                 path,
@@ -98,9 +102,18 @@ pub fn analyze(
                 &ancestors,
             );
         }
+        collect_empty_handler(
+            &mut result.empty_handlers,
+            path,
+            language,
+            node,
+            source,
+            &scope,
+            options.empty_handler_enabled,
+        );
         let mut nested = false;
         if let Some(frame) = active.last_mut() {
-            if enabled.cyclomatic {
+            if options.cyclomatic_enabled {
                 result.callables[frame.cyclomatic_index].score +=
                     u64::from(decision_points(language, node));
             }
@@ -118,7 +131,7 @@ pub fn analyze(
 
         if let Some(collector) = duplicate_source.as_mut() {
             collector.enter(node, source, language, &scope);
-            let (tokens, bytes) = duplication_budget.expect("collector has a budget");
+            let (tokens, bytes) = options.duplication_budget.expect("collector has a budget");
             if collector.tokens > tokens || collector.bytes > bytes {
                 result.diagnostics.push(duplication::resource_limit());
                 duplicate_source = None;
@@ -158,6 +171,7 @@ pub fn analyze(
                 {
                     result.callables.clear();
                     result.finally_exits.clear();
+                    result.empty_handlers.clear();
                     result.scope_counts.clear();
                 } else {
                     result.duplication.extend(duplicate_source);
@@ -187,7 +201,7 @@ fn register_callable(
     callables: &mut Vec<Callable>,
     identity: &Identity,
     node: Node<'_>,
-    enabled: &Enabled,
+    options: &AnalysisOptions,
     cognitive: bool,
     source: &str,
 ) -> Frame {
@@ -199,10 +213,10 @@ fn register_callable(
     ]
     .into_iter()
     .filter(|rule| match rule {
-        Rule::CyclomaticComplexity => enabled.cyclomatic,
+        Rule::CyclomaticComplexity => options.cyclomatic_enabled,
         Rule::CognitiveComplexity => cognitive,
-        Rule::CallableLines => enabled.lines,
-        Rule::SourceDuplication | Rule::FinallyExit => false,
+        Rule::CallableLines => options.callable_lines_enabled,
+        Rule::SourceDuplication | Rule::FinallyExit | Rule::EmptyHandler => false,
     }) {
         callables.push(Callable {
             rule,
@@ -218,8 +232,8 @@ fn register_callable(
         });
     }
     Frame {
-        cyclomatic_index: base + usize::from(!enabled.cyclomatic),
-        cognitive_index: cognitive.then_some(base + usize::from(enabled.cyclomatic)),
+        cyclomatic_index: base + usize::from(!options.cyclomatic_enabled),
+        cognitive_index: cognitive.then_some(base + usize::from(options.cyclomatic_enabled)),
         depth: 0,
     }
 }
@@ -284,4 +298,35 @@ fn starts_nested_callable(node: Node<'_>, language: Language, source: &str) -> b
         node
     };
     language.callable(declaration, source).is_some()
+}
+
+fn collect_empty_handler(
+    handlers: &mut Vec<EmptyHandler>,
+    path: &str,
+    language: Language,
+    node: Node<'_>,
+    source: &str,
+    scope: &[Scope],
+    enabled: bool,
+) {
+    if let Some((cause, body_shape)) = enabled
+        .then(|| crate::empty_handler::detect(language, node, source))
+        .flatten()
+    {
+        handlers.push(EmptyHandler {
+            rule: Rule::EmptyHandler,
+            identity: Identity {
+                path: path.to_owned(),
+                language,
+                scope: scope.to_vec(),
+            },
+            name: scope
+                .last()
+                .map_or_else(|| "<module>".to_owned(), |part| part.name.clone()),
+            range: node.range().into(),
+            cause,
+            body_shape,
+            message: "This handler silently discards an exception.",
+        });
+    }
 }
