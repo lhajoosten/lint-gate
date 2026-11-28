@@ -475,7 +475,8 @@ mod unix {
                     .env("LINT_GATE_PR_BASE", revision),
                 code,
             );
-            let action = read(&path.unwrap());
+            let path = path.unwrap();
+            let action = read(&path);
             let cli = common::command(&fixture.tools)
                 .args(["scan", "--root"])
                 .arg(&repo)
@@ -494,6 +495,11 @@ mod unix {
                 "error"
             };
             assert!(annotation.contains(&format!("::{level} title=lint-gate quality gate,file=action-fixture-pass/simple.py,line=2,col=1::")), "{annotation}");
+            let normalized = fixture.normalize(&path);
+            let sample = normalized["samples"][0].as_str().unwrap();
+            assert!(sample.contains("empty-handler"), "{sample}");
+            assert!(sample.contains("except Exception, pass"), "{sample}");
+            assert!(sample.contains("silently discards"), "{sample}");
             let mut invalid = action.clone();
             invalid["findings"][0]
                 .as_object_mut()
