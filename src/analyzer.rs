@@ -37,6 +37,7 @@ pub fn analyze(
 ) -> Result<Analysis, Diagnostic> {
     let parser_error =
         |message: &str| Diagnostic::new(ErrorKind::ParseError, Some(path.to_owned()), message);
+    let parsing = crate::timing::span("parsing");
     let mut parser = Parser::new();
     parser
         .set_language(&language.grammar())
@@ -45,6 +46,8 @@ pub fn analyze(
         .parse(source, None)
         .ok_or_else(|| parser_error("Tree-sitter returned no syntax tree"))?;
 
+    drop(parsing);
+    let _analysis = crate::timing::span("scoring_and_token_collection");
     let mut result = Analysis::default();
     let mut duplicate_source = options
         .duplication_budget
