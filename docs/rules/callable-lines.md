@@ -16,7 +16,7 @@ The parser identifies the same callables and identities as complexity. Only body
 | `() => value` or `lambda: value` | 1 | Expression bodies count their expression |
 | A nested function | Its body counts for the nested callable | Its declaration and body are excluded from the enclosing callable; other outer tokens on the same lines still count |
 
-Blank lines within literals are excluded. Closing delimiters of literals count as code. Comments alongside code do not add another line. Structural punctuation other than braces counts; this includes closing parentheses on a separate line. Decorators and callable signatures are outside the callable's body. The enclosing callable may count tokens surrounding a nested callable, such as an assignment operator or a semicolon.
+Blank lines within literals are excluded. Closing delimiters of literals count as code. Comments alongside code do not add another line. Structural punctuation other than braces counts; this includes closing parentheses on a separate line. Decorators, attributes attached to callable declarations, and callable signatures are outside the callable's body. The enclosing callable may count tokens surrounding a nested callable, such as an assignment operator or a semicolon.
 
 This is a size signal, not a substitute for complexity or design review. Declarative TSX and multiline data literals can score highly without difficult control flow. Start with report-only, review examples in each language, and choose limits for the repository before enabling enforcement.
 

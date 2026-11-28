@@ -144,12 +144,12 @@ fn literals_nested_bodies_and_expression_bodies() {
 }
 
 #[test]
-fn nested_initializer_and_decorators_belong_to_nested_callables() {
+fn nested_declarations_belong_to_nested_callables() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     fs::write(
         root.join(".lint-action.json"),
-        json!({"mode":"strict", "limits":{}, "callable_line_limits":{"python":1,"typescript":1}})
+        json!({"mode":"strict", "limits":{}, "callable_line_limits":{"python":1,"typescript":1,"rust":1}})
             .to_string(),
     )
     .unwrap();
@@ -163,14 +163,31 @@ fn nested_initializer_and_decorators_belong_to_nested_callables() {
         "def factory():\n    @trace(\n        option\n    )\n    @wrap\n    def nested():\n        open()\n        close()\n    return nested\n",
     )
     .unwrap();
+    fs::write(
+        root.join("attributed.rs"),
+        "fn factory() {\n    #[allow(dead_code)]\n    // still attached to nested\n    #[cfg(feature = \"example\")]\n    fn nested() {\n        open();\n        close();\n    }\n    receive();\n}\n",
+    )
+    .unwrap();
+    fs::write(
+        root.join("methods.ts"),
+        "function factory() {\n class Nested {\n  @first\n  @second\n  run() {\n   open();\n   close();\n  }\n }\n}\n",
+    )
+    .unwrap();
     let (_, report) = run(root, &["scan"]);
     let findings = report["findings"].as_array().unwrap();
-    assert_eq!(findings.len(), 2, "{report}");
+    assert_eq!(findings.len(), 4, "{report}");
+    assert_eq!(findings[0]["path"], "attributed.rs");
     assert_eq!(findings[0]["name"], "nested");
     assert_eq!(findings[0]["score"], 2);
-    assert_eq!(findings[1]["path"], "factory.ts");
+    assert_eq!(findings[1]["path"], "decorated.py");
+    assert_eq!(findings[1]["name"], "nested");
     assert_eq!(findings[1]["score"], 2);
-    assert_eq!(findings[1]["range"]["start"]["column"], 23);
+    assert_eq!(findings[2]["path"], "factory.ts");
+    assert_eq!(findings[2]["score"], 2);
+    assert_eq!(findings[2]["range"]["start"]["column"], 23);
+    assert_eq!(findings[3]["path"], "methods.ts");
+    assert_eq!(findings[3]["name"], "run");
+    assert_eq!(findings[3]["score"], 2);
 }
 
 #[test]

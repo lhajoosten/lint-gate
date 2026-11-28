@@ -268,6 +268,7 @@ fn callable_lines(node: Node<'_>, language: Language, source: &str) -> u64 {
     let mut stack = vec![body];
     while let Some(current) = stack.pop() {
         if starts_nested_callable(current, language, source) {
+            skip_callable_attributes(&mut stack, current, language);
             continue;
         }
         if matches!(current.kind(), "comment" | "line_comment" | "block_comment") {
@@ -328,5 +329,27 @@ fn collect_empty_handler(
             body_shape,
             message: "This handler silently discards an exception.",
         });
+    }
+}
+
+// Detached attributes precede the callable as siblings, visited in reverse order.
+fn skip_callable_attributes<'tree>(
+    pending: &mut Vec<Node<'tree>>,
+    node: Node<'tree>,
+    language: Language,
+) {
+    let attribute = match (language, node.kind()) {
+        (Language::Rust, "function_item") => "attribute_item",
+        (Language::Typescript | Language::Tsx, "method_definition") => "decorator",
+        _ => return,
+    };
+    let mut previous = node.prev_sibling();
+    while let Some(sibling) = previous {
+        if pending.last() != Some(&sibling) || !(sibling.is_extra() || sibling.kind() == attribute)
+        {
+            break;
+        }
+        pending.pop();
+        previous = sibling.prev_sibling();
     }
 }
