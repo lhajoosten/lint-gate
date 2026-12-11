@@ -209,6 +209,8 @@ fn publish_evidence(
         paths: &manifest.compatible_paths,
         app_id: app_id()?,
         actor,
+        allow_resolution_attempt: optional("ALLOW_CONTENTS_WRITE_FOR_RESOLUTION").as_deref()
+            == Some("true"),
     };
     publication.reconcile(findings)?;
     Ok("Published PR conversations from the verified scan.".to_owned())
@@ -449,6 +451,7 @@ struct Publication<'a> {
     paths: &'a BTreeSet<String>,
     app_id: u64,
     actor: Option<(String, u64)>,
+    allow_resolution_attempt: bool,
 }
 
 type Summary<'a> = Vec<(&'static str, &'a Value)>;
@@ -551,7 +554,7 @@ impl Publication<'_> {
             ))
         })?;
         println!("Review-thread {action}: thread {id}, actor {actor}, {capability}={allowed}.");
-        if !allowed {
+        if !(allowed || resolved && self.allow_resolution_attempt) {
             if resolved {
                 println!(
                     "Review-thread resolve denied for thread {id}; manual resolution is required."
@@ -561,6 +564,11 @@ impl Publication<'_> {
             return Err(Error::Diagnostic(format!(
                 "Review-thread {action} denied for thread {id} and {actor}: {capability}=false. A reviewer can reopen this thread manually, then rerun the publisher."
             )));
+        }
+        if !allowed {
+            println!(
+                "Review-thread resolve capability is false; attempting the approved mutation for thread {id}."
+            );
         }
         self.mutate_thread(id, resolved, &actor)
     }

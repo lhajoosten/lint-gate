@@ -646,7 +646,8 @@ impl PublicationFixture {
                     ),
                 ])
                 .env("FINDINGS_REPORT", report)
-                .env("FINDINGS_MANIFEST", manifest);
+                .env("FINDINGS_MANIFEST", manifest)
+                .env_remove("ALLOW_CONTENTS_WRITE_FOR_RESOLUTION");
                 for (key, env) in [
                     ("pull_request", "PULL_REQUEST"),
                     ("revision", "VERIFIED_REVISION"),
@@ -934,6 +935,54 @@ fn thread_capabilities_and_mutation_failures_identify_the_writer_and_thread() {
     let updates = fixture.mock.state.lock().unwrap().thread_updates;
     fixture.deliver(&blocker, &["flow.ts"]);
     assert_eq!(fixture.mock.state.lock().unwrap().thread_updates, updates);
+}
+
+#[test]
+fn opted_in_resolution_attempts_the_mutation_when_github_reports_false() {
+    let fixture = PublicationFixture::new();
+    fixture.blocking(true);
+    let blocker = [finding("flow", 2, "blocking")];
+    fixture.deliver(&blocker, &["flow.ts"]);
+    {
+        let mut state = fixture.mock.state.lock().unwrap();
+        state.can_resolve = false;
+        state.reviews.push(json!({"id": 900, "body": "<!-- lint-gate-finding:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa -->", "resolved":false,"user":{"type":"User","id":90,"login":"human"}}));
+    }
+    fixture.blocking(false);
+    let attempt = |cmd: &mut Command| {
+        cmd.env("ALLOW_CONTENTS_WRITE_FOR_RESOLUTION", "true");
+    };
+    let incomplete = fixture.publish(2, &[], false, &["flow.ts"], attempt);
+    assert!(incomplete.status.success());
+    assert_eq!(fixture.mock.state.lock().unwrap().thread_updates, 0);
+    fixture.mock.state.lock().unwrap().forbid_mutation = true;
+    let denied = fixture.publish(2, &[], true, &["flow.ts"], attempt);
+    assert!(denied.status.success());
+    assert_eq!(fixture.mock.state.lock().unwrap().thread_updates, 0);
+    assert!(
+        fixture.mock.state.lock().unwrap().issue["body"]
+            .as_str()
+            .unwrap()
+            .contains("#discussion_r1000")
+    );
+    fixture.mock.state.lock().unwrap().forbid_mutation = false;
+    let resolved = fixture.publish(2, &[], true, &["flow.ts"], attempt);
+    assert!(resolved.status.success(), "{resolved:?}");
+    assert!(String::from_utf8_lossy(&resolved.stdout).contains("viewerCanResolve=false"));
+    {
+        let state = fixture.mock.state.lock().unwrap();
+        assert_eq!(state.reviews[0]["resolved"], true);
+        assert_eq!(state.reviews[1]["resolved"], false);
+        assert_eq!(state.thread_updates, 1);
+    }
+    let repeated = fixture.publish(2, &[], true, &["flow.ts"], attempt);
+    assert!(repeated.status.success());
+    assert_eq!(fixture.mock.state.lock().unwrap().thread_updates, 1);
+    fixture.blocking(true);
+    fixture.mock.state.lock().unwrap().can_reopen = false;
+    let reopen = fixture.publish(2, &blocker, true, &["flow.ts"], attempt);
+    assert!(!reopen.status.success());
+    assert!(String::from_utf8_lossy(&reopen.stderr).contains("reopen denied"));
 }
 
 #[test]
