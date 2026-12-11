@@ -69,11 +69,11 @@ impl Schema {
         if self
             .allowed
             .as_ref()
-            .is_some_and(|allowed| !allowed.contains(value))
+            .is_some_and(|allowed| !allowed.iter().any(|entry| schema_equal(entry, value)))
             || self
                 .constant
                 .as_ref()
-                .is_some_and(|expected| expected != value)
+                .is_some_and(|expected| !schema_equal(expected, value))
         {
             failures.push(format!("{path}: value violates schema"));
         }
@@ -130,6 +130,55 @@ impl Schema {
     }
 }
 
+fn schema_equal(left: &Value, right: &Value) -> bool {
+    match (left, right) {
+        (Value::Number(left), Value::Number(right)) => numbers_equal(left, right),
+        (Value::Array(left), Value::Array(right)) => {
+            left.len() == right.len()
+                && left
+                    .iter()
+                    .zip(right)
+                    .all(|(left, right)| schema_equal(left, right))
+        }
+        (Value::Object(left), Value::Object(right)) => {
+            left.len() == right.len()
+                && left.iter().all(|(key, value)| {
+                    right
+                        .get(key)
+                        .is_some_and(|other| schema_equal(value, other))
+                })
+        }
+        _ => left == right,
+    }
+}
+
+fn numbers_equal(left: &serde_json::Number, right: &serde_json::Number) -> bool {
+    if left == right {
+        return true;
+    }
+    match (left.as_f64(), right.as_f64()) {
+        (Some(left_float), Some(_)) if left.is_f64() && !right.is_f64() => {
+            float_matches_integer(left_float, right)
+        }
+        (Some(_), Some(right_float)) if right.is_f64() && !left.is_f64() => {
+            float_matches_integer(right_float, left)
+        }
+        _ => false,
+    }
+}
+
+fn float_matches_integer(value: f64, integer: &serde_json::Number) -> bool {
+    if value.fract() != 0.0 {
+        return false;
+    }
+    if let Some(expected) = integer.as_i64() {
+        return (i64::MIN as f64..-(i64::MIN as f64)).contains(&value) && value as i64 == expected;
+    }
+    integer.as_u64().is_some_and(|expected| {
+        (0.0..18_446_744_073_709_551_616.0).contains(&value) && value as u64 == expected
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::Schema;
@@ -153,5 +202,32 @@ mod tests {
         assert!(serde_json::from_str::<Schema>(r#"{"type":"string"}"#).is_ok());
         assert!(serde_json::from_str::<Schema>(r#"{"type":"string","enum":["ok"]}"#).is_ok());
         assert!(serde_json::from_str::<Schema>(r#"{"type":"string","enum":null}"#).is_err());
+    }
+
+    #[test]
+    fn numeric_enum_and_const_compare_mathematically_at_any_depth() {
+        let schema: Schema = serde_json::from_str(
+            r#"{"type":"object","const":{"values":[1,{"amount":2}]} ,"enum":[{"values":[1,{"amount":2}]}]}"#,
+        )
+        .unwrap();
+        let value = serde_json::from_str(r#"{"values":[1.0,{"amount":2e0}]}"#).unwrap();
+        let mut failures = Vec::new();
+        schema.check(&value, "$", &mut failures);
+        assert!(failures.is_empty(), "{failures:?}");
+        let value = serde_json::from_str(r#"{"values":[1.5,{"amount":2}]}"#).unwrap();
+        schema.check(&value, "$", &mut failures);
+        assert_eq!(failures, ["$: value violates schema"]);
+    }
+
+    #[test]
+    fn numeric_comparison_does_not_round_distinct_large_integers() {
+        let integer = json!(9_007_199_254_740_993_u64);
+        let rounded_float =
+            serde_json::from_str::<serde_json::Value>("9007199254740992.0").unwrap();
+        assert!(!super::schema_equal(&integer, &rounded_float));
+        assert!(!super::schema_equal(
+            &json!(u64::MAX),
+            &json!(18_446_744_073_709_551_616.0)
+        ));
     }
 }
