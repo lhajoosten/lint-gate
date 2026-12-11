@@ -98,7 +98,10 @@ pub fn scan(root: &Path, paths: &[PathBuf], policy: &Policy, capture_paths: bool
             Err(diagnostic) => scan.analysis.diagnostics.push(diagnostic),
         }
     }
-    if scan.files_scanned == 0 && scan.analysis.diagnostics.is_empty() {
+    if scan.files_scanned == 0
+        && scan.analysis.diagnostics.is_empty()
+        && !(policy.allow_empty && paths.is_empty())
+    {
         scan.analysis.diagnostics.push(Diagnostic::new(
             ErrorKind::EmptyScan,
             None,

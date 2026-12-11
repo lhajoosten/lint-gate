@@ -35,6 +35,8 @@ pub enum Severity {
 struct Config {
     mode: Mode,
     #[serde(default)]
+    allow_empty: bool,
+    #[serde(default)]
     severities: BTreeMap<Rule, Severity>,
     #[serde(default = "default_limits")]
     limits: BTreeMap<Language, u32>,
@@ -67,6 +69,7 @@ fn default_min_tokens() -> u32 {
 
 pub struct Policy {
     pub mode: Mode,
+    pub allow_empty: bool,
     severities: BTreeMap<Rule, Severity>,
     pub duplication_minimum: Option<u32>,
     pub finally_exit: bool,
@@ -86,6 +89,7 @@ impl Policy {
         validate_config(&config, duplication_minimum).map_err(invalid)?;
         Ok(Self {
             mode: config.mode,
+            allow_empty: config.allow_empty,
             severities: config.severities,
             duplication_minimum,
             finally_exit: config.finally_exit,

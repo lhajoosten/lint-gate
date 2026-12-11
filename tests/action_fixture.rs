@@ -744,10 +744,56 @@ mod unix {
         }
     }
 
+    fn scan_starts_with_first_source() {
+        let fixture = Fixture::new();
+        let repo = fixture.workspace.join("starter");
+        fs::create_dir(&repo).unwrap();
+        git(&repo, &["init", "-q"]);
+        setup_commit(&repo);
+        fs::write(
+            repo.join(CONFIG),
+            r#"{"mode":"strict","limits":{"python":1}}"#,
+        )
+        .unwrap();
+        let strict = commit(&repo, "Set policy");
+        let mut command = fixture.command(&fixture.workspace, "starter");
+        command.env("LINT_GATE_PR_BASE", strict);
+        let (_, _, report) = fixture.run(&mut command, 2);
+        assert_eq!(
+            read(&report.unwrap())["diagnostics"][0]["kind"],
+            "empty_scan"
+        );
+
+        fs::write(
+            repo.join(CONFIG),
+            r#"{"mode":"strict","limits":{"python":1},"allow_empty":true}"#,
+        )
+        .unwrap();
+        let empty = commit(&repo, "Allow empty repository scans");
+        command.env("LINT_GATE_PR_BASE", &empty);
+        let (_, _, report) = fixture.run(&mut command, 0);
+        let report = read(&report.unwrap());
+        assert_eq!(report["files_scanned"], 0);
+        assert_eq!(report["comparison"]["status"], "complete");
+
+        fs::write(
+            repo.join("first.py"),
+            "def first(flag):\n    if flag:\n        return 1\n    return 0\n",
+        )
+        .unwrap();
+        commit(&repo, "Add first source file");
+        let (_, _, report) = fixture.run(&mut command, 1);
+        let report = read(&report.unwrap());
+        assert_eq!(report["files_scanned"], 1);
+        assert_eq!(report["comparison"]["status"], "complete");
+        assert_eq!(report["findings"][0]["status"], "blocking");
+    }
+
     pub fn main() {
         let args: Vec<_> = env::args_os().skip(1).collect();
         match args.as_slice() {
             [] => {
+                scan_starts_with_first_source();
                 timing_preserves_github_scan();
                 trusted_policy_and_output();
                 finally_exit_annotations();
