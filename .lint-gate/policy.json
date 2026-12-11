@@ -1,4 +1,16 @@
 {
-  "mode": "baseline",
-  "include": ["src/**/*.rs"]
+  "mode": "strict",
+  "allow_empty": false,
+  "include": ["src/**/*.rs"],
+  "exclude": [],
+  "limits": { "rust": 12 },
+  "cognitive_limits": {},
+  "callable_line_limits": { "rust": 50 },
+  "duplication": null,
+  "finally_exit": false,
+  "empty_handler": false,
+  "severities": {
+    "cyclomatic-complexity": "error",
+    "callable-lines": "error"
+  }
 }
