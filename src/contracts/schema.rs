@@ -15,10 +15,15 @@ pub(super) struct Schema {
     additional_properties: bool,
     #[serde(default)]
     items: Option<Box<Schema>>,
-    #[serde(rename = "enum", default)]
+    #[serde(rename = "enum", default, deserialize_with = "present_enum")]
     allowed: Option<Vec<Value>>,
     #[serde(rename = "const", default, deserialize_with = "present_value")]
     constant: Option<Value>,
+}
+fn present_enum<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<Vec<Value>>, D::Error> {
+    Vec::<Value>::deserialize(deserializer).map(Some)
 }
 fn present_value<'de, D: serde::Deserializer<'de>>(
     deserializer: D,
@@ -88,7 +93,11 @@ impl Schema {
             "array" => value.is_array(),
             "string" => value.is_string(),
             "number" => value.is_number(),
-            "integer" => value.as_i64().is_some() || value.as_u64().is_some(),
+            "integer" => value.as_number().is_some_and(|number| {
+                number.is_i64()
+                    || number.is_u64()
+                    || number.as_f64().is_some_and(|value| value.fract() == 0.0)
+            }),
             "boolean" => value.is_boolean(),
             "null" => value.is_null(),
             _ => false,
@@ -118,5 +127,31 @@ impl Schema {
                 failures.push(format!("{path}.{field}: unexpected property"));
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Schema;
+    use serde_json::json;
+
+    #[test]
+    fn integer_accepts_integral_floating_point_values() {
+        let schema: Schema = serde_json::from_str(r#"{"type":"integer"}"#).unwrap();
+        for value in ["1", "1.0", "1e0", "-2.0"] {
+            let mut failures = Vec::new();
+            schema.check(&serde_json::from_str(value).unwrap(), "$", &mut failures);
+            assert!(failures.is_empty(), "{value}: {failures:?}");
+        }
+        let mut failures = Vec::new();
+        schema.check(&json!(1.5), "$", &mut failures);
+        assert_eq!(failures, ["$: expected integer"]);
+    }
+
+    #[test]
+    fn enum_requires_an_array_when_present() {
+        assert!(serde_json::from_str::<Schema>(r#"{"type":"string"}"#).is_ok());
+        assert!(serde_json::from_str::<Schema>(r#"{"type":"string","enum":["ok"]}"#).is_ok());
+        assert!(serde_json::from_str::<Schema>(r#"{"type":"string","enum":null}"#).is_err());
     }
 }
