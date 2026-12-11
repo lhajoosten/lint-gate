@@ -2,6 +2,25 @@
 
 <!-- release-log:pending:v1 sha256:62e6a04c819cc7ae795011be4b388124f6df6f4b358ea5d2b73abef9f14c1341 -->
 
+## v0.5.0
+
+### ✨ Features
+
+- gate protected consumer channel promotion ([#84](https://github.com/lhajoosten/lint-gate/pull/84)) by [@lhajoosten](https://github.com/lhajoosten)
+
+### 🐛 Fixes
+
+- align the App publisher with the scanner revision ([#79](https://github.com/lhajoosten/lint-gate/pull/79)) by [@lhajoosten](https://github.com/lhajoosten)
+- clear strict findings and audit App thread resolution ([#82](https://github.com/lhajoosten/lint-gate/pull/82)) by [@lhajoosten](https://github.com/lhajoosten)
+- enable automatic resolution for the Lint Gate App ([#86](https://github.com/lhajoosten/lint-gate/pull/86)) by [@lhajoosten](https://github.com/lhajoosten)
+- run release metadata checks on pull requests ([#87](https://github.com/lhajoosten/lint-gate/pull/87)) by [@lhajoosten](https://github.com/lhajoosten)
+
+### 🔧 Internal maintenance
+
+- configure strict Lint Gate rules ([#81](https://github.com/lhajoosten/lint-gate/pull/81)) by [@lhajoosten](https://github.com/lhajoosten)
+
+[Full changelog v0.4.0...v0.5.0](https://github.com/lhajoosten/lint-gate/compare/v0.4.0...v0.5.0)
+
 ## v0.4.0
 
 ### ✨ Features
