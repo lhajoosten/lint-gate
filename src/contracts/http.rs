@@ -1,4 +1,7 @@
-use super::{Evidence, Report, identity, schema::Schema};
+use super::{
+    Evidence, Report, identity,
+    schema::{Schema, schema_equal},
+};
 use serde::Deserialize;
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -99,7 +102,7 @@ fn compare(expected: &Scenario, response: &Response, report: &mut Report) {
         ));
     }
     if let Some(status) = response.body.get("status") {
-        if status.as_u64() != Some(u64::from(response.status)) {
+        if !schema_equal(status, &Value::from(response.status)) {
             report
                 .failures
                 .push(format!("{prefix}: $.status disagrees with HTTP status"));

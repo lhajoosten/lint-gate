@@ -130,7 +130,7 @@ impl Schema {
     }
 }
 
-fn schema_equal(left: &Value, right: &Value) -> bool {
+pub(super) fn schema_equal(left: &Value, right: &Value) -> bool {
     match (left, right) {
         (Value::Number(left), Value::Number(right)) => numbers_equal(left, right),
         (Value::Array(left), Value::Array(right)) => {

@@ -83,6 +83,19 @@ fn endpoint_examples_validate_and_never_echo_response() {
     let file = root.join("http.json");
     assert_eq!(run(root, "http-contract", &base, &candidate, &file).0, 0);
     let mut evidence: Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+    evidence["results"][0]["body"]["status"] = json!(422.0);
+    fs::write(&file, evidence.to_string()).unwrap();
+    assert_eq!(run(root, "http-contract", &base, &candidate, &file).0, 0);
+    evidence["results"][0]["body"]["status"] = json!(423.0);
+    fs::write(&file, evidence.to_string()).unwrap();
+    let (code, report) = run(root, "http-contract", &base, &candidate, &file);
+    assert_eq!(code, 1, "{report}");
+    assert!(
+        report
+            .to_string()
+            .contains("$.status disagrees with HTTP status")
+    );
+    evidence["results"][0]["body"]["status"] = json!(422);
     evidence["results"][0]["body"]["detail"] = json!("changed user-visible wording");
     fs::write(&file, evidence.to_string()).unwrap();
     assert_eq!(run(root, "http-contract", &base, &candidate, &file).0, 0);

@@ -1,4 +1,4 @@
-use super::{Evidence, Report, identity};
+use super::{Evidence, Report, identity, schema::schema_equal};
 use serde::Deserialize;
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -76,11 +76,41 @@ fn record_result(item: &ResultRecord, expected: &Value, report: &mut Report) -> 
     report
         .exercised
         .push(format!("{} / {}", item.adapter, item.scenario));
-    if item.outcome != *expected {
+    if !schema_equal(&item.outcome, expected) {
         report.failures.push(format!(
             "adapter {} scenario {}: outcome differs from contract",
             item.adapter, item.scenario
         ));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Report, ResultRecord, record_result};
+    use serde_json::json;
+
+    #[test]
+    fn adapter_outcomes_compare_numeric_values_recursively() {
+        let mut report = Report {
+            status: "passed",
+            base: String::new(),
+            candidate: String::new(),
+            exercised: Vec::new(),
+            failures: Vec::new(),
+            errors: Vec::new(),
+        };
+        let mut result = ResultRecord {
+            adapter: "memory".into(),
+            scenario: "count".into(),
+            outcome: json!({"counts": [1.0, 2.0]}),
+            skipped: false,
+        };
+        let expected = json!({"counts": [1, 2]});
+        record_result(&result, &expected, &mut report).unwrap();
+        assert!(report.failures.is_empty());
+        result.outcome = json!({"counts": [1.0, 2.5]});
+        record_result(&result, &expected, &mut report).unwrap();
+        assert_eq!(report.failures.len(), 1);
+    }
 }
