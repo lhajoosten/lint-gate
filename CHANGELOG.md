@@ -2,6 +2,22 @@
 
 <!-- release-log:pending:v1 sha256:62e6a04c819cc7ae795011be4b388124f6df6f4b358ea5d2b73abef9f14c1341 -->
 
+## v0.4.0
+
+### ✨ Features
+
+- support automatic scans and .lint-gate configuration ([#75](https://github.com/lhajoosten/lint-gate/pull/75)) by [@lhajoosten](https://github.com/lhajoosten)
+
+### 🐛 Fixes
+
+- simplify baseline validation and migrate policy paths ([#76](https://github.com/lhajoosten/lint-gate/pull/76)) by [@lhajoosten](https://github.com/lhajoosten)
+
+### 🔧 Internal maintenance
+
+- adopt Rolling Release v0.10.2 ([#77](https://github.com/lhajoosten/lint-gate/pull/77)) by [@lhajoosten](https://github.com/lhajoosten)
+
+[Full changelog v0.3.0...v0.4.0](https://github.com/lhajoosten/lint-gate/compare/v0.3.0...v0.4.0)
+
 ## v0.3.0
 
 ### ✨ Features
