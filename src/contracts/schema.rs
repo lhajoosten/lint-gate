@@ -13,22 +13,19 @@ pub(super) struct Schema {
     required: Vec<String>,
     #[serde(rename = "additionalProperties", default = "default_true")]
     additional_properties: bool,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "present")]
     items: Option<Box<Schema>>,
-    #[serde(rename = "enum", default, deserialize_with = "present_enum")]
+    #[serde(rename = "enum", default, deserialize_with = "present")]
     allowed: Option<Vec<Value>>,
-    #[serde(rename = "const", default, deserialize_with = "present_value")]
+    #[serde(rename = "const", default, deserialize_with = "present")]
     constant: Option<Value>,
 }
-fn present_enum<'de, D: serde::Deserializer<'de>>(
-    deserializer: D,
-) -> Result<Option<Vec<Value>>, D::Error> {
-    Vec::<Value>::deserialize(deserializer).map(Some)
-}
-fn present_value<'de, D: serde::Deserializer<'de>>(
-    deserializer: D,
-) -> Result<Option<Value>, D::Error> {
-    Value::deserialize(deserializer).map(Some)
+fn present<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    T::deserialize(deserializer).map(Some)
 }
 fn default_true() -> bool {
     true
@@ -202,6 +199,33 @@ mod tests {
         assert!(serde_json::from_str::<Schema>(r#"{"type":"string"}"#).is_ok());
         assert!(serde_json::from_str::<Schema>(r#"{"type":"string","enum":["ok"]}"#).is_ok());
         assert!(serde_json::from_str::<Schema>(r#"{"type":"string","enum":null}"#).is_err());
+    }
+
+    #[test]
+    fn items_requires_a_schema_when_present() {
+        assert!(serde_json::from_str::<Schema>(r#"{"type":"array"}"#).is_ok());
+        assert!(
+            serde_json::from_str::<Schema>(r#"{"type":"array","items":{"type":"string"}}"#).is_ok()
+        );
+        assert!(serde_json::from_str::<Schema>(r#"{"type":"array","items":null}"#).is_err());
+        assert!(
+            serde_json::from_str::<Schema>(
+                r#"{"type":"object","properties":{"bad":{"type":"array","items":null}}}"#
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn explicit_null_const_remains_a_constraint() {
+        let schema: Schema = serde_json::from_str(r#"{"type":"null","const":null}"#).unwrap();
+        assert!(matches!(schema.constant, Some(serde_json::Value::Null)));
+        let mut failures = Vec::new();
+        schema.check(&serde_json::Value::Null, "$", &mut failures);
+        assert!(failures.is_empty());
+        let schema: Schema = serde_json::from_str(r#"{"type":"string","const":null}"#).unwrap();
+        schema.check(&json!("other"), "$", &mut failures);
+        assert_eq!(failures, ["$: value violates schema"]);
     }
 
     #[test]
