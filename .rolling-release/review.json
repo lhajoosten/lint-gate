@@ -4,42 +4,84 @@
   "publishImage": false,
   "repository": "lhajoosten/lint-gate",
   "branch": "main",
-  "baseline": "563a764236cc7890fcdfe8be3862b9fc766e81ee",
-  "source": "776fa802cdaa9a6a2fe12da7b75e4541acc08d82",
-  "previousVersion": "0.3.0",
+  "baseline": "bf9f38e5eaf24e23ad11c5e35a9e5eb094f81486",
+  "source": "e77f66739a91be93f57a2d5692cd455b66074a33",
+  "previousVersion": "0.4.0",
   "changes": [
     {
-      "number": 75,
-      "title": "feat(workflow): support automatic scans and .lint-gate configuration",
+      "number": 79,
+      "title": "fix(ci): align the App publisher with the scanner revision",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 76,
-      "title": "fix(lint): simplify baseline validation and migrate policy paths",
+      "number": 81,
+      "title": "ci(lint): configure strict Lint Gate rules",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 77,
-      "title": "ci(release): adopt Rolling Release v0.10.2",
+      "number": 82,
+      "title": "fix(lint): clear strict findings and audit App thread resolution",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 83,
+      "title": "feat(contracts): validate consumer contract evidence",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 84,
+      "title": "feat(workflow): gate protected consumer channel promotion",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 85,
+      "title": "feat(lint): add opt-in dependency-cruiser architecture checks",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 86,
+      "title": "fix(github): enable automatic resolution for the Lint Gate App",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 87,
+      "title": "fix(ci): run release metadata checks on pull requests",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 88,
+      "title": "fix(github): resolve opted-in obsolete App threads",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 90,
+      "title": "ci(workflow): cache Cargo builds in the quality job",
       "author": "lhajoosten",
       "requiredAction": null
     }
   ],
-  "version": "0.4.0",
+  "version": "0.5.0",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "e06514152ffa6e858e0c3043331d0dc35f3156ffe06bc0d06a5338a7d4efe0f0"
+      "sha256": "0c1774b961bd8548f9c1a12e2e3eb711a4b592fe8924ac231e5572bd8de44fca"
     },
     {
       "path": "Cargo.lock",
-      "sha256": "004e1fa0db3729a55bb2d229d72b5e187113dfbb23640b927ef64904408a1ba4"
+      "sha256": "7621432f38d4a78c93f5d1ff462c3d3d40b25d79a776ef7fad716e63a4a342bc"
     },
     {
       "path": "Cargo.toml",
-      "sha256": "a0d8c1e0f078af5e81a24e8549db5a7606724e32624b38730d540fb4b4a88252"
+      "sha256": "a0babd3eac36cd8729c965aa106f77c549deed3628fc3604220b058d0b28117e"
     }
   ]
 }
