@@ -16,7 +16,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Install the pinned architecture engine
+        working-directory: architecture-engine
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Verify the packaged CLI
+        env:
+          LINT_GATE_TEST_DEPCRUISE: ${{ github.workspace }}/architecture-engine/node_modules/.bin/depcruise
         shell: bash
         run: |
           rustup toolchain install 1.88.0 --profile minimal --component rustfmt,clippy

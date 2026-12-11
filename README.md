@@ -62,6 +62,8 @@ Set `"finally_exit": true` to report `return`, `break`, or `continue` when the s
 
 Set `"empty_handler": true` to report empty TypeScript/TSX catches and Python bare or `Exception` handlers containing only `pass` or `...`. Findings are advisory by default; opt into enforcement with `"severities": {"empty-handler": "error"}`. [Empty exception handler rule](docs/rules/empty-handler.md)
 
+Architecture checks are an optional dependency-cruiser integration for JavaScript and TypeScript. Configure native declarative boundary rules and install the pinned engine before scanning. [Architecture checks](docs/rules/architecture.md)
+
 Use `--config /path/to/policy.json` to select another policy. To scan specific files or directories within the configured selection, pass their root-relative paths after `--`.
 
 ## Adopt the gate
