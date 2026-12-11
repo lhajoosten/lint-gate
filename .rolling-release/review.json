@@ -4,42 +4,54 @@
   "publishImage": false,
   "repository": "lhajoosten/lint-gate",
   "branch": "main",
-  "baseline": "563a764236cc7890fcdfe8be3862b9fc766e81ee",
-  "source": "776fa802cdaa9a6a2fe12da7b75e4541acc08d82",
-  "previousVersion": "0.3.0",
+  "baseline": "bf9f38e5eaf24e23ad11c5e35a9e5eb094f81486",
+  "source": "b98826fdbafd6c642df7486d5759ef36b85c59e6",
+  "previousVersion": "0.4.0",
   "changes": [
     {
-      "number": 75,
-      "title": "feat(workflow): support automatic scans and .lint-gate configuration",
+      "number": 79,
+      "title": "fix(ci): align the App publisher with the scanner revision",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 76,
-      "title": "fix(lint): simplify baseline validation and migrate policy paths",
+      "number": 81,
+      "title": "ci(lint): configure strict Lint Gate rules",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 77,
-      "title": "ci(release): adopt Rolling Release v0.10.2",
+      "number": 82,
+      "title": "fix(lint): clear strict findings and audit App thread resolution",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 86,
+      "title": "fix(github): enable automatic resolution for the Lint Gate App",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 87,
+      "title": "fix(ci): run release metadata checks on pull requests",
       "author": "lhajoosten",
       "requiredAction": null
     }
   ],
-  "version": "0.4.0",
+  "version": "0.4.1",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "e06514152ffa6e858e0c3043331d0dc35f3156ffe06bc0d06a5338a7d4efe0f0"
+      "sha256": "0a8f8f9008da970ca1e5bccc44c94e08d14f1ce72ee9a3d282550a4f7dcac79c"
     },
     {
       "path": "Cargo.lock",
-      "sha256": "004e1fa0db3729a55bb2d229d72b5e187113dfbb23640b927ef64904408a1ba4"
+      "sha256": "e97124a3ce4686ebf36f97e7f3137c19132fc37c1c65681a9b0cc6ff16cb7ba4"
     },
     {
       "path": "Cargo.toml",
-      "sha256": "a0d8c1e0f078af5e81a24e8549db5a7606724e32624b38730d540fb4b4a88252"
+      "sha256": "34fd39d0080198c4584aaba44f0da99772082f63eee8848dba903bbc04207b33"
     }
   ]
 }
