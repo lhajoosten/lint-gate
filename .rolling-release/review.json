@@ -1,87 +1,45 @@
 {
   "schema": 1,
-  "producer": "374cd9c43636af7a4529e57a9915da025d96cf49",
+  "producer": "3424699763853243c2f6ebed667087692a603629",
   "publishImage": false,
   "repository": "lhajoosten/lint-gate",
   "branch": "main",
-  "baseline": "97e2e519ec909fba3b4f32e9b53cd55a2592085a",
-  "source": "bb0a859e12243fed2493ec57b45f79a9ec916a6f",
-  "previousVersion": "0.2.0",
+  "baseline": "563a764236cc7890fcdfe8be3862b9fc766e81ee",
+  "source": "776fa802cdaa9a6a2fe12da7b75e4541acc08d82",
+  "previousVersion": "0.3.0",
   "changes": [
     {
-      "number": 63,
-      "title": "feat(rules): flag empty catch-all handlers",
+      "number": 75,
+      "title": "feat(workflow): support automatic scans and .lint-gate configuration",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 64,
-      "title": "feat(cli): preview policy and baseline changes",
+      "number": 76,
+      "title": "fix(lint): simplify baseline validation and migrate policy paths",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 66,
-      "title": "ci(release): make pull request release context optional",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 67,
-      "title": "docs(github): track the pull request template",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 68,
-      "title": "feat(rules): add opt-in callable body line limits",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 69,
-      "title": "feat(rules): add opt-in Python cognitive complexity",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 70,
-      "title": "feat(coverage): gate changed lines using consumer LCOV",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 71,
-      "title": "fix(rust): parse borrows of variables named raw",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 72,
-      "title": "perf(ci): measure startup and rehearse a verified binary",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 73,
-      "title": "fix(ci): use Rolling Release v0.10.1",
+      "number": 77,
+      "title": "ci(release): adopt Rolling Release v0.10.2",
       "author": "lhajoosten",
       "requiredAction": null
     }
   ],
-  "version": "0.3.0",
+  "version": "0.4.0",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "f5815704e478d127903e5a5240980a1aa6e5ec921855d645e781b8577b448386"
+      "sha256": "e06514152ffa6e858e0c3043331d0dc35f3156ffe06bc0d06a5338a7d4efe0f0"
     },
     {
       "path": "Cargo.lock",
-      "sha256": "cd98429342fcff1c7e2803a3d5a38048eeabab1506024b8650437000313af576"
+      "sha256": "004e1fa0db3729a55bb2d229d72b5e187113dfbb23640b927ef64904408a1ba4"
     },
     {
       "path": "Cargo.toml",
-      "sha256": "f9bd043f2c5887d1464107e8552ef79c9fe566188595e3617737f6161b9d4658"
+      "sha256": "a0d8c1e0f078af5e81a24e8549db5a7606724e32624b38730d540fb4b4a88252"
     }
   ]
 }
