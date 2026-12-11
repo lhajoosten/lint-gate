@@ -2,6 +2,14 @@
 
 <!-- release-log:pending:v1 sha256:62e6a04c819cc7ae795011be4b388124f6df6f4b358ea5d2b73abef9f14c1341 -->
 
+## v0.4.1
+
+### 🐛 Fixes
+
+- align the App publisher with the scanner revision ([#79](https://github.com/lhajoosten/lint-gate/pull/79)) by [@lhajoosten](https://github.com/lhajoosten)
+
+[Full changelog v0.4.0...v0.4.1](https://github.com/lhajoosten/lint-gate/compare/v0.4.0...v0.4.1)
+
 ## v0.4.0
 
 ### ✨ Features
