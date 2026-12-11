@@ -1,7 +1,7 @@
 name: Release Log metadata
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened, edited, ready_for_review]
     branches: [main]
 
@@ -14,31 +14,72 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  release-log:
-    # The pinned provider verifies its own release proposal record and generated body.
+  metadata:
+    # The pinned release workflow separately verifies the bot's generated proposal.
     if: >-
       github.event.pull_request.head.ref != 'release/next' ||
       github.event.pull_request.head.repo.full_name != github.repository ||
       vars.ROLLING_RELEASE_BOT == '' ||
       github.event.pull_request.user.login != vars.ROLLING_RELEASE_BOT
-    uses: lhajoosten/rolling-release/.github/workflows/release-metadata.yml@f74198ff778b132dddc5a6440f230fd6b5be8ce8
-    with:
-      tool-sha: f74198ff778b132dddc5a6440f230fd6b5be8ce8
-      configuration: >-
-        {
-          "schemaVersion": 2,
-          "repository": "${{ github.repository }}",
-          "repositoryId": 1466479881,
-          "releaseBranch": "main",
-          "releasePolicy": "release-policy-v2",
-          "contextPolicy": "optional",
-          "githubRelease": true,
-          "changelog": {
-            "verbosity": "concise",
-            "format": "compact"
-          },
-          "bootstrap": {
-            "baselineSha": "a193349202c0e5263633ffef801a0efac48ab684",
-            "onboardingSha": "21e9907854c25f24062ddb0c399600bb7f360843"
+    name: metadata
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out the reviewed metadata validator
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: lhajoosten/rolling-release
+          ref: f74198ff778b132dddc5a6440f230fd6b5be8ce8
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Set up pnpm
+        uses: pnpm/action-setup@9bbca1e9dc2902adb87e8780fe5c98796985a62d # v6.1.1
+        with:
+          cache: false
+      - name: Install reviewed locked dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Validate PR metadata with the pinned read-only validator
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFile, stat } from 'node:fs/promises';
+          import {
+            checkGitHubPullRequest,
+            pullRequestFromEvent,
+          } from './src/github-pr-readiness.ts';
+
+          if (process.env.GITHUB_EVENT_NAME !== 'pull_request' ||
+              process.env.GITHUB_API_URL !== 'https://api.github.com' ||
+              process.env.GITHUB_REPOSITORY !== 'lhajoosten/lint-gate' ||
+              !process.env.GITHUB_EVENT_PATH || !process.env.GITHUB_TOKEN) {
+            throw new Error('Expected a read-only GitHub pull_request event for this repository.');
           }
-        }
+          if ((await stat(process.env.GITHUB_EVENT_PATH)).size > 4 * 1024 * 1024) {
+            throw new Error('The PR event exceeds the 4 MiB safety limit.');
+          }
+          const event = JSON.parse(await readFile(process.env.GITHUB_EVENT_PATH, 'utf8'));
+          const pull = pullRequestFromEvent(event, process.env.GITHUB_REPOSITORY);
+          const check = await checkGitHubPullRequest({
+            repository: process.env.GITHUB_REPOSITORY,
+            ...pull,
+            token: process.env.GITHUB_TOKEN,
+            contextPolicy: 'optional',
+            releaseTarget: { branch: 'main', repositoryId: 1466479881 },
+          });
+          for (const warning of check.result.warnings) {
+            console.log(JSON.stringify({ level: 'warning', ...warning }));
+          }
+          if (!check.result.valid) {
+            for (const error of check.result.errors) {
+              console.error(JSON.stringify({ level: 'error', ...error }));
+            }
+            process.exitCode = 1;
+          } else {
+            console.log(JSON.stringify({ valid: true, number: check.number, headSha: check.headSha }));
+          }
+          NODE
