@@ -224,8 +224,34 @@ fn scan_file(
         return Ok(None);
     }
     let error = |kind, message| path_error(kind, path, message);
+    let relative_path = path;
     let path = slash_path(path)
         .ok_or_else(|| path_error(ErrorKind::InvalidEncoding, path, "path is not UTF-8"))?;
+    let Some(bytes) = read_source(full_path, relative_path)? else {
+        return Ok(None);
+    };
+    let source = std::str::from_utf8(&bytes)
+        .map_err(|io| error(ErrorKind::InvalidEncoding, io.to_string()))?;
+    let budget =
+        duplication_budget.filter(|_| policy.active_for(language, Rule::SourceDuplication));
+    analyze(
+        &path,
+        language,
+        source,
+        AnalysisOptions {
+            duplication_budget: budget,
+            cyclomatic_enabled: policy.active_for(language, Rule::CyclomaticComplexity),
+            cognitive_enabled: policy.active_for(language, Rule::CognitiveComplexity),
+            finally_enabled: policy.active_for(language, Rule::FinallyExit),
+            callable_lines_enabled: policy.active_for(language, Rule::CallableLines),
+            empty_handler_enabled: policy.active_for(language, Rule::EmptyHandler),
+        },
+    )
+    .map(Some)
+}
+
+fn read_source(full_path: &Path, path: &Path) -> Result<Option<Vec<u8>>, Diagnostic> {
+    let error = |kind, message| path_error(kind, path, message);
     let metadata = full_path
         .symlink_metadata()
         .map_err(|io| error(ErrorKind::UnreadableSource, io.to_string()))?;
@@ -251,24 +277,7 @@ fn scan_file(
             )
         })?;
     drop(reading);
-    let source = std::str::from_utf8(&bytes)
-        .map_err(|io| error(ErrorKind::InvalidEncoding, io.to_string()))?;
-    let budget =
-        duplication_budget.filter(|_| policy.active_for(language, Rule::SourceDuplication));
-    analyze(
-        &path,
-        language,
-        source,
-        AnalysisOptions {
-            duplication_budget: budget,
-            cyclomatic_enabled: policy.active_for(language, Rule::CyclomaticComplexity),
-            cognitive_enabled: policy.active_for(language, Rule::CognitiveComplexity),
-            finally_enabled: policy.active_for(language, Rule::FinallyExit),
-            callable_lines_enabled: policy.active_for(language, Rule::CallableLines),
-            empty_handler_enabled: policy.active_for(language, Rule::EmptyHandler),
-        },
-    )
-    .map(Some)
+    Ok(Some(bytes))
 }
 
 fn path_error(kind: ErrorKind, path: &Path, message: impl Into<String>) -> Diagnostic {
