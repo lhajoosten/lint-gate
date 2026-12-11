@@ -21,7 +21,7 @@ use crate::model::{
     Callable, Diagnostic, EmptyHandler, ErrorKind, FinallyExit, Identity, Position, Rule,
     SCORING_VERSION,
 };
-use crate::policy::{BASELINE_FILE, Baseline, BaselineScores, CONFIG_FILE, Mode, Policy, Severity};
+use crate::policy::{Baseline, BaselineScores, Mode, Policy, Severity};
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -148,7 +148,7 @@ struct ConfigInput {
     /// Source root. In compare, this is the candidate.
     #[arg(long, default_value = ".")]
     root: PathBuf,
-    /// Policy file. Defaults to .lint-action.json in the scan root, or the base root for compare.
+    /// Policy file. Defaults to .lint-gate/policy.json or the legacy root policy.
     #[arg(long)]
     config: Option<PathBuf>,
 }
@@ -157,7 +157,7 @@ impl ConfigInput {
     fn config_path(&self) -> PathBuf {
         self.config
             .clone()
-            .unwrap_or_else(|| self.root.join(CONFIG_FILE))
+            .unwrap_or_else(|| policy::default_config_path(&self.root))
     }
 
     fn policy(&self) -> Result<Policy, Diagnostic> {
@@ -169,7 +169,7 @@ impl ConfigInput {
 struct Settings {
     #[command(flatten)]
     input: ConfigInput,
-    /// Baseline file. Baseline mode defaults to .lint-action-baseline.json beside the policy file.
+    /// Baseline file. Defaults to the baseline beside the selected policy.
     #[arg(long)]
     baseline: Option<PathBuf>,
 }
@@ -178,7 +178,7 @@ impl Settings {
     fn baseline_path(&self) -> PathBuf {
         self.baseline
             .clone()
-            .unwrap_or_else(|| self.input.config_path().with_file_name(BASELINE_FILE))
+            .unwrap_or_else(|| policy::baseline_path(&self.input.config_path()))
     }
 
     fn baseline(&self, mode: Mode) -> Result<BaselineScores, Diagnostic> {
@@ -463,17 +463,14 @@ fn compare(
     report: &mut Report,
 ) -> Result<(), Diagnostic> {
     if settings.input.config.is_none() {
-        settings.input.config = Some(
-            base_root
-                .ok_or_else(|| {
-                    Diagnostic::new(
-                        ErrorKind::InvalidConfig,
-                        None,
-                        "compare requires a trusted --config or --base-root",
-                    )
-                })?
-                .join(CONFIG_FILE),
-        );
+        let root = base_root.ok_or_else(|| {
+            Diagnostic::new(
+                ErrorKind::InvalidConfig,
+                None,
+                "compare requires a trusted --config or --base-root",
+            )
+        })?;
+        settings.input.config = Some(policy::default_config_path(root));
     }
     let policy = settings.input.policy()?;
     report.set_policy(&policy);
@@ -535,7 +532,7 @@ fn generate(
             (policy.severity(Rule::SourceDuplication) == Severity::Error).then_some((pair?, found))
         }),
     )?;
-    baseline.preserve_advisory(&input.config_path().with_file_name(BASELINE_FILE), &policy)?;
+    baseline.preserve_advisory(&policy::baseline_path(&input.config_path()), &policy)?;
     baseline.into_json().map(Some)
 }
 

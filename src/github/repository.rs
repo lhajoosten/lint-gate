@@ -1,5 +1,7 @@
 use super::{Result, is_sha, optional};
-use crate::policy::{BASELINE_FILE, CONFIG_FILE};
+use crate::policy::{
+    BASELINE_FILE, CONFIG_FILE, NESTED_BASELINE, NESTED_CONFIG, default_config_path,
+};
 use std::env;
 use std::fs::{self, File};
 use std::io::{self, BufRead, BufReader, Read, Write};
@@ -69,7 +71,7 @@ pub fn trusted_policy(
             Ok(temporary.join(CONFIG_FILE))
         }
         None if pr => Err("pull request base SHA is unavailable".into()),
-        None => Ok(repository.join(CONFIG_FILE)),
+        None => Ok(default_config_path(repository)),
     }
 }
 
@@ -141,13 +143,31 @@ pub(super) fn copy_policy(repository: &Path, revision: &str, directory: &Path) -
         )
         .into());
     }
-    for (name, limit) in [
-        (CONFIG_FILE, 4 * 1024 * 1024),
-        (BASELINE_FILE, 16 * 1024 * 1024),
-    ] {
-        if has_policy_file(repository, revision, name)? {
-            copy_policy_blob(repository, revision, directory, name, limit)?;
-        }
+    let (config, baseline) = if has_policy_file(repository, revision, NESTED_CONFIG)? {
+        (NESTED_CONFIG, NESTED_BASELINE)
+    } else if has_policy_file(repository, revision, CONFIG_FILE)? {
+        (CONFIG_FILE, BASELINE_FILE)
+    } else {
+        return Err(format!(
+            "{NESTED_CONFIG} or {CONFIG_FILE} is missing from trusted revision {revision}"
+        )
+        .into());
+    };
+    copy_policy_blob(
+        repository,
+        revision,
+        &directory.join(CONFIG_FILE),
+        config,
+        4 * 1024 * 1024,
+    )?;
+    if has_policy_file(repository, revision, baseline)? {
+        copy_policy_blob(
+            repository,
+            revision,
+            &directory.join(BASELINE_FILE),
+            baseline,
+            16 * 1024 * 1024,
+        )?;
     }
     Ok(())
 }
@@ -159,10 +179,7 @@ fn has_policy_file(repository: &Path, revision: &str, name: &str) -> Result<bool
         return Err(read_error().into());
     }
     if entry.stdout.is_empty() {
-        if name == BASELINE_FILE {
-            return Ok(false);
-        }
-        return Err(format!("{name} is missing from trusted revision {revision}").into());
+        return Ok(false);
     }
     if !(entry.stdout.starts_with(b"100644 blob ") || entry.stdout.starts_with(b"100755 blob ")) {
         return Err(format!("{name} at trusted revision {revision} must be a regular file").into());
@@ -173,7 +190,7 @@ fn has_policy_file(repository: &Path, revision: &str, name: &str) -> Result<bool
 fn copy_policy_blob(
     repository: &Path,
     revision: &str,
-    directory: &Path,
+    target: &Path,
     name: &str,
     limit: u64,
 ) -> Result<()> {
@@ -187,7 +204,7 @@ fn copy_policy_blob(
     if !blob.status.success() {
         return Err(read_error().into());
     }
-    fs::write(directory.join(name), blob.stdout)?;
+    fs::write(target, blob.stdout)?;
     Ok(())
 }
 

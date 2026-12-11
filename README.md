@@ -20,7 +20,7 @@ src/example.ts:4:1: blocking cyclomatic-complexity: score 14, limit 12 (example)
 blocked: 1 file(s) scanned, 0 skipped
 ```
 
-Create `.lint-action.json` at the source root. This example reports findings without enforcing the limits.
+Create `.lint-gate/policy.json` at the source root. Lint Gate falls back to the legacy `.lint-action.json` when the new policy is absent. This example reports findings without enforcing the limits.
 
 ```json
 {
@@ -77,11 +77,11 @@ Generate a baseline explicitly after reviewing the report. A successful generati
 Baseline generation records new exceptions for error rules, including in report-only mode. It carries forward existing exceptions for rules set to `warn` or `pass` from the baseline beside the policy file.
 
 ```sh
-lint-gate baseline > .lint-action-baseline.json.new &&
-  mv .lint-action-baseline.json.new .lint-action-baseline.json
+lint-gate baseline > .lint-gate/baseline.json.new &&
+  mv .lint-gate/baseline.json.new .lint-gate/baseline.json
 ```
 
-Set `mode` to `baseline` and check the policy and baseline into the base branch. The CLI reads `.lint-action-baseline.json` beside the policy unless you pass `--baseline`. A complexity baseline entry records the rule ID, path, language, and qualified callable identity without line numbers. Entries from earlier versions that omit the rule ID apply to cyclomatic complexity. Moving to another path or named scope, changing the callable identity, or introducing ambiguous names prevents a waiver. A directly returned callable uses a return-site identity within its enclosing scope. Other unbound anonymous callables are reported and cannot inherit waivers. Only unique, over-limit callables with stable identities are included when generating a baseline. Remove stale entries during deliberate baseline review.
+Set `mode` to `baseline` and check the policy and baseline into the base branch. The CLI reads `.lint-gate/baseline.json` with the new policy and `.lint-action-baseline.json` beside a legacy policy. Use `--baseline` to override the path. Move both files together when migrating. A complexity baseline entry records the rule ID, path, language, and qualified callable identity without line numbers. Entries from earlier versions that omit the rule ID apply to cyclomatic complexity. Moving to another path or named scope, changing the callable identity, or introducing ambiguous names prevents a waiver. A directly returned callable uses a return-site identity within its enclosing scope. Other unbound anonymous callables are reported and cannot inherit waivers. Only unique, over-limit callables with stable identities are included when generating a baseline. Remove stale entries during deliberate baseline review.
 
 After an accepted finding improves, preview safe reductions with `lint-gate baseline-review --root /path/to/project`. It requires the existing baseline and a complete successful scan under the selected policy. The command writes a deterministic RFC 6902 JSON Patch to stdout, leaves the baseline file untouched, and explains preserved entries on stderr. An empty array (`[]`) means there are no safe changes. Review and apply the patch explicitly before committing the baseline. The command preserves new, worsened, inactive, excluded, or ambiguous exceptions, along with exceptions for rules set to `warn` or `pass`.
 
@@ -89,7 +89,7 @@ Use `lint-gate validate --root /path/to/project` to check candidate policy and i
 
 ## Add to a workflow
 
-For an independent check on GitHub-hosted Ubuntu, put this caller in `.github/workflows/source-complexity.yml`. Replace the reference with a reviewed full commit SHA containing the reusable workflow. Choose the triggers for your repository and check in `.lint-action.json` with `"mode": "report-only"` for advisory onboarding.
+For an independent check on GitHub-hosted Ubuntu, put this caller in `.github/workflows/source-complexity.yml`. Replace the reference with a reviewed full commit SHA containing the reusable workflow. Choose the triggers for your repository and check in `.lint-gate/policy.json` with `"mode": "report-only"` for advisory onboarding.
 
 ```yaml
 name: Source complexity

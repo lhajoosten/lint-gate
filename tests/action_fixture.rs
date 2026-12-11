@@ -764,9 +764,16 @@ mod unix {
             "empty_scan"
         );
 
+        fs::create_dir(repo.join(".lint-gate")).unwrap();
+        let nested_policy = repo.join(".lint-gate/policy.json");
         fs::write(
-            repo.join(CONFIG),
-            r#"{"mode":"strict","limits":{"python":1},"allow_empty":true}"#,
+            &nested_policy,
+            r#"{"mode":"baseline","limits":{"python":1},"allow_empty":true}"#,
+        )
+        .unwrap();
+        fs::write(
+            repo.join(".lint-gate/baseline.json"),
+            r#"{"scoring_version":1,"entries":[]}"#,
         )
         .unwrap();
         let empty = commit(&repo, "Allow empty repository scans");
@@ -774,8 +781,10 @@ mod unix {
         let (_, _, report) = fixture.run(&mut command, 0);
         let report = read(&report.unwrap());
         assert_eq!(report["files_scanned"], 0);
+        assert_eq!(report["mode"], "baseline");
         assert_eq!(report["comparison"]["status"], "complete");
 
+        fs::write(&nested_policy, r#"{"mode":"report-only"}"#).unwrap();
         fs::write(
             repo.join("first.py"),
             "def first(flag):\n    if flag:\n        return 1\n    return 0\n",
@@ -785,6 +794,7 @@ mod unix {
         let (_, _, report) = fixture.run(&mut command, 1);
         let report = read(&report.unwrap());
         assert_eq!(report["files_scanned"], 1);
+        assert_eq!(report["mode"], "baseline");
         assert_eq!(report["comparison"]["status"], "complete");
         assert_eq!(report["findings"][0]["status"], "blocking");
     }
