@@ -34,7 +34,21 @@ fn enters_nested_flow(node: Node<'_>) -> bool {
 }
 
 pub fn score(node: Node<'_>, depth: u32, contributions: &mut Vec<Contribution>) -> u32 {
-    let (construct, token, nesting) = match node.kind() {
+    if node.kind() == "binary_expression" && operator(node).is_some() && is_logical_root(node) {
+        return score_logical_runs(node, contributions);
+    }
+    let Some((construct, token, nesting)) = control_construct(node, depth) else {
+        return 0;
+    };
+    let location = node
+        .children(&mut node.walk())
+        .find(|child| child.kind() == token)
+        .unwrap_or(node);
+    record(contributions, location, construct, nesting)
+}
+
+fn control_construct(node: Node<'_>, depth: u32) -> Option<(&'static str, &'static str, u32)> {
+    let construct = match node.kind() {
         "if_statement"
             if node
                 .parent()
@@ -48,29 +62,28 @@ pub fn score(node: Node<'_>, depth: u32, contributions: &mut Vec<Contribution>) 
         {
             ("else", "else", 0)
         }
-        "for_statement" | "for_in_statement" => ("for", "for", depth),
-        "while_statement" => ("while", "while", depth),
-        "do_statement" => ("do", "do", depth),
-        "switch_statement" => ("switch", "switch", depth),
-        "catch_clause" => ("catch", "catch", depth),
-        "ternary_expression" => ("ternary", "?", depth),
         "break_statement" if node.child_by_field_name("label").is_some() => {
             ("labeled break", "break", 0)
         }
         "continue_statement" if node.child_by_field_name("label").is_some() => {
             ("labeled continue", "continue", 0)
         }
-        "binary_expression" if operator(node).is_some() && is_logical_root(node) => {
-            return score_logical_runs(node, contributions);
-        }
-        _ => return 0,
+        _ => return nested_construct(node, depth),
     };
+    Some(construct)
+}
 
-    let location = node
-        .children(&mut node.walk())
-        .find(|child| child.kind() == token)
-        .unwrap_or(node);
-    record(contributions, location, construct, nesting)
+fn nested_construct(node: Node<'_>, depth: u32) -> Option<(&'static str, &'static str, u32)> {
+    let (construct, token) = match node.kind() {
+        "for_statement" | "for_in_statement" => ("for", "for"),
+        "while_statement" => ("while", "while"),
+        "do_statement" => ("do", "do"),
+        "switch_statement" => ("switch", "switch"),
+        "catch_clause" => ("catch", "catch"),
+        "ternary_expression" => ("ternary", "?"),
+        _ => return None,
+    };
+    Some((construct, token, depth))
 }
 
 fn record(

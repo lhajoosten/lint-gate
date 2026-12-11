@@ -153,90 +153,8 @@ impl Comparison {
         baseline: &BaselineScores,
     ) {
         self.status = "complete";
-        let mut unchanged = 0;
-        let mut callables = BTreeMap::<_, [Vec<_>; 2]>::new();
         let sides = [base, candidate];
-        for (side, tree) in sides.into_iter().enumerate() {
-            for item in &tree.callables {
-                callables.entry((item.rule, &item.identity)).or_default()[side].push(item);
-            }
-        }
-        for ((rule, identity), [previous, current]) in callables {
-            let Some(limit) = policy.limit(identity.language, rule) else {
-                continue;
-            };
-            if policy.severity(rule) == Severity::Pass {
-                continue;
-            }
-            let observe = |item: &Callable, side: usize| Observation {
-                score: Some(item.score),
-                status: (item.score > u64::from(limit))
-                    .then(|| complexity_status(item, sides[side].scope_counts, policy, baseline)),
-                location: Location::Callable {
-                    identity: identity.clone(),
-                    name: item.name.clone(),
-                    range: item.range,
-                },
-            };
-            let stable = [&previous, &current]
-                .into_iter()
-                .zip(sides)
-                .all(|(items, tree)| {
-                    items.len() <= 1
-                        && (!tree.scope_counts.contains_key(identity)
-                            || unique(identity, tree.scope_counts))
-                });
-            let over_limit = |item: &Callable| item.score > u64::from(limit);
-            if let ([before], [after]) = (previous.as_slice(), current.as_slice())
-                && stable
-            {
-                let category = match (over_limit(before), over_limit(after)) {
-                    (false, false) => continue,
-                    (false, true) => Category::New,
-                    (true, false) => Category::Fixed,
-                    (true, true) if before.score == after.score => {
-                        unchanged += 1;
-                        continue;
-                    }
-                    (true, true) if before.score < after.score => Category::Worsened,
-                    (true, true) => Category::Improved,
-                };
-                self.changes.push(Change {
-                    category,
-                    match_status: MatchStatus::Matched,
-                    rule,
-                    limit: Some(limit),
-                    previous: Some(observe(before, 0)),
-                    current: Some(observe(after, 1)),
-                });
-            } else {
-                let match_status = if stable {
-                    MatchStatus::Unmatched
-                } else {
-                    MatchStatus::Ambiguous
-                };
-                for item in previous.into_iter().filter(|item| over_limit(item)) {
-                    self.changes.push(Change {
-                        category: Category::Removed,
-                        match_status,
-                        rule,
-                        limit: Some(limit),
-                        previous: Some(observe(item, 0)),
-                        current: None,
-                    });
-                }
-                for item in current.into_iter().filter(|item| over_limit(item)) {
-                    self.changes.push(Change {
-                        category: Category::New,
-                        match_status,
-                        rule,
-                        limit: Some(limit),
-                        previous: None,
-                        current: Some(observe(item, 1)),
-                    });
-                }
-            }
-        }
+        let mut unchanged = self.compare_callables(sides, policy, baseline);
 
         if let Some(limit) = policy.duplication_minimum {
             unchanged += self.compare_duplicates(sides, limit, policy, baseline);
@@ -246,6 +164,123 @@ impl Comparison {
         self.unchanged = Some(unchanged);
         self.changes
             .sort_by(|left, right| left.order().cmp(&right.order()));
+    }
+
+    fn compare_callables(
+        &mut self,
+        sides: [&ScoredTree<'_>; 2],
+        policy: &Policy,
+        baseline: &BaselineScores,
+    ) -> usize {
+        let mut unchanged = 0;
+        let mut callables = BTreeMap::<_, [Vec<_>; 2]>::new();
+        for (side, tree) in sides.into_iter().enumerate() {
+            for item in &tree.callables {
+                callables.entry((item.rule, &item.identity)).or_default()[side].push(item);
+            }
+        }
+        for ((rule, identity), items) in callables {
+            unchanged +=
+                self.compare_callable_group(rule, identity, items, sides, policy, baseline);
+        }
+
+        unchanged
+    }
+
+    fn compare_callable_group(
+        &mut self,
+        rule: Rule,
+        identity: &Identity,
+        [previous, current]: [Vec<&Callable>; 2],
+        sides: [&ScoredTree<'_>; 2],
+        policy: &Policy,
+        baseline: &BaselineScores,
+    ) -> usize {
+        let Some(limit) = policy.limit(identity.language, rule) else {
+            return 0;
+        };
+        if policy.severity(rule) == Severity::Pass {
+            return 0;
+        }
+        let observe = |item: &Callable, side: usize| Observation {
+            score: Some(item.score),
+            status: (item.score > u64::from(limit))
+                .then(|| complexity_status(item, sides[side].scope_counts, policy, baseline)),
+            location: Location::Callable {
+                identity: identity.clone(),
+                name: item.name.clone(),
+                range: item.range,
+            },
+        };
+        let stable = [&previous, &current]
+            .into_iter()
+            .zip(sides)
+            .all(|(items, tree)| {
+                items.len() <= 1
+                    && (!tree.scope_counts.contains_key(identity)
+                        || unique(identity, tree.scope_counts))
+            });
+        if let ([before], [after]) = (previous.as_slice(), current.as_slice())
+            && stable
+        {
+            let category = match callable_change(before, after, limit) {
+                CallableChange::Ignored => return 0,
+                CallableChange::Unchanged => return 1,
+                CallableChange::Changed(category) => category,
+            };
+            self.changes.push(Change {
+                category,
+                match_status: MatchStatus::Matched,
+                rule,
+                limit: Some(limit),
+                previous: Some(observe(before, 0)),
+                current: Some(observe(after, 1)),
+            });
+        } else {
+            self.compare_unmatched_callables([previous, current], stable, rule, limit, observe);
+        }
+        0
+    }
+
+    fn compare_unmatched_callables(
+        &mut self,
+        [previous, current]: [Vec<&Callable>; 2],
+        stable: bool,
+        rule: Rule,
+        limit: u32,
+        observe: impl Fn(&Callable, usize) -> Observation,
+    ) {
+        let match_status = if stable {
+            MatchStatus::Unmatched
+        } else {
+            MatchStatus::Ambiguous
+        };
+        for item in previous
+            .into_iter()
+            .filter(|item| item.score > u64::from(limit))
+        {
+            self.changes.push(Change {
+                category: Category::Removed,
+                match_status,
+                rule,
+                limit: Some(limit),
+                previous: Some(observe(item, 0)),
+                current: None,
+            });
+        }
+        for item in current
+            .into_iter()
+            .filter(|item| item.score > u64::from(limit))
+        {
+            self.changes.push(Change {
+                category: Category::New,
+                match_status,
+                rule,
+                limit: Some(limit),
+                previous: None,
+                current: Some(observe(item, 1)),
+            });
+        }
     }
 
     fn compare_finally_exits(&mut self, sides: [&ScoredTree<'_>; 2], policy: &Policy) -> usize {
@@ -390,34 +425,36 @@ impl Comparison {
             }
         }
 
+        self.compare_duplicate_pairs(pairs, limit, observe)
+    }
+
+    fn compare_duplicate_pairs<'a>(
+        &mut self,
+        pairs: BTreeMap<&'a Pair, [Vec<&'a Match<'a>>; 2]>,
+        limit: u32,
+        observe: impl Fn(&Match<'_>, Option<&Pair>) -> Observation,
+    ) -> usize {
+        let rule = Rule::SourceDuplication;
         let mut unchanged = 0;
         for (pair, [previous, current]) in pairs {
             if let ([before], [after]) = (previous.as_slice(), current.as_slice()) {
-                let before_score = before.tokens().len();
-                let after_score = after.tokens().len();
-                let category = if after_score > before_score {
-                    before
-                        .is_part_of(after.tokens())
-                        .then_some(Category::Worsened)
-                } else if after.is_part_of(before.tokens()) {
-                    if after_score == before_score {
+                match duplicate_change(before, after) {
+                    DuplicateChange::Unchanged => {
                         unchanged += 1;
                         continue;
                     }
-                    Some(Category::Improved)
-                } else {
-                    None
-                };
-                if let Some(category) = category {
-                    self.changes.push(Change {
-                        category,
-                        match_status: MatchStatus::Matched,
-                        rule,
-                        limit: Some(limit),
-                        previous: Some(observe(before, Some(pair))),
-                        current: Some(observe(after, Some(pair))),
-                    });
-                    continue;
+                    DuplicateChange::Changed(category) => {
+                        self.changes.push(Change {
+                            category,
+                            match_status: MatchStatus::Matched,
+                            rule,
+                            limit: Some(limit),
+                            previous: Some(observe(before, Some(pair))),
+                            current: Some(observe(after, Some(pair))),
+                        });
+                        continue;
+                    }
+                    DuplicateChange::Unmatched => {}
                 }
             }
             let match_status = if previous.len() > 1 || current.len() > 1 {
@@ -448,4 +485,46 @@ impl Comparison {
         }
         unchanged
     }
+}
+
+enum DuplicateChange {
+    Unchanged,
+    Changed(Category),
+    Unmatched,
+}
+
+enum CallableChange {
+    Ignored,
+    Unchanged,
+    Changed(Category),
+}
+
+fn callable_change(before: &Callable, after: &Callable, limit: u32) -> CallableChange {
+    match (
+        before.score > u64::from(limit),
+        after.score > u64::from(limit),
+    ) {
+        (false, false) => CallableChange::Ignored,
+        (false, true) => CallableChange::Changed(Category::New),
+        (true, false) => CallableChange::Changed(Category::Fixed),
+        (true, true) if before.score == after.score => CallableChange::Unchanged,
+        (true, true) if before.score < after.score => CallableChange::Changed(Category::Worsened),
+        (true, true) => CallableChange::Changed(Category::Improved),
+    }
+}
+
+fn duplicate_change(before: &Match<'_>, after: &Match<'_>) -> DuplicateChange {
+    let before_score = before.tokens().len();
+    let after_score = after.tokens().len();
+    if after_score > before_score {
+        if before.is_part_of(after.tokens()) {
+            return DuplicateChange::Changed(Category::Worsened);
+        }
+    } else if after.is_part_of(before.tokens()) {
+        if after_score == before_score {
+            return DuplicateChange::Unchanged;
+        }
+        return DuplicateChange::Changed(Category::Improved);
+    }
+    DuplicateChange::Unmatched
 }
