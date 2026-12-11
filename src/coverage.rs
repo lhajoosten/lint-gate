@@ -73,7 +73,7 @@ fn exact(root: &Path, id: &str) -> Result<(), String> {
     }
     Ok(())
 }
-fn blob(root: &Path, revision: &str, name: &str, limit: u64) -> Result<Vec<u8>, String> {
+pub(crate) fn blob(root: &Path, revision: &str, name: &str, limit: u64) -> Result<Vec<u8>, String> {
     let tree = git(
         root,
         &[
@@ -215,7 +215,7 @@ fn evaluate(
         && report.total > 0
         && (report.covered as u128) * 100 < (report.total as u128) * (policy.minimum as u128))
 }
-fn validate_revisions(
+pub(crate) fn validate_revisions(
     root: &Path,
     base: &str,
     candidate: &str,

@@ -3,6 +3,7 @@ mod architecture;
 mod baseline_review;
 mod cognitive;
 mod comparison;
+mod contracts;
 mod coverage;
 mod duplication;
 mod empty_handler;
@@ -43,6 +44,9 @@ struct Cli {
 enum Command {
     #[command(flatten)]
     Github(GithubCommand),
+
+    #[command(flatten)]
+    Contract(contracts::Command),
 
     /// Measure changed-line coverage using a consumer-produced LCOV tracefile.
     Coverage {
@@ -590,6 +594,7 @@ fn write_json(mut output: impl Write, value: &impl Serialize) -> io::Result<()> 
 fn run(command: Command) -> io::Result<u8> {
     match command {
         Command::Github(command) => Ok(run_github(command)),
+        Command::Contract(command) => contracts::run(command),
         Command::Coverage {
             root,
             base,
