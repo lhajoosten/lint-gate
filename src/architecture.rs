@@ -223,13 +223,21 @@ fn check_paths(root: &Path, config: &Config) -> Result<(), Diagnostic> {
 }
 
 fn validate_module(module: &Value, root: &Path) -> Result<(u64, bool), Diagnostic> {
-    let canonical_root = root
-        .canonicalize()
-        .map_err(|error| failure(ErrorKind::ArchitectureTool, error.to_string()))?;
     let source = module
         .get("source")
         .and_then(Value::as_str)
         .ok_or_else(|| failure(ErrorKind::ArchitectureOutput, "missing module source"))?;
+    let deps = module
+        .get("dependencies")
+        .and_then(Value::as_array)
+        .ok_or_else(|| failure(ErrorKind::ArchitectureOutput, "missing module dependencies"))?;
+    if module.get("coreModule") == Some(&Value::Bool(true)) {
+        validate_core_module(module, source, deps)?;
+        return Ok((0, false));
+    }
+    let canonical_root = root
+        .canonicalize()
+        .map_err(|error| failure(ErrorKind::ArchitectureTool, error.to_string()))?;
     if !normal_relative_path(Path::new(source))
         || !root
             .join(source)
@@ -241,10 +249,6 @@ fn validate_module(module: &Value, root: &Path) -> Result<(u64, bool), Diagnosti
             "dependency-cruiser module leaves the repository",
         ));
     }
-    let deps = module
-        .get("dependencies")
-        .and_then(Value::as_array)
-        .ok_or_else(|| failure(ErrorKind::ArchitectureOutput, "missing module dependencies"))?;
     let mut unresolved = false;
     for dependency in deps {
         let missing = dependency
@@ -254,6 +258,20 @@ fn validate_module(module: &Value, root: &Path) -> Result<(u64, bool), Diagnosti
         unresolved |= missing;
     }
     Ok((deps.len() as u64, unresolved))
+}
+
+fn validate_core_module(module: &Value, source: &str, deps: &[Value]) -> Result<(), Diagnostic> {
+    if !normal_relative_path(Path::new(source.strip_prefix("node:").unwrap_or(source)))
+        || module.get("followable") != Some(&Value::Bool(false))
+        || module.get("couldNotResolve") != Some(&Value::Bool(false))
+        || !deps.is_empty()
+    {
+        return Err(failure(
+            ErrorKind::ArchitectureOutput,
+            "invalid core module entry",
+        ));
+    }
+    Ok(())
 }
 
 fn validate_graph(

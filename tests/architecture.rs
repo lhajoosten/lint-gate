@@ -111,6 +111,39 @@ fn pinned_engine_checks_imports_and_propagates_modes() {
 }
 
 #[test]
+fn pinned_engine_accepts_node_core_modules_and_keeps_real_findings() {
+    let Some(engine) = std::env::var_os("LINT_GATE_TEST_DEPCRUISE") else {
+        return;
+    };
+    let root = tempfile::tempdir().unwrap();
+    file(root.path(), "tsconfig.json", "{}");
+    file(
+        root.path(),
+        "src/providers/sdk.ts",
+        "export const sdk = 1;\n",
+    );
+    file(
+        root.path(),
+        "src/client.ts",
+        "import fs from 'node:fs';\nimport path from 'path';\nimport { sdk } from './providers/sdk';\nexport const values = [fs, path, sdk];\n",
+    );
+    let (output, report) = scan(root.path(), engine.to_str().unwrap(), "strict", "error");
+    assert_eq!(output.status.code(), Some(1), "{report}");
+    assert_eq!(report["diagnostics"], json!([]));
+    assert!(
+        report["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|finding| {
+                finding["rule"] == "dependency-cruiser/provider-boundary"
+                    && finding["path"] == "src/client.ts"
+                    && finding["target"] == "src/providers/sdk.ts"
+            })
+    );
+}
+
+#[test]
 fn missing_runtime_is_an_incomplete_scan() {
     let root = tempfile::tempdir().unwrap();
     file(root.path(), "src/index.ts", "export const value = 1;\n");
