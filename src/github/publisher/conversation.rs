@@ -487,6 +487,11 @@ impl Publication<'_> {
     }
 
     fn threads(&self) -> Result<Vec<Value>> {
+        self.read_thread_pages()
+            .map_err(|error| thread_error("query", &self.actor_name(), error))
+    }
+
+    fn read_thread_pages(&self) -> Result<Vec<Value>> {
         let (owner, name) = self.repository.split_once('/').ok_or(Error::Metadata)?;
         let query = "query($owner:String!, $name:String!, $number:Int!, $cursor:String) {
           repository(owner:$owner, name:$name) { pullRequest(number:$number) {
@@ -503,7 +508,7 @@ impl Publication<'_> {
                 self.writes,
                 query,
                 json!({"owner": owner, "name": name, "number": self.target.candidate.number, "cursor": cursor}),
-            ).map_err(|error| thread_error("query", &self.actor_name(), error))?;
+            )?;
             let connection = &data["repository"]["pullRequest"]["reviewThreads"];
             threads.extend(
                 connection["nodes"]
@@ -588,6 +593,7 @@ impl Publication<'_> {
                 Error::Metadata,
             ));
         }
+        println!("Review-thread {action} confirmed: thread {id}, actor {actor}.");
         Ok(true)
     }
 
