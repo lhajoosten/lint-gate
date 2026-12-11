@@ -278,6 +278,7 @@ jobs:
           APP_TOKEN: ${{ steps.installation.outputs.token }}
           APP_ID: ${{ inputs.app-id }}
           APP_SLUG: ${{ steps.installation.outputs.app-slug }}
+          ALLOW_CONTENTS_WRITE_FOR_RESOLUTION: ${{ inputs.allow-contents-write-for-resolution }}
           SOURCE_WORKFLOW: ${{ inputs.source-workflow }}
           SCANNER_WORKFLOW: ${{ inputs.scanner-workflow }}
           ANALYSIS_JOB: ${{ inputs.analysis-job }}
