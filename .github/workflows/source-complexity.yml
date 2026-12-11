@@ -20,6 +20,21 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
+      - name: Record scanner provenance
+        env:
+          PROVIDER_REPOSITORY: ${{ job.workflow_repository }}
+          PROVIDER_SHA: ${{ job.workflow_sha }}
+          CANDIDATE_SHA: ${{ github.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          [[ "$PROVIDER_SHA" =~ ^[0-9a-f]{40}$ && "$CANDIDATE_SHA" =~ ^[0-9a-f]{40}$ ]] || exit 1
+          if [[ -n "$BASE_SHA" && ! "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]; then exit 1; fi
+          {
+            printf 'Scanner repository: `%s`\n\n' "$PROVIDER_REPOSITORY"
+            printf 'Scanner commit: `%s`\n\n' "$PROVIDER_SHA"
+            printf 'Candidate commit: `%s`\n\n' "$CANDIDATE_SHA"
+            printf 'PR base commit: `%s`\n' "${BASE_SHA:-not applicable}"
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Record candidate ${{ github.event.pull_request.number }} ${{ github.sha }} ${{ github.event.pull_request.base.sha }}
         if: github.event_name == 'pull_request' && inputs.publish-report
         run: 'true'
