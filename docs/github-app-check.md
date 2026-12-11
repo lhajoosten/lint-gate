@@ -62,6 +62,8 @@ By default, the conversation writer requests only Pull requests write. On PR #44
 
 To opt in, the App owner must grant **Contents: Read and write** and the installation owner must accept the updated permissions for the selected repository. Then add `allow-contents-write-for-resolution: true` under `with` in the trusted publisher caller. Only the repository-scoped conversation token requests this additional permission. The advisory token requests Checks write, and the scan uses its existing read-only workflow permissions. Removing the input restores the narrow token on the next run. The installation owner can also revoke the wider grant.
 
+With this opt-in, the writer attempts the resolution mutation for an obsolete App-owned thread even when GitHub reports `viewerCanResolve=false`. GitHub may accept the mutation despite that capability response. A denied mutation still appears in the manual-resolution section. Reopening retains its capability check.
+
 ## Verify the lint-gate pilot
 
 The pilot pins the reusable scanner to the same reviewed commit SHA in both caller workflows. Update the two pins together when upgrading the scanner. After the workflow is available on the default branch and the App is installed, verify the following on GitHub:
