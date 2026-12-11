@@ -2,11 +2,32 @@ mod adapters;
 mod http;
 mod schema;
 
+use clap::{Args, Subcommand};
 use serde::{Deserialize, Serialize};
 use std::io::{self, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 const MAX_BYTES: u64 = 4 * 1024 * 1024;
+
+#[derive(Subcommand)]
+pub(crate) enum Command {
+    /// Validate consumer-produced HTTP error response examples.
+    HttpContract(Arguments),
+    /// Validate outcomes of a shared adapter contract suite.
+    AdapterContract(Arguments),
+}
+
+#[derive(Args)]
+pub(crate) struct Arguments {
+    #[arg(long, default_value = ".")]
+    root: PathBuf,
+    #[arg(long)]
+    base: String,
+    #[arg(long)]
+    candidate: String,
+    #[arg(long)]
+    evidence: PathBuf,
+}
 
 #[derive(Serialize)]
 struct Report {
@@ -51,20 +72,23 @@ fn identity(name: &str) -> bool {
 }
 
 fn report<T>(
-    root: &Path,
-    base: &str,
-    candidate: &str,
-    evidence: &Path,
+    arguments: &Arguments,
     policy_path: &str,
     evaluate: impl FnOnce(T, serde_json::Value, &mut Report) -> Result<(), String>,
 ) -> io::Result<u8>
 where
     T: serde::de::DeserializeOwned,
 {
+    let Arguments {
+        root,
+        base,
+        candidate,
+        evidence,
+    } = arguments;
     let mut result = Report {
         status: "passed",
-        base: base.into(),
-        candidate: candidate.into(),
+        base: base.clone(),
+        candidate: candidate.clone(),
         exercised: Vec::new(),
         failures: Vec::new(),
         errors: Vec::new(),
@@ -88,34 +112,15 @@ where
     Ok(code)
 }
 
-pub(crate) fn run_http(
-    root: &Path,
-    base: &str,
-    candidate: &str,
-    evidence: &Path,
-) -> io::Result<u8> {
-    report(
-        root,
-        base,
-        candidate,
-        evidence,
-        ".lint-gate/http-contract.json",
-        http::evaluate,
-    )
-}
-
-pub(crate) fn run_adapters(
-    root: &Path,
-    base: &str,
-    candidate: &str,
-    evidence: &Path,
-) -> io::Result<u8> {
-    report(
-        root,
-        base,
-        candidate,
-        evidence,
-        ".lint-gate/adapter-contract.json",
-        adapters::evaluate,
-    )
+pub(crate) fn run(command: Command) -> io::Result<u8> {
+    match command {
+        Command::HttpContract(arguments) => {
+            report(&arguments, ".lint-gate/http-contract.json", http::evaluate)
+        }
+        Command::AdapterContract(arguments) => report(
+            &arguments,
+            ".lint-gate/adapter-contract.json",
+            adapters::evaluate,
+        ),
+    }
 }

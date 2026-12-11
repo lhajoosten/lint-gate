@@ -42,28 +42,8 @@ enum Command {
     #[command(flatten)]
     Github(GithubCommand),
 
-    /// Validate consumer-produced HTTP error response examples.
-    HttpContract {
-        #[arg(long, default_value = ".")]
-        root: PathBuf,
-        #[arg(long)]
-        base: String,
-        #[arg(long)]
-        candidate: String,
-        #[arg(long)]
-        evidence: PathBuf,
-    },
-    /// Validate outcomes of a shared adapter contract suite.
-    AdapterContract {
-        #[arg(long, default_value = ".")]
-        root: PathBuf,
-        #[arg(long)]
-        base: String,
-        #[arg(long)]
-        candidate: String,
-        #[arg(long)]
-        evidence: PathBuf,
-    },
+    #[command(flatten)]
+    Contract(contracts::Command),
 
     /// Measure changed-line coverage using a consumer-produced LCOV tracefile.
     Coverage {
@@ -864,22 +844,7 @@ fn run(command: Command) -> io::Result<u8> {
     let mut format = OutputFormat::Json;
     match command {
         Command::Github(command) => return Ok(run_github(command)),
-        Command::HttpContract {
-            root,
-            base,
-            candidate,
-            evidence,
-        } => {
-            return contracts::run_http(&root, &base, &candidate, &evidence);
-        }
-        Command::AdapterContract {
-            root,
-            base,
-            candidate,
-            evidence,
-        } => {
-            return contracts::run_adapters(&root, &base, &candidate, &evidence);
-        }
+        Command::Contract(command) => return contracts::run(command),
         Command::Coverage {
             root,
             base,
