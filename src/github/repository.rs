@@ -1,6 +1,6 @@
 use super::{Result, is_sha, optional};
 use crate::policy::{
-    BASELINE_FILE, CONFIG_FILE, NESTED_BASELINE, NESTED_CONFIG, default_config_path,
+    BASELINE_FILE, CONFIG_FILE, NESTED_BASELINE, NESTED_CONFIG, baseline_path, default_config_path,
 };
 use std::env;
 use std::fs::{self, File};
@@ -85,15 +85,16 @@ fn external_policy(directory: &Path, workspace: &Path) -> Result<PathBuf> {
             "policy-directory and its policy files must be outside GITHUB_WORKSPACE".into(),
         );
     }
-    for name in [CONFIG_FILE, BASELINE_FILE] {
-        let resolved = resolve_policy_path(&directory.join(name), 64)?;
+    let config = default_config_path(&directory);
+    for path in [&config, &baseline_path(&config)] {
+        let resolved = resolve_policy_path(path, 64)?;
         if resolved.starts_with(workspace) {
             return Err(
                 "policy-directory and its policy files must be outside GITHUB_WORKSPACE".into(),
             );
         }
     }
-    Ok(directory.join(CONFIG_FILE))
+    Ok(config)
 }
 
 // Optional policy files may be absent. Resolve any existing symlink so a

@@ -376,6 +376,35 @@ mod unix {
         );
     }
 
+    fn external_nested_policy() {
+        let fixture = Fixture::new();
+        let candidate = fixture.workspace.join("action-fixture-pass");
+        let trusted = fixture.path("external");
+        let nested = trusted.join(".lint-gate");
+        fs::create_dir_all(&nested).unwrap();
+        fs::write(trusted.join(CONFIG), r#"{"mode":"report-only"}"#).unwrap();
+        let policy = nested.join("policy.json");
+        let baseline = nested.join("baseline.json");
+        fs::copy(candidate.join(CONFIG), &policy).unwrap();
+        fs::copy(candidate.join(BASELINE), &baseline).unwrap();
+        let mut command = fixture.command(&fixture.workspace, "action-fixture-pass");
+        command.env("LINT_GATE_POLICY_DIRECTORY", &trusted);
+        let (_, _, report) = fixture.run(&mut command, 0);
+        let report = read(&report.unwrap());
+        assert_eq!(report["mode"], "baseline");
+        assert_eq!(report["findings"][0]["status"], "baselined");
+
+        for (trusted_file, candidate_file) in [(&policy, CONFIG), (&baseline, BASELINE)] {
+            let contents = fs::read(trusted_file).unwrap();
+            fs::remove_file(trusted_file).unwrap();
+            std::os::unix::fs::symlink(candidate.join(candidate_file), trusted_file).unwrap();
+            let (annotations, _, _) = fixture.run(&mut command, 2);
+            assert!(annotations.contains("outside GITHUB_WORKSPACE"));
+            fs::remove_file(trusted_file).unwrap();
+            fs::write(trusted_file, contents).unwrap();
+        }
+    }
+
     fn finally_exit_annotations() {
         let fixture = Fixture::new();
         let repo = fixture.workspace.join("action-fixture-pass");
@@ -806,6 +835,7 @@ mod unix {
                 scan_starts_with_first_source();
                 timing_preserves_github_scan();
                 trusted_policy_and_output();
+                external_nested_policy();
                 finally_exit_annotations();
                 empty_handler_annotations();
                 exact_event_base_and_synthetic_merge();
