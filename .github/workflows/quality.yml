@@ -9,7 +9,24 @@ permissions:
   contents: read
 
 jobs:
+  app-resolution-grant:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository_id == '1466479881' &&
+      github.ref == 'refs/heads/test/app-resolution-grant'
+    permissions: {}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Verify the production installation permission
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
+        with:
+          app-id: ${{ vars.LINT_GATE_APP_ID }}
+          private-key: ${{ secrets.LINT_GATE_APP_PRIVATE_KEY }}
+          permission-pull-requests: write
+          permission-contents: write
   quality:
+    if: github.ref != 'refs/heads/test/app-resolution-grant'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -54,7 +71,7 @@ jobs:
           test "$FAILING_OUTCOME" = failure
           cargo +1.88.0 test --locked --release --test action-fixture -- verify "$PASSING_REPORT" "$FAILING_REPORT"
   reusable-scanner:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/test/app-resolution-grant'
     uses: ./.github/workflows/source-complexity.yml
     with:
       publish-report: true
