@@ -32,7 +32,10 @@ fn evaluate(root: &Path, config: &Path, baseline: &Path) -> Side {
         side.paths = std::mem::take(&mut scanned.selected_paths);
         let scored = ScoredTree::new(&mut scanned, &policy, &mut side.report);
         scored.add_findings(&policy, &baseline, &mut side.report);
-        if side.report.files_scanned == 0 && side.report.diagnostics.is_empty() {
+        if side.report.files_scanned == 0
+            && side.report.diagnostics.is_empty()
+            && !policy.allow_empty
+        {
             side.report.diagnostics.push(Diagnostic::new(
                 ErrorKind::EmptyScan,
                 None,

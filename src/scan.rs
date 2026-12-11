@@ -34,45 +34,72 @@ pub fn scan(root: &Path, paths: &[PathBuf], policy: &Policy, capture_paths: bool
         }
     };
 
-    let discovery = crate::timing::span("discovery");
-    let mut files = BTreeSet::new();
-    let mut diagnostics = Vec::new();
     let active = policy.any_active();
+    let files = discover_selection(&root, paths, policy, active, &mut scan.analysis.diagnostics);
+    // A deliberately all-pass policy validates the selection without reading sources.
+    if !active {
+        return scan;
+    }
+
+    scan_files(&root, files, policy, capture_paths, &mut scan);
+    if scan.files_scanned == 0
+        && scan.analysis.diagnostics.is_empty()
+        && !(policy.allow_empty && paths.is_empty())
+    {
+        scan.analysis.diagnostics.push(Diagnostic::new(
+            ErrorKind::EmptyScan,
+            None,
+            "no regular files matched the enabled languages and path selection",
+        ));
+    }
+    scan
+}
+
+fn discover_selection(
+    root: &Path,
+    paths: &[PathBuf],
+    policy: &Policy,
+    active: bool,
+    diagnostics: &mut Vec<Diagnostic>,
+) -> BTreeSet<PathBuf> {
+    let _discovery = crate::timing::span("discovery");
+    let mut files = BTreeSet::new();
     if paths.is_empty() {
         if active {
-            discover(&root, &root, policy, &mut files, &mut diagnostics);
+            discover(root, root, policy, &mut files, diagnostics);
         }
     } else {
         for path in paths.iter().collect::<BTreeSet<_>>() {
-            match explicit_path(&root, path) {
+            match explicit_path(root, path) {
                 Ok(full_path) if active => {
-                    discover(&root, &full_path, policy, &mut files, &mut diagnostics);
+                    discover(root, &full_path, policy, &mut files, diagnostics);
                 }
                 Ok(_) => {}
                 Err(diagnostic) => diagnostics.push(diagnostic),
             }
         }
     }
-    drop(discovery);
     diagnostics
         .sort_by(|left, right| (&left.path, &left.message).cmp(&(&right.path, &right.message)));
-    scan.analysis.diagnostics.extend(diagnostics);
+    files
+}
 
-    // A deliberately all-pass policy validates the request and selection, then
-    // returns a successful skipped-analysis result without touching source files.
-    if !active {
-        return scan;
-    }
-
+fn scan_files(
+    root: &Path,
+    files: BTreeSet<PathBuf>,
+    policy: &Policy,
+    capture_paths: bool,
+    scan: &mut Scan,
+) {
     let mut duplication_budget = policy
         .duplication_minimum
         .filter(|_| policy.active(Rule::SourceDuplication))
         .map(|_| (duplication::MAX_TOKENS, duplication::MAX_TOKEN_BYTES));
     for path in files {
-        match scan_file(&root, &path, policy, duplication_budget) {
+        match scan_file(root, &path, policy, duplication_budget) {
             Ok(Some(result)) => {
                 scan.files_scanned += 1;
-                capture_path(&mut scan.selected_paths, &root, &path, capture_paths);
+                capture_path(&mut scan.selected_paths, root, &path, capture_paths);
                 scan.analysis.callables.extend(result.callables);
                 scan.analysis.finally_exits.extend(result.finally_exits);
                 scan.analysis.empty_handlers.extend(result.empty_handlers);
@@ -98,17 +125,6 @@ pub fn scan(root: &Path, paths: &[PathBuf], policy: &Policy, capture_paths: bool
             Err(diagnostic) => scan.analysis.diagnostics.push(diagnostic),
         }
     }
-    if scan.files_scanned == 0
-        && scan.analysis.diagnostics.is_empty()
-        && !(policy.allow_empty && paths.is_empty())
-    {
-        scan.analysis.diagnostics.push(Diagnostic::new(
-            ErrorKind::EmptyScan,
-            None,
-            "no regular files matched the enabled languages and path selection",
-        ));
-    }
-    scan
 }
 
 fn capture_path(paths: &mut Vec<PathBuf>, root: &Path, path: &Path, capture: bool) {

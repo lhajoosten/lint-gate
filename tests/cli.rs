@@ -725,6 +725,18 @@ fn policy_preview_reports_dropped_coverage_and_empty_selection() {
         "empty_scan"
     );
     assert!(value.get("coverage_changes").is_none());
+
+    fs::write(
+        root.join("new.json"),
+        r#"{"mode":"strict","limits":{"python":1},"include":["missing/**"],"allow_empty":true}"#,
+    )
+    .unwrap();
+    let output = invoke();
+    assert_eq!(output.status.code(), Some(0));
+    let value: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(value["complete"], true);
+    assert_eq!(value["proposed"]["report"]["files_scanned"], 0);
+    assert_eq!(value["proposed"]["report"]["diagnostics"], json!([]));
 }
 
 #[test]
