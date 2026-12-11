@@ -337,48 +337,8 @@ pub fn find(sources: &[Source], minimum: usize) -> Result<Vec<Match<'_>>, Diagno
         })
         .collect();
     let ranks = Ranks::new(sequences);
-    let mut seeds: HashMap<u64, BTreeMap<u32, Vec<Window>>> = HashMap::new();
-    let leading_power = (1..minimum).fold(1u64, |value, _| value.wrapping_mul(HASH_BASE));
-    let mut candidates = Vec::new();
     let mut remaining = MAX_WORK;
-    for (block, tokens) in ranks.0[0].iter().enumerate() {
-        let mut hash = tokens[..minimum].iter().fold(0u64, |hash, token| {
-            hash.wrapping_mul(HASH_BASE).wrapping_add(u64::from(*token))
-        });
-        for start in 0..=tokens.len() - minimum {
-            let previous = if start == 0 { 0 } else { tokens[start - 1] };
-            let groups = seeds.entry(hash).or_default();
-            let right = Window { block, start };
-            for (&preceding, windows) in groups.iter() {
-                if previous != 0 && previous == preceding {
-                    continue;
-                }
-                for &left in windows {
-                    spend(&mut remaining)?;
-                    if left.block == block && start - left.start < minimum {
-                        continue;
-                    }
-                    let len = ranks.match_length(left, right, &mut remaining)?;
-                    if len >= minimum {
-                        if candidates.len() == MAX_MATCHES {
-                            return Err(resource_limit());
-                        }
-                        candidates.push(Candidate {
-                            windows: [left, right],
-                            len,
-                        });
-                    }
-                }
-            }
-            groups.entry(previous).or_default().push(right);
-            if let Some(&next) = tokens.get(start + minimum) {
-                hash = hash
-                    .wrapping_sub(u64::from(tokens[start]).wrapping_mul(leading_power))
-                    .wrapping_mul(HASH_BASE)
-                    .wrapping_add(u64::from(next));
-            }
-        }
-    }
+    let candidates = find_candidates(&ranks, minimum, &mut remaining)?;
 
     consolidate(candidates, &mut remaining).map(|matches| {
         matches
@@ -389,6 +349,77 @@ pub fn find(sources: &[Source], minimum: usize) -> Result<Vec<Match<'_>>, Diagno
             })
             .collect()
     })
+}
+
+fn find_candidates(
+    ranks: &Ranks,
+    minimum: usize,
+    remaining: &mut usize,
+) -> Result<Vec<Candidate>, Diagnostic> {
+    let mut seeds: HashMap<u64, BTreeMap<u32, Vec<Window>>> = HashMap::new();
+    let leading_power = (1..minimum).fold(1u64, |value, _| value.wrapping_mul(HASH_BASE));
+    let mut candidates = Vec::new();
+    for (block, tokens) in ranks.0[0].iter().enumerate() {
+        let mut hash = tokens[..minimum].iter().fold(0u64, |hash, token| {
+            hash.wrapping_mul(HASH_BASE).wrapping_add(u64::from(*token))
+        });
+        for start in 0..=tokens.len() - minimum {
+            let previous = if start == 0 { 0 } else { tokens[start - 1] };
+            let groups = seeds.entry(hash).or_default();
+            let right = Window { block, start };
+            collect_candidates(
+                groups,
+                previous,
+                right,
+                minimum,
+                ranks,
+                remaining,
+                &mut candidates,
+            )?;
+            groups.entry(previous).or_default().push(right);
+            if let Some(&next) = tokens.get(start + minimum) {
+                hash = hash
+                    .wrapping_sub(u64::from(tokens[start]).wrapping_mul(leading_power))
+                    .wrapping_mul(HASH_BASE)
+                    .wrapping_add(u64::from(next));
+            }
+        }
+    }
+
+    Ok(candidates)
+}
+
+fn collect_candidates(
+    groups: &BTreeMap<u32, Vec<Window>>,
+    previous: u32,
+    right: Window,
+    minimum: usize,
+    ranks: &Ranks,
+    remaining: &mut usize,
+    candidates: &mut Vec<Candidate>,
+) -> Result<(), Diagnostic> {
+    for (&preceding, windows) in groups {
+        if previous != 0 && previous == preceding {
+            continue;
+        }
+        for &left in windows {
+            spend(remaining)?;
+            if left.block == right.block && right.start - left.start < minimum {
+                continue;
+            }
+            let len = ranks.match_length(left, right, remaining)?;
+            if len >= minimum {
+                if candidates.len() == MAX_MATCHES {
+                    return Err(resource_limit());
+                }
+                candidates.push(Candidate {
+                    windows: [left, right],
+                    len,
+                });
+            }
+        }
+    }
+    Ok(())
 }
 
 fn consolidate(

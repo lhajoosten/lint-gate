@@ -1,6 +1,6 @@
 use super::{CHECK, Result, append, optional};
 use crate::comparison::{Category, Change, Comparison, Location, MatchStatus};
-use crate::model::{Diagnostic, Position, Range};
+use crate::model::{Callable, Diagnostic, Position, Range};
 use crate::{Detail, Finding, Report, Severity, Status};
 use serde::Serialize;
 use std::fmt::Write;
@@ -135,30 +135,11 @@ impl<'a> From<&'a Finding> for Message<'a> {
                 finding.identity.path.as_str(),
                 finding.range.start,
             ),
-            Detail::Complexity(callable) => {
-                let rule = label(callable.rule).replace('-', " ");
-                let mut text = format!(
-                    "{} has {severity} {rule} {} (limit {limit}, {status})",
-                    callable.name, callable.score
-                );
-                let mut contributions: Vec<_> = callable.contributions.iter().collect();
-                contributions.sort_by_key(|part| std::cmp::Reverse(part.points));
-                if !contributions.is_empty() {
-                    let details = contributions
-                        .iter()
-                        .take(3)
-                        .map(|part| {
-                            format!(
-                                "+{} {} at line {}",
-                                part.points, part.construct, part.range.start.line
-                            )
-                        })
-                        .collect::<Vec<_>>()
-                        .join(", ");
-                    write!(text, ". Largest contributions: {details}").unwrap();
-                }
-                (text, callable.identity.path.as_str(), callable.range.start)
-            }
+            Detail::Complexity(callable) => (
+                complexity_message(callable, &severity, &limit, &status),
+                callable.identity.path.as_str(),
+                callable.range.start,
+            ),
         };
         Self {
             level: if item.status == Status::Blocking {
@@ -171,6 +152,31 @@ impl<'a> From<&'a Finding> for Message<'a> {
             position: Some(position),
         }
     }
+}
+
+fn complexity_message(callable: &Callable, severity: &str, limit: &str, status: &str) -> String {
+    let rule = label(callable.rule).replace('-', " ");
+    let mut text = format!(
+        "{} has {severity} {rule} {} (limit {limit}, {status})",
+        callable.name, callable.score
+    );
+    let mut contributions: Vec<_> = callable.contributions.iter().collect();
+    contributions.sort_by_key(|part| std::cmp::Reverse(part.points));
+    if !contributions.is_empty() {
+        let details = contributions
+            .iter()
+            .take(3)
+            .map(|part| {
+                format!(
+                    "+{} {} at line {}",
+                    part.points, part.construct, part.range.start.line
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(", ");
+        write!(text, ". Largest contributions: {details}").unwrap();
+    }
+    text
 }
 
 fn source_link(
