@@ -16,6 +16,7 @@ jobs:
     with:
       enabled: ${{ vars.LINT_GATE_APP_PUBLISH == 'true' }}
       publish-conversations: ${{ vars.LINT_GATE_APP_CONVERSATIONS == 'true' }}
+      allow-contents-write-for-resolution: true
       app-id: ${{ vars.LINT_GATE_APP_ID }}
       source-workflow: own-source-complexity.yml
       # Match the exact reusable workflow in own-source-complexity.yml.
