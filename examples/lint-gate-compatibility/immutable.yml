@@ -1,0 +1,11 @@
+# Replace PROVIDER_SHA with the reviewed candidate commit before installing.
+# Install as .github/workflows/lint-gate-rehearsal-immutable.yml in the pilot.
+name: Lint Gate rehearsal immutable
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  complexity:
+    uses: lhajoosten/lint-gate/.github/workflows/source-complexity.yml@PROVIDER_SHA

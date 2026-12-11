@@ -1,0 +1,12 @@
+# Install as .github/workflows/lint-gate-rehearsal-override.yml in the pilot.
+name: Lint Gate rehearsal override
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  complexity:
+    uses: lhajoosten/lint-gate/.github/workflows/source-complexity.yml@consumer-rehearsal-v1
+    with:
+      publish-report: true
