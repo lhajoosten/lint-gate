@@ -138,6 +138,24 @@ jobs:
           SCANNER_WORKFLOW: ${{ inputs.scanner-workflow }}
           ANALYSIS_JOB: ${{ inputs.analysis-job }}
         run: '"$RUNNER_TEMP/lint-gate-publisher-build/release/lint-gate" github-prepare-conversation'
+      - name: Record verified scanner provenance
+        if: steps.verify.outputs.ready == 'true'
+        env:
+          SCANNER_REPOSITORY: ${{ steps.verify.outputs.scanner_repository }}
+          SCANNER_SHA: ${{ steps.verify.outputs.scanner_sha }}
+          CANDIDATE_SHA: ${{ steps.verify.outputs.revision }}
+          BASE_SHA: ${{ steps.verify.outputs.base }}
+          SOURCE_RUN: ${{ steps.verify.outputs.source_run }}
+          SOURCE_ATTEMPT: ${{ steps.verify.outputs.source_attempt }}
+        run: |
+          [[ "$SCANNER_SHA" =~ ^[0-9a-f]{40}$ && "$CANDIDATE_SHA" =~ ^[0-9a-f]{40}$ && "$BASE_SHA" =~ ^[0-9a-f]{40}$ && "$SOURCE_RUN" =~ ^[1-9][0-9]*$ && "$SOURCE_ATTEMPT" =~ ^[1-9][0-9]*$ ]] || exit 1
+          {
+            printf 'Verified scanner repository: `%s`\n\n' "$SCANNER_REPOSITORY"
+            printf 'Verified scanner commit: `%s`\n\n' "$SCANNER_SHA"
+            printf 'Candidate commit: `%s`\n\n' "$CANDIDATE_SHA"
+            printf 'PR base commit: `%s`\n' "$BASE_SHA"
+            printf 'Verified source run: %s attempt %s\n' "$SOURCE_RUN" "$SOURCE_ATTEMPT"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: steps.verify.outputs.ready == 'true' && steps.verify.outputs.scan_complete == 'true'
         with:

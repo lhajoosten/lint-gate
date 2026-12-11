@@ -1,0 +1,73 @@
+name: Promote Lint Gate consumer channel
+
+on:
+  schedule:
+    - cron: '17 */3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  promote:
+    if: >-
+      github.repository_id == '1466479881' && github.ref == 'refs/heads/main' &&
+      github.ref_protected && vars.LINT_GATE_CHANNEL_PROMOTION_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency:
+      group: lint-gate-consumer-channel
+      queue: max
+    steps:
+      - name: Check out the trusted promotion verifier
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify the released candidate and protected pilot evidence
+        id: verify
+        env:
+          GH_TOKEN: ${{ secrets.LINT_GATE_PILOT_READ_TOKEN || github.token }}
+          PILOT: ${{ vars.LINT_GATE_PILOT_REPOSITORY }}
+        run: |
+          [[ "$PILOT" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || exit 1
+          release=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          [[ "$release" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || exit 1
+          candidate=$(gh api "repos/$GITHUB_REPOSITORY/commits/$release" --jq .sha)
+          [[ "$candidate" =~ ^[0-9a-f]{40}$ ]] || exit 1
+          channel=$(gh api "repos/$GITHUB_REPOSITORY/branches/consumer-v1")
+          rehearsal=$(gh api "repos/$GITHUB_REPOSITORY/branches/consumer-rehearsal-v1")
+          [[ $(jq -r .protected <<< "$channel") == true && $(jq -r .protected <<< "$rehearsal") == true ]] || exit 1
+          [[ $(jq -r .commit.sha <<< "$rehearsal") == "$candidate" ]] || exit 1
+          pilot=$(gh api "repos/$PILOT/branches/main")
+          [[ $(jq -r .protected <<< "$pilot") == true ]] || exit 1
+          pilot_sha=$(jq -r .commit.sha <<< "$pilot")
+          [[ "$pilot_sha" =~ ^[0-9a-f]{40}$ ]] || exit 1
+          gh api "repos/$PILOT/contents/.lint-gate/rehearsal.json?ref=$pilot_sha" --jq .content | base64 --decode > "$RUNNER_TEMP/lint-gate-rehearsal.json"
+          python3 scripts/verify-channel-evidence.py "$RUNNER_TEMP/lint-gate-rehearsal.json" "$PILOT" "$candidate" >> "$GITHUB_STEP_SUMMARY"
+          # Recheck the evidence branch after verification so a concurrent change cannot be promoted.
+          [[ $(gh api "repos/$PILOT/branches/main" --jq .commit.sha) == "$pilot_sha" ]] || exit 1
+          printf 'candidate=%s\n' "$candidate" >> "$GITHUB_OUTPUT"
+          printf '\nPilot evidence commit: `%s`\n' "$pilot_sha" >> "$GITHUB_STEP_SUMMARY"
+      - name: Mint the scoped channel writer token
+        id: app
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
+        with:
+          app-id: ${{ vars.LINT_GATE_CHANNEL_APP_ID }}
+          private-key: ${{ secrets.LINT_GATE_CHANNEL_PRIVATE_KEY }}
+          permission-contents: write
+          permission-workflows: write
+      - name: Advance the existing protected channel
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          CANDIDATE: ${{ steps.verify.outputs.candidate }}
+        run: |
+          current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/consumer-v1" --jq .object.sha)
+          [[ "$current" =~ ^[0-9a-f]{40}$ && "$CANDIDATE" =~ ^[0-9a-f]{40}$ ]] || exit 1
+          relation=$(gh api "repos/$GITHUB_REPOSITORY/compare/$current...$CANDIDATE" --jq .status)
+          case "$relation" in
+            identical|behind) exit 0 ;;
+            ahead) gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/consumer-v1" -f sha="$CANDIDATE" -F force=false --jq .object.sha ;;
+            *) echo 'The compatibility channel diverged from the reviewed release.' >&2; exit 1 ;;
+          esac
