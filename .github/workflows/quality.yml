@@ -12,10 +12,24 @@ jobs:
   quality:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    env:
+      CARGO_INCREMENTAL: '0'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Set the shared Cargo target directory
+        run: printf 'CARGO_TARGET_DIR=%s/lint-gate-build\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - name: Cache Cargo dependencies and build outputs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+            ~/.cargo/registry/src
+            ${{ env.CARGO_TARGET_DIR }}/debug
+            ${{ env.CARGO_TARGET_DIR }}/release
+          key: lint-gate-quality-ubuntu-24.04-${{ runner.arch }}-rust-1.88.0-${{ hashFiles('Cargo.toml', 'Cargo.lock', '.github/workflows/quality.yml') }}
       - name: Install the pinned architecture engine
         working-directory: architecture-engine
         run: npm ci --ignore-scripts --no-audit --no-fund
@@ -30,10 +44,11 @@ jobs:
           cargo +1.88.0 package --locked
           package_version=$(cargo +1.88.0 metadata --locked --no-deps --format-version 1 |
             jq -er '.packages[0].version')
-          package_dir="$PWD/target/package/lint-gate-$package_version"
-          cargo +1.88.0 test --locked --release --manifest-path "$package_dir/Cargo.toml"
-          revision=$(cargo +1.88.0 test --locked --release --manifest-path "$package_dir/Cargo.toml" \
+          package_manifest="$CARGO_TARGET_DIR/package/lint-gate-$package_version/Cargo.toml"
+          cargo +1.88.0 test --locked --release --manifest-path "$package_manifest"
+          revision=$(cargo +1.88.0 test --locked --release --manifest-path "$package_manifest" \
             --test action-fixture -- build "$GITHUB_WORKSPACE")
+          printf 'package_manifest=%s\n' "$package_manifest" >> "$GITHUB_OUTPUT"
           printf 'revision=%s\n' "$revision" >> "$GITHUB_OUTPUT"
         id: prepare
       - name: Accept unchanged legacy debt
@@ -52,12 +67,14 @@ jobs:
       - name: Verify Action outcomes and reports
         shell: bash
         env:
+          PACKAGE_MANIFEST: ${{ steps.prepare.outputs.package_manifest }}
           FAILING_OUTCOME: ${{ steps.failing.outcome }}
           PASSING_REPORT: ${{ steps.passing.outputs.report }}
           FAILING_REPORT: ${{ steps.failing.outputs.report }}
         run: |
           test "$FAILING_OUTCOME" = failure
-          cargo +1.88.0 test --locked --release --test action-fixture -- verify "$PASSING_REPORT" "$FAILING_REPORT"
+          cargo +1.88.0 test --locked --release --manifest-path "$PACKAGE_MANIFEST" \
+            --test action-fixture -- verify "$PASSING_REPORT" "$FAILING_REPORT"
   reusable-scanner:
     if: github.event_name == 'workflow_dispatch'
     uses: ./.github/workflows/source-complexity.yml
