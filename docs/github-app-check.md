@@ -71,6 +71,17 @@ The pilot pins the reusable scanner to the same reviewed commit SHA in both call
 - Exercise a policy violation and confirm that the native Actions job still controls the required check. Check a run with publishing disabled or a missing App ID to confirm that the analysis outcome is independent of publication.
 - On a pilot branch, require the native Actions analysis job and enable GitHub's conversation-resolution requirement. Confirm unresolved blocking threads participate in merge protection, warnings do not, and manually resolving an active blocking thread does not pass the native Actions gate.
 
+### Rehearse automatic resolution
+
+Use a disposable same-repository PR and an installation approved for the wider conversation token. Record the scanner and publisher commits, PR head, and source and publisher run URLs for each step. Use a strict policy that scans the pilot source file.
+
+1. Add one blocking finding. Record the App thread ID and the ID of its top-level summary. Create an unrelated human review thread and record its ID as a control.
+2. Push a revision that makes the scan incomplete. Confirm the publisher leaves both threads open and preserves the summary ID.
+3. Fix the source and verify a complete scan. Confirm the App writer logs its actor, `viewerCanResolve=true`, and successful resolution of the original App thread ID. Confirm GitHub shows that thread resolved and the human thread still open.
+4. Rerun the same clean scan. Confirm the thread IDs, resolution states, and summary ID stay the same.
+
+Keep the native check required during the rehearsal. If the writer reports capability denial or a forbidden resolution mutation, record that result and leave the App thread open for a reviewer. Restore the narrow token by removing the opt-in when the rehearsal is finished.
+
 ## Upgrade and rollback
 
 When upgrading to the Rust-based GitHub integration, select a reviewed

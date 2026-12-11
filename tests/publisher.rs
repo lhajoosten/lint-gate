@@ -913,7 +913,8 @@ fn thread_capabilities_and_mutation_failures_identify_the_writer_and_thread() {
             .contains("#discussion_r1000")
     );
     fixture.mock.state.lock().unwrap().forbid_mutation = false;
-    fixture.deliver(&[], &["flow.ts"]);
+    let output = fixture.deliver(&[], &["flow.ts"]);
+    assert!(output.contains("Review-thread resolve confirmed: thread 1000, actor lint-gate[bot]"));
     fixture.blocking(true);
     fixture.mock.state.lock().unwrap().can_reopen = false;
     let denied = fixture.publish(2, &blocker, true, &["flow.ts"], |_| {});
@@ -928,7 +929,8 @@ fn thread_capabilities_and_mutation_failures_identify_the_writer_and_thread() {
     assert!(!failed.status.success());
     assert!(String::from_utf8_lossy(&failed.stderr).contains("reopen mutation for thread"));
     fixture.mock.state.lock().unwrap().forbid_mutation = false;
-    fixture.deliver(&blocker, &["flow.ts"]);
+    let output = fixture.deliver(&blocker, &["flow.ts"]);
+    assert!(output.contains("Review-thread reopen confirmed: thread 1000, actor lint-gate[bot]"));
     let updates = fixture.mock.state.lock().unwrap().thread_updates;
     fixture.deliver(&blocker, &["flow.ts"]);
     assert_eq!(fixture.mock.state.lock().unwrap().thread_updates, updates);

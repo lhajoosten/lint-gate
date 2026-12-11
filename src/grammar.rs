@@ -51,27 +51,7 @@ impl Language {
     }
 
     pub fn callable(self, node: Node<'_>, source: &str) -> Option<Scope> {
-        let kind = match (self, node.kind()) {
-            (Self::Rust, "function_item") | (Self::Python, "function_definition") => "function",
-            (Self::Rust, "closure_expression") => "closure",
-            (Self::Python, "lambda") => "lambda",
-            (Self::Typescript | Self::Tsx, "function_declaration" | "function_expression") => {
-                "function"
-            }
-            (
-                Self::Typescript | Self::Tsx,
-                "generator_function" | "generator_function_declaration",
-            ) => "generator",
-            (Self::Typescript | Self::Tsx, "arrow_function") => "arrow",
-            (Self::Typescript | Self::Tsx, "method_definition") if has_child(node, "get") => {
-                "getter"
-            }
-            (Self::Typescript | Self::Tsx, "method_definition") if has_child(node, "set") => {
-                "setter"
-            }
-            (Self::Typescript | Self::Tsx, "method_definition") => "method",
-            _ => return None,
-        };
+        let kind = callable_kind(self, node)?;
         let name = field(node, "name", source)
             .or_else(|| binding(node, source))
             .unwrap_or(ANONYMOUS);
@@ -105,82 +85,118 @@ impl Language {
     }
 
     pub fn decision(self, node: Node<'_>) -> Option<Decision> {
-        use Decision::*;
-        match (self, node.kind()) {
-            (Self::Rust, "if_expression" | "match_arm")
-            | (
-                Self::Typescript | Self::Tsx,
-                "if_statement" | "switch_case" | "catch_clause" | "ternary_expression",
-            )
-            | (
-                Self::Python,
-                "if_statement"
-                | "elif_clause"
-                | "except_clause"
-                | "case_clause"
-                | "conditional_expression",
-            ) => Some(Branch),
-            (Self::Python, "if_clause")
-                if node
-                    .parent()
-                    .is_some_and(|parent| parent.kind() == "case_clause") =>
-            {
-                Some(Guard)
-            }
-            (Self::Python, "if_clause") => Some(Branch),
-
-            (Self::Rust, "for_expression" | "while_expression" | "loop_expression")
-            | (
-                Self::Typescript | Self::Tsx,
-                "for_statement" | "for_in_statement" | "while_statement" | "do_statement",
-            )
-            | (Self::Python, "for_statement" | "while_statement" | "for_in_clause") => Some(Loop),
-
-            (Self::Rust, "match_pattern") if node.child_by_field_name("condition").is_some() => {
-                Some(Guard)
-            }
-
-            (Self::Rust, "try_expression") => Some(ConditionalExit),
-            (Self::Rust, "let_declaration")
-                if node.child_by_field_name("alternative").is_some() =>
-            {
-                Some(ConditionalExit)
-            }
-
-            (Self::Typescript | Self::Tsx, "optional_chain") => Some(OptionalAccess),
-            (Self::Typescript | Self::Tsx, "?.")
-                if node
-                    .parent()
-                    .is_some_and(|parent| parent.kind() == "call_expression") =>
-            {
-                Some(OptionalAccess)
-            }
-            (Self::Typescript | Self::Tsx, "assignment_pattern" | "object_assignment_pattern") => {
-                Some(DefaultValue)
-            }
-            (Self::Typescript | Self::Tsx, "required_parameter" | "optional_parameter")
-                if node.child_by_field_name("value").is_some() =>
-            {
-                Some(DefaultValue)
-            }
-
-            (Self::Rust, "binary_expression") if operator_is(node, &["&&", "||"]) => {
-                Some(ShortCircuit)
-            }
-            (Self::Rust, "&&")
-                if node
-                    .parent()
-                    .is_some_and(|parent| parent.kind() == "let_chain") =>
-            {
-                Some(ShortCircuit)
-            }
-            (
-                Self::Typescript | Self::Tsx,
-                "binary_expression" | "augmented_assignment_expression",
-            ) if operator_is(node, &["&&", "||", "??", "&&=", "||=", "??="]) => Some(ShortCircuit),
-            (Self::Python, "boolean_operator") => Some(ShortCircuit),
-            _ => None,
+        match self {
+            Self::Rust => rust_decision(node),
+            Self::Python => python_decision(node),
+            Self::Typescript | Self::Tsx => typescript_decision(node),
         }
+    }
+}
+
+fn callable_kind(language: Language, node: Node<'_>) -> Option<&'static str> {
+    match (language, node.kind()) {
+        (Language::Rust, "function_item") | (Language::Python, "function_definition") => {
+            Some("function")
+        }
+        (Language::Rust, "closure_expression") => Some("closure"),
+        (Language::Python, "lambda") => Some("lambda"),
+        (Language::Typescript | Language::Tsx, "function_declaration" | "function_expression") => {
+            Some("function")
+        }
+        (
+            Language::Typescript | Language::Tsx,
+            "generator_function" | "generator_function_declaration",
+        ) => Some("generator"),
+        (Language::Typescript | Language::Tsx, "arrow_function") => Some("arrow"),
+        (Language::Typescript | Language::Tsx, "method_definition") => Some(method_kind(node)),
+        _ => None,
+    }
+}
+
+fn method_kind(node: Node<'_>) -> &'static str {
+    if has_child(node, "get") {
+        "getter"
+    } else if has_child(node, "set") {
+        "setter"
+    } else {
+        "method"
+    }
+}
+
+fn rust_decision(node: Node<'_>) -> Option<Decision> {
+    use Decision::*;
+    match node.kind() {
+        "if_expression" | "match_arm" => Some(Branch),
+        "for_expression" | "while_expression" | "loop_expression" => Some(Loop),
+        "match_pattern" if node.child_by_field_name("condition").is_some() => Some(Guard),
+        "try_expression" => Some(ConditionalExit),
+        "let_declaration" if node.child_by_field_name("alternative").is_some() => {
+            Some(ConditionalExit)
+        }
+        _ => rust_short_circuit(node),
+    }
+}
+
+fn rust_short_circuit(node: Node<'_>) -> Option<Decision> {
+    use Decision::ShortCircuit;
+    match node.kind() {
+        "binary_expression" if operator_is(node, &["&&", "||"]) => Some(ShortCircuit),
+        "&&" if node
+            .parent()
+            .is_some_and(|parent| parent.kind() == "let_chain") =>
+        {
+            Some(ShortCircuit)
+        }
+        _ => None,
+    }
+}
+
+fn python_decision(node: Node<'_>) -> Option<Decision> {
+    use Decision::*;
+    match node.kind() {
+        "if_statement"
+        | "elif_clause"
+        | "except_clause"
+        | "case_clause"
+        | "conditional_expression" => Some(Branch),
+        "if_clause"
+            if node
+                .parent()
+                .is_some_and(|parent| parent.kind() == "case_clause") =>
+        {
+            Some(Guard)
+        }
+        "if_clause" => Some(Branch),
+        "for_statement" | "while_statement" | "for_in_clause" => Some(Loop),
+        "boolean_operator" => Some(ShortCircuit),
+        _ => None,
+    }
+}
+
+fn typescript_decision(node: Node<'_>) -> Option<Decision> {
+    use Decision::*;
+    match node.kind() {
+        "if_statement" | "switch_case" | "catch_clause" | "ternary_expression" => Some(Branch),
+        "for_statement" | "for_in_statement" | "while_statement" | "do_statement" => Some(Loop),
+        "optional_chain" => Some(OptionalAccess),
+        "?." if node
+            .parent()
+            .is_some_and(|parent| parent.kind() == "call_expression") =>
+        {
+            Some(OptionalAccess)
+        }
+        "assignment_pattern" | "object_assignment_pattern" => Some(DefaultValue),
+        "required_parameter" | "optional_parameter"
+            if node.child_by_field_name("value").is_some() =>
+        {
+            Some(DefaultValue)
+        }
+        "binary_expression" | "augmented_assignment_expression"
+            if operator_is(node, &["&&", "||", "??", "&&=", "||=", "??="]) =>
+        {
+            Some(ShortCircuit)
+        }
+        _ => None,
     }
 }
 

@@ -481,12 +481,24 @@ impl Publication<'_> {
             })
     }
 
+    fn owned_comments<'a>(&self, comments: &'a [Value]) -> Vec<&'a Value> {
+        comments
+            .iter()
+            .filter(|comment| self.owns(comment))
+            .collect()
+    }
+
     fn send(&self, path: &str, method: &str, payload: &Value) -> Result<Value> {
         (self.verify)()?;
         self.writes.send(path, method, Some(payload))
     }
 
     fn threads(&self) -> Result<Vec<Value>> {
+        self.read_thread_pages()
+            .map_err(|error| thread_error("query", &self.actor_name(), error))
+    }
+
+    fn read_thread_pages(&self) -> Result<Vec<Value>> {
         let (owner, name) = self.repository.split_once('/').ok_or(Error::Metadata)?;
         let query = "query($owner:String!, $name:String!, $number:Int!, $cursor:String) {
           repository(owner:$owner, name:$name) { pullRequest(number:$number) {
@@ -503,7 +515,7 @@ impl Publication<'_> {
                 self.writes,
                 query,
                 json!({"owner": owner, "name": name, "number": self.target.candidate.number, "cursor": cursor}),
-            ).map_err(|error| thread_error("query", &self.actor_name(), error))?;
+            )?;
             let connection = &data["repository"]["pullRequest"]["reviewThreads"];
             threads.extend(
                 connection["nodes"]
@@ -588,6 +600,7 @@ impl Publication<'_> {
                 Error::Metadata,
             ));
         }
+        println!("Review-thread {action} confirmed: thread {id}, actor {actor}.");
         Ok(true)
     }
 
@@ -811,25 +824,12 @@ impl Publication<'_> {
         let summary_path = format!("/issues/{number}/comments");
         let review_comments = self.writes.pages(&review_path, "comments")?;
         let issue_comments = self.writes.pages(&summary_path, "comments")?;
-        let review_comments: Vec<_> = review_comments
-            .iter()
-            .filter(|item| self.owns(item))
-            .collect();
-        let issue_comments: Vec<_> = issue_comments
-            .iter()
-            .filter(|item| self.owns(item))
-            .collect();
+        let review_comments = self.owned_comments(&review_comments);
+        let issue_comments = self.owned_comments(&issue_comments);
         let (order_marker, summary_id) =
             self.reserve_summary(&review_comments, &issue_comments, &summary_path)?;
 
-        let marker = Regex::new(r"<!-- lint-gate-finding:([0-9a-f]{64}) -->").unwrap();
-        let comments: BTreeMap<_, _> = review_comments
-            .iter()
-            .filter_map(|comment| {
-                let identity = marker.captures(body(comment))?.get(1)?.as_str();
-                Some((comment["id"].as_u64()?, (identity, *comment)))
-            })
-            .collect();
+        let comments = indexed_finding_comments(&review_comments);
         let threads = self.threads()?;
         (self.verify)()?;
         let active = active_threads(&threads, &comments)?;
@@ -860,8 +860,7 @@ impl Publication<'_> {
             summary_id,
             &summary,
             &mut manual,
-        )?;
-        Ok(())
+        )
     }
 }
 
@@ -902,6 +901,17 @@ fn body(comment: &Value) -> &str {
 }
 fn resolved(thread: &Value) -> bool {
     thread["isResolved"] == true
+}
+
+fn indexed_finding_comments<'a>(comments: &[&'a Value]) -> BTreeMap<u64, (&'a str, &'a Value)> {
+    let marker = Regex::new(r"<!-- lint-gate-finding:([0-9a-f]{64}) -->").unwrap();
+    comments
+        .iter()
+        .filter_map(|comment| {
+            let identity = marker.captures(body(comment))?.get(1)?.as_str();
+            Some((comment["id"].as_u64()?, (identity, *comment)))
+        })
+        .collect()
 }
 
 fn active_threads<'a>(
