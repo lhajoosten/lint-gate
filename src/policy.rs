@@ -340,6 +340,21 @@ fn valid_identity(identity: &Identity) -> bool {
             .all(|scope| !scope.kind.is_empty() && !scope.name.is_empty())
 }
 
+fn valid_duplication_entry(entry: &DuplicationEntry) -> bool {
+    let [left, right] = &entry.occurrences;
+    left != right
+        && entry.occurrences.iter().all(|identity| {
+            valid_identity(identity) && Rule::SourceDuplication.supports(identity.language)
+        })
+        && entry.score > 0
+        && entry.score == entry.tokens.len()
+        && entry.tokens.iter().all(|token| {
+            token
+                .split_once('\0')
+                .is_some_and(|(kind, text)| !kind.is_empty() && !text.is_empty())
+        })
+}
+
 impl Baseline {
     pub fn read(path: &Path) -> Result<Self, Diagnostic> {
         let invalid = |message: String| policy_error(ErrorKind::InvalidBaseline, path, message);
@@ -371,20 +386,7 @@ impl Baseline {
             }
         }
         for entry in &mut baseline.duplication_entries {
-            let [left, right] = &entry.occurrences;
-            if left == right
-                || entry.occurrences.iter().any(|identity| {
-                    !valid_identity(identity)
-                        || !Rule::SourceDuplication.supports(identity.language)
-                })
-                || entry.score == 0
-                || entry.score != entry.tokens.len()
-                || entry.tokens.iter().any(|token| {
-                    !token
-                        .split_once('\0')
-                        .is_some_and(|(kind, text)| !kind.is_empty() && !text.is_empty())
-                })
-            {
+            if !valid_duplication_entry(entry) {
                 return Err(invalid("invalid source duplication baseline entry".into()));
             }
             entry.occurrences.sort();
