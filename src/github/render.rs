@@ -107,6 +107,59 @@ fn occurrence(path: &str, range: Range) -> String {
     )
 }
 
+fn complexity_message(callable: &Callable, severity: &str, limit: &str, status: &str) -> String {
+    let rule = label(callable.rule).replace('-', " ");
+    let mut text = format!(
+        "{} has {severity} {rule} {} (limit {limit}, {status})",
+        callable.name, callable.score
+    );
+    let mut contributions: Vec<_> = callable.contributions.iter().collect();
+    contributions.sort_by_key(|part| std::cmp::Reverse(part.points));
+    if !contributions.is_empty() {
+        let details = contributions
+            .iter()
+            .take(3)
+            .map(|part| {
+                format!(
+                    "+{} {} at line {}",
+                    part.points, part.construct, part.range.start.line
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(", ");
+        write!(text, ". Largest contributions: {details}").unwrap();
+    }
+    text
+}
+
+fn architecture_message<'a>(
+    item: &'a Finding,
+    finding: &'a crate::architecture::Finding,
+) -> Message<'a> {
+    let cycle = if finding.cycle.is_empty() {
+        String::new()
+    } else {
+        format!("; cycle: {}", finding.cycle.join(" -> "))
+    };
+    Message {
+        level: if item.status == Status::Blocking {
+            "error"
+        } else {
+            "warning"
+        },
+        text: format!(
+            "{}: {} -> {}{} ({})",
+            finding.rule,
+            finding.path,
+            finding.target,
+            cycle,
+            label(item.status)
+        ),
+        path: Some(&finding.path),
+        position: None,
+    }
+}
+
 impl<'a> From<&'a Finding> for Message<'a> {
     fn from(item: &'a Finding) -> Self {
         let status = label(item.status);
@@ -140,6 +193,7 @@ impl<'a> From<&'a Finding> for Message<'a> {
                 callable.identity.path.as_str(),
                 callable.range.start,
             ),
+            Detail::Architecture(finding) => return architecture_message(item, finding),
         };
         Self {
             level: if item.status == Status::Blocking {
@@ -152,31 +206,6 @@ impl<'a> From<&'a Finding> for Message<'a> {
             position: Some(position),
         }
     }
-}
-
-fn complexity_message(callable: &Callable, severity: &str, limit: &str, status: &str) -> String {
-    let rule = label(callable.rule).replace('-', " ");
-    let mut text = format!(
-        "{} has {severity} {rule} {} (limit {limit}, {status})",
-        callable.name, callable.score
-    );
-    let mut contributions: Vec<_> = callable.contributions.iter().collect();
-    contributions.sort_by_key(|part| std::cmp::Reverse(part.points));
-    if !contributions.is_empty() {
-        let details = contributions
-            .iter()
-            .take(3)
-            .map(|part| {
-                format!(
-                    "+{} {} at line {}",
-                    part.points, part.construct, part.range.start.line
-                )
-            })
-            .collect::<Vec<_>>()
-            .join(", ");
-        write!(text, ". Largest contributions: {details}").unwrap();
-    }
-    text
 }
 
 fn source_link(
@@ -387,6 +416,9 @@ fn describe_unavailable(summary: &mut String, comparison: &Comparison, base_erro
     let reason = match comparison.reason {
         Some("candidate_analysis_failed") => "Candidate analysis failed.",
         Some("base_analysis_failed") => "Base analysis failed.",
+        Some("architecture_comparison_unavailable") => {
+            "Architecture findings do not support pull request comparison."
+        }
         _ => "The exact base source tree is unavailable.",
     };
     writeln!(summary, "**Comparison unavailable.** {reason}").unwrap();

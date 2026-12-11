@@ -54,6 +54,21 @@ pub fn write(mut out: impl Write, report: &Report) -> io::Result<()> {
 
 fn write_finding(mut out: impl Write, finding: &Finding) -> io::Result<()> {
     let status = status(finding);
+    if let Detail::Architecture(item) = &finding.detail {
+        return writeln!(
+            out,
+            "{}: {status} {}: {}{}",
+            safe(&item.path),
+            safe(&item.rule),
+            safe(&item.target),
+            cycle_suffix(&item.cycle)
+        );
+    }
+    write_source_finding(out, finding)
+}
+
+fn write_source_finding(mut out: impl Write, finding: &Finding) -> io::Result<()> {
+    let status = status(finding);
     let (path, line, column, finding_rule) = finding.detail.location();
     write!(
         out,
@@ -87,8 +102,17 @@ fn write_finding(mut out: impl Write, finding: &Finding) -> io::Result<()> {
             safe(item.cause),
             safe(item.body_shape)
         )?,
+        Detail::Architecture(_) => unreachable!(),
     }
     Ok(())
+}
+
+fn cycle_suffix(cycle: &[String]) -> String {
+    if cycle.is_empty() {
+        String::new()
+    } else {
+        format!(" (cycle: {})", safe(&cycle.join(" -> ")))
+    }
 }
 
 fn write_diagnostic(mut out: impl Write, diagnostic: &Diagnostic) -> io::Result<()> {

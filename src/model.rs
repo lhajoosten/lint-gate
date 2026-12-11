@@ -106,6 +106,8 @@ pub enum ErrorKind {
     ParseError,
     EmptyScan,
     DuplicationLimit,
+    ArchitectureTool,
+    ArchitectureOutput,
 }
 
 #[derive(Debug, Serialize)]

@@ -7,6 +7,10 @@ on:
         description: Upload a bounded report for the optional GitHub App publisher
         type: boolean
         default: false
+      architecture:
+        description: Install the pinned dependency-cruiser runtime
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -77,11 +81,16 @@ jobs:
         run: |
           rustup toolchain install 1.88.0 --profile minimal
           cargo +1.88.0 build --locked --release --target-dir "$RUNNER_TEMP/lint-gate-build"
+      - name: Install architecture engine
+        if: inputs.architecture && (github.event_name != 'pull_request' || steps.policy.outputs.available == 'true')
+        working-directory: ${{ runner.temp }}/lint-gate-tool/architecture-engine
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Scan source
         id: scan
         if: github.event_name != 'pull_request' || steps.policy.outputs.available == 'true'
         env:
           LINT_GATE_PR_BASE: ${{ github.event.pull_request.base.sha }}
+          LINT_GATE_DEPCRUISE: ${{ inputs.architecture && format('{0}/lint-gate-tool/architecture-engine/node_modules/.bin/depcruise', runner.temp) || '' }}
         run: |
           "$RUNNER_TEMP/lint-gate-build/release/lint-gate" github-scan
       - name: Record policy violations

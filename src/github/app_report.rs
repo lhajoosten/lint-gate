@@ -34,6 +34,7 @@ struct Location {
 enum Locations {
     Duplication { occurrences: [Location; 2] },
     Single(Location),
+    File { path: String },
 }
 
 #[derive(Deserialize)]
@@ -46,6 +47,7 @@ struct Finding {
     transfer: Option<String>,
     cause: Option<String>,
     body_shape: Option<String>,
+    target: Option<String>,
     #[serde(flatten)]
     locations: Locations,
 }
@@ -144,7 +146,7 @@ fn read_scan_report() -> Result<ScanReport> {
     let version = raw["format_version"]
         .as_u64()
         .ok_or("Missing report version")?;
-    if !matches!(version, 1..=3)
+    if !matches!(version, 1..=4)
         || !raw["findings"]
             .as_array()
             .is_some_and(|items| items.iter().all(|item| valid_metrics(item, version)))
@@ -167,14 +169,17 @@ fn samples_and_counts(report: &ScanReport) -> (Vec<String>, Counts) {
             count += 1;
             if samples.len() < SAMPLE_LIMIT {
                 let location = match &item.locations {
-                    Locations::Duplication { occurrences } => &occurrences[0],
-                    Locations::Single(location) => location,
+                    Locations::Duplication { occurrences } => format!(
+                        "{}:{}",
+                        occurrences[0].path, occurrences[0].range.start.line
+                    ),
+                    Locations::Single(location) => {
+                        format!("{}:{}", location.path, location.range.start.line)
+                    }
+                    Locations::File { path } => path.clone(),
                 };
                 let metrics = sample_metrics(item);
-                let sample = format!(
-                    "{}:{} ({}, {status}{metrics})",
-                    location.path, location.range.start.line, item.rule
-                );
+                let sample = format!("{} ({}, {status}{metrics})", location, item.rule);
                 samples.push(truncate(&sample, SAMPLE_LENGTH));
             }
         }
@@ -193,6 +198,9 @@ fn samples_and_counts(report: &ScanReport) -> (Vec<String>, Counts) {
 fn sample_metrics(item: &Finding) -> String {
     match (item.rule.as_str(), item.score.zip(item.limit)) {
         (_, Some((score, limit))) => format!(", score {score}, limit {limit}"),
+        (rule, None) if rule.starts_with("dependency-cruiser/") => {
+            format!(", target {}", item.target.as_deref().unwrap_or_default())
+        }
         ("empty-handler", None) => format!(
             ", {}, {}: {}",
             item.cause.as_deref().unwrap_or_default(),
@@ -207,9 +215,26 @@ fn sample_metrics(item: &Finding) -> String {
     }
 }
 
+fn architecture_metrics(item: &Value, version: u64) -> Option<bool> {
+    item["rule"]
+        .as_str()
+        .is_some_and(|rule| rule.starts_with("dependency-cruiser/"))
+        .then(|| {
+            version == 4
+                && item.get("score").is_none()
+                && item.get("limit").is_none()
+                && ["path", "target"]
+                    .iter()
+                    .all(|key| item[*key].as_str().is_some_and(|value| !value.is_empty()))
+        })
+}
+
 fn valid_metrics(item: &Value, version: u64) -> bool {
+    if let Some(valid) = architecture_metrics(item, version) {
+        return valid;
+    }
     if item["rule"] == "empty-handler" {
-        return version == 3
+        return version >= 3
             && item.get("score").is_none()
             && item.get("limit").is_none()
             && ["message", "cause", "body_shape"]
@@ -217,7 +242,7 @@ fn valid_metrics(item: &Value, version: u64) -> bool {
                 .all(|key| item[*key].as_str().is_some_and(|v| !v.is_empty()));
     }
     if item["rule"] == "finally-exit" {
-        return version == 3
+        return version >= 3
             && item.get("score").is_none()
             && item.get("limit").is_none()
             && ["message", "transfer"]

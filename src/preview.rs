@@ -32,6 +32,7 @@ fn evaluate(root: &Path, config: &Path, baseline: &Path) -> Side {
         side.paths = std::mem::take(&mut scanned.selected_paths);
         let scored = ScoredTree::new(&mut scanned, &policy, &mut side.report);
         scored.add_findings(&policy, &baseline, &mut side.report);
+        crate::architecture::append(root, &policy, &mut side.report);
         if side.report.files_scanned == 0
             && side.report.diagnostics.is_empty()
             && !policy.allow_empty
@@ -69,6 +70,16 @@ fn key(finding: &Finding) -> FindingKey {
         Detail::Complexity(item) => (item.rule, vec![location(&item.identity.path, item.range)]),
         Detail::FinallyExit(item) => (item.rule, vec![location(&item.identity.path, item.range)]),
         Detail::EmptyHandler(item) => (item.rule, vec![location(&item.identity.path, item.range)]),
+        Detail::Architecture(item) => (
+            Rule::SourceDuplication,
+            vec![(
+                format!("{}:{}:{}", item.rule, item.path, item.target),
+                0,
+                0,
+                0,
+                0,
+            )],
+        ),
         Detail::Duplication(item) => (
             item.rule,
             item.occurrences
@@ -83,7 +94,7 @@ fn limit(policy: &Policy, finding: &Finding) -> Option<u32> {
     match &finding.detail {
         Detail::Complexity(item) => policy.limit(item.identity.language, item.rule),
         Detail::Duplication(_) => policy.duplication_minimum,
-        Detail::FinallyExit(_) | Detail::EmptyHandler(_) => None,
+        Detail::FinallyExit(_) | Detail::EmptyHandler(_) | Detail::Architecture(_) => None,
     }
 }
 
@@ -110,6 +121,7 @@ fn finding_covered(policy: &Policy, finding: &Finding) -> bool {
         Detail::Complexity(item) => covered(policy, Path::new(&item.identity.path), item.rule),
         Detail::FinallyExit(item) => covered(policy, Path::new(&item.identity.path), item.rule),
         Detail::EmptyHandler(item) => covered(policy, Path::new(&item.identity.path), item.rule),
+        Detail::Architecture(_) => policy.architecture.is_some(),
         Detail::Duplication(item) => item
             .occurrences
             .iter()

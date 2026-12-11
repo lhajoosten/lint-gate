@@ -69,6 +69,8 @@ struct Config {
     finally_exit: bool,
     #[serde(default)]
     empty_handler: bool,
+    #[serde(default)]
+    architecture: Option<crate::architecture::Config>,
     #[serde(default = "all_paths")]
     include: Vec<String>,
     #[serde(default)]
@@ -93,6 +95,7 @@ pub struct Policy {
     pub duplication_minimum: Option<u32>,
     pub finally_exit: bool,
     pub empty_handler: bool,
+    pub architecture: Option<crate::architecture::Config>,
     limits: BTreeMap<Language, u32>,
     cognitive_limits: BTreeMap<Language, u32>,
     callable_line_limits: BTreeMap<Language, u32>,
@@ -106,6 +109,9 @@ impl Policy {
         let config: Config = read_json(path, MAX_FILE_BYTES).map_err(invalid)?;
         let duplication_minimum = config.duplication.as_ref().map(|rule| rule.minimum_tokens);
         validate_config(&config, duplication_minimum).map_err(invalid)?;
+        if let Some(architecture) = &config.architecture {
+            architecture.validate().map_err(invalid)?;
+        }
         Ok(Self {
             mode: config.mode,
             allow_empty: config.allow_empty,
@@ -113,6 +119,7 @@ impl Policy {
             duplication_minimum,
             finally_exit: config.finally_exit,
             empty_handler: config.empty_handler,
+            architecture: config.architecture,
             limits: config.limits,
             cognitive_limits: config.cognitive_limits,
             callable_line_limits: config.callable_line_limits,

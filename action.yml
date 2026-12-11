@@ -16,6 +16,9 @@ inputs:
   timing-file:
     description: Optional absolute path for advisory timing JSON
     default: ""
+  architecture:
+    description: Install the pinned dependency-cruiser runtime for an enabled architecture policy
+    default: "false"
 outputs:
   report:
     description: Absolute path to the complete JSON report
@@ -23,6 +26,11 @@ outputs:
 runs:
   using: composite
   steps:
+    - name: Install architecture engine
+      if: inputs.architecture == 'true'
+      shell: bash
+      working-directory: ${{ github.action_path }}/architecture-engine
+      run: npm ci --ignore-scripts --no-audit --no-fund
     - name: Build lint-gate
       shell: bash
       working-directory: ${{ github.action_path }}
@@ -50,6 +58,7 @@ runs:
         LINT_GATE_POLICY_REF: ${{ inputs.policy-ref }}
         LINT_GATE_ACTION_TIMING: ${{ inputs.timing-file }}
         LINT_GATE_PR_BASE: ${{ github.event.pull_request.base.sha }}
+        LINT_GATE_DEPCRUISE: ${{ inputs.architecture == 'true' && format('{0}/architecture-engine/node_modules/.bin/depcruise', github.action_path) || '' }}
       run: |
         if [[ -z "$LINT_GATE_ACTION_TIMING" ]]; then
           "$RUNNER_TEMP/lint-gate-build/release/lint-gate" github-scan

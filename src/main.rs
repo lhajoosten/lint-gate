@@ -1,4 +1,5 @@
 mod analyzer;
+mod architecture;
 mod baseline_review;
 mod cognitive;
 mod comparison;
@@ -219,6 +220,7 @@ enum Detail {
     Duplication(Duplication),
     FinallyExit(FinallyExit),
     EmptyHandler(EmptyHandler),
+    Architecture(architecture::Finding),
 }
 
 impl Detail {
@@ -231,6 +233,11 @@ impl Detail {
                 &item.occurrences[0].path,
                 item.occurrences[0].range.start,
                 item.rule,
+            ),
+            Self::Architecture(item) => (
+                &item.path,
+                Position { line: 0, column: 0 },
+                Rule::SourceDuplication,
             ),
         };
         (path, line, column, rule)
@@ -278,6 +285,9 @@ impl Report {
         self.mode = Some(policy.mode);
         if policy.finally_exit || policy.empty_handler {
             self.format_version = 3;
+        }
+        if policy.architecture.is_some() {
+            self.format_version = 4;
         }
     }
 
@@ -327,6 +337,7 @@ fn scan(
     let mut scanned = scan::scan(&settings.input.root, paths, &policy, false);
     let scored = ScoredTree::new(&mut scanned, &policy, report);
     scored.add_findings(&policy, &baseline, report);
+    architecture::append(&settings.input.root, &policy, report);
     Ok(())
 }
 
@@ -496,6 +507,13 @@ fn compare(
         comparison.unavailable("base_root_unavailable");
     }
     candidate.add_findings(&policy, &baseline, report);
+    architecture::append(&settings.input.root, &policy, report);
+    if policy.architecture.is_some() {
+        comparison.status = "unavailable";
+        comparison.unchanged = None;
+        comparison.changes.clear();
+        comparison.unavailable("architecture_comparison_unavailable");
+    }
     Ok(())
 }
 
