@@ -1,6 +1,6 @@
 use super::{CHECK, Result, append, optional};
 use crate::comparison::{Category, Change, Comparison, Location, MatchStatus};
-use crate::model::{Diagnostic, Position, Range};
+use crate::model::{Callable, Diagnostic, Position, Range};
 use crate::{Detail, Finding, Report, Severity, Status};
 use serde::Serialize;
 use std::fmt::Write;
@@ -107,12 +107,7 @@ fn occurrence(path: &str, range: Range) -> String {
     )
 }
 
-fn complexity_message(
-    callable: &crate::model::Callable,
-    severity: &str,
-    limit: &str,
-    status: &str,
-) -> String {
+fn complexity_message(callable: &Callable, severity: &str, limit: &str, status: &str) -> String {
     let rule = label(callable.rule).replace('-', " ");
     let mut text = format!(
         "{} has {severity} {rule} {} (limit {limit}, {status})",
@@ -167,9 +162,6 @@ fn architecture_message<'a>(
 
 impl<'a> From<&'a Finding> for Message<'a> {
     fn from(item: &'a Finding) -> Self {
-        if let Detail::Architecture(finding) = &item.detail {
-            return architecture_message(item, finding);
-        }
         let status = label(item.status);
         let severity = label(item.severity);
         let limit = item
@@ -196,11 +188,12 @@ impl<'a> From<&'a Finding> for Message<'a> {
                 finding.identity.path.as_str(),
                 finding.range.start,
             ),
-            Detail::Complexity(callable) => {
-                let text = complexity_message(callable, &severity, &limit, &status);
-                (text, callable.identity.path.as_str(), callable.range.start)
-            }
-            Detail::Architecture(_) => unreachable!(),
+            Detail::Complexity(callable) => (
+                complexity_message(callable, &severity, &limit, &status),
+                callable.identity.path.as_str(),
+                callable.range.start,
+            ),
+            Detail::Architecture(finding) => return architecture_message(item, finding),
         };
         Self {
             level: if item.status == Status::Blocking {

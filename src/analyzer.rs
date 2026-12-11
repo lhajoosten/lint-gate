@@ -45,149 +45,221 @@ pub fn analyze(
     let tree = parser
         .parse(source, None)
         .ok_or_else(|| parser_error("Tree-sitter returned no syntax tree"))?;
-
     drop(parsing);
     let _analysis = crate::timing::span("scoring_and_token_collection");
-    let mut result = Analysis::default();
-    let mut duplicate_source = options
-        .duplication_budget
-        .map(|_| duplication::Source::new(path));
-    let mut scope = Vec::<Scope>::new();
-    let cognitive = options.cognitive_enabled && Rule::CognitiveComplexity.supports(language);
-    let mut active = Vec::<Frame>::new();
-    let mut entries = Vec::new();
-    let mut ancestors = Vec::new();
+    let mut state = WalkState::new(path, language, source, options);
     let mut cursor = tree.walk();
     loop {
-        let node = cursor.node();
+        state.enter(cursor.node());
+        if cursor.goto_first_child() {
+            continue;
+        }
+        loop {
+            state.exit(cursor.node());
+            if cursor.goto_next_sibling() {
+                break;
+            }
+            if !cursor.goto_parent() {
+                return Ok(state.finish());
+            }
+        }
+    }
+}
+
+struct WalkState<'source, 'tree> {
+    path: &'source str,
+    language: Language,
+    source: &'source str,
+    options: AnalysisOptions,
+    cognitive: bool,
+    result: Analysis,
+    duplicate_source: Option<duplication::Source>,
+    scope: Vec<Scope>,
+    active: Vec<Frame>,
+    entries: Vec<(bool, bool, u32)>,
+    ancestors: Vec<Node<'tree>>,
+}
+
+impl<'source, 'tree> WalkState<'source, 'tree> {
+    fn new(
+        path: &'source str,
+        language: Language,
+        source: &'source str,
+        options: AnalysisOptions,
+    ) -> Self {
+        let duplicate_source = options
+            .duplication_budget
+            .map(|_| duplication::Source::new(path));
+        let cognitive = options.cognitive_enabled && Rule::CognitiveComplexity.supports(language);
+        Self {
+            path,
+            language,
+            source,
+            options,
+            cognitive,
+            duplicate_source,
+            result: Analysis::default(),
+            scope: Vec::new(),
+            active: Vec::new(),
+            entries: Vec::new(),
+            ancestors: Vec::new(),
+        }
+    }
+
+    fn enter(&mut self, node: Node<'tree>) {
+        self.collect_parse_error(node);
+        let callable = self.language.callable(node, self.source);
+        let is_callable = callable.is_some();
+        let new_scope = callable.or_else(|| self.language.container(node, self.source));
+        let entered_scope = new_scope.is_some();
+        if let Some(new_scope) = new_scope {
+            self.enter_scope(node, new_scope, is_callable);
+        }
+        self.collect_control_flow(node);
+        let nested = self.score_node(node, is_callable);
+        self.collect_duplication(node);
+        self.entries.push((entered_scope, is_callable, nested));
+        self.ancestors.push(node);
+    }
+
+    fn collect_parse_error(&mut self, node: Node<'tree>) {
         if node.is_error() || node.is_missing() {
             let message = if node.is_missing() {
                 format!("Tree-sitter expected {}", node.kind())
             } else {
                 "Tree-sitter could not parse this syntax".to_owned()
             };
-            let mut diagnostic = parser_error(&message);
+            let mut diagnostic =
+                Diagnostic::new(ErrorKind::ParseError, Some(self.path.to_owned()), &message);
             diagnostic.range = Some(node.range().into());
-            result.diagnostics.push(diagnostic);
+            self.result.diagnostics.push(diagnostic);
         }
+    }
 
-        let callable = language.callable(node, source);
-        let is_callable = callable.is_some();
-        let new_scope = callable.or_else(|| language.container(node, source));
-        let entered_scope = new_scope.is_some();
-        if let Some(new_scope) = new_scope {
-            scope.push(new_scope);
-            let identity = Identity {
-                path: path.to_owned(),
-                language,
-                scope: scope.clone(),
-            };
-            *result.scope_counts.entry(identity.clone()).or_default() += 1;
-            if is_callable {
-                active.push(register_callable(
-                    &mut result.callables,
-                    &identity,
-                    node,
-                    &options,
-                    cognitive,
-                    source,
-                ));
-            }
-        }
-        if options.finally_enabled {
-            collect_finally(
-                &mut result.finally_exits,
-                path,
-                language,
+    fn enter_scope(&mut self, node: Node<'tree>, new_scope: Scope, is_callable: bool) {
+        self.scope.push(new_scope);
+        let identity = Identity {
+            path: self.path.to_owned(),
+            language: self.language,
+            scope: self.scope.clone(),
+        };
+        *self
+            .result
+            .scope_counts
+            .entry(identity.clone())
+            .or_default() += 1;
+        if is_callable {
+            self.active.push(register_callable(
+                &mut self.result.callables,
+                &identity,
                 node,
-                source,
-                &scope,
-                &ancestors,
+                &self.options,
+                self.cognitive,
+                self.source,
+            ));
+        }
+    }
+
+    fn collect_control_flow(&mut self, node: Node<'tree>) {
+        if self.options.finally_enabled {
+            collect_finally(
+                &mut self.result.finally_exits,
+                self.path,
+                self.language,
+                node,
+                self.source,
+                &self.scope,
+                &self.ancestors,
             );
         }
         collect_empty_handler(
-            &mut result.empty_handlers,
-            path,
-            language,
+            &mut self.result.empty_handlers,
+            self.path,
+            self.language,
             node,
-            source,
-            &scope,
-            options.empty_handler_enabled,
+            self.source,
+            &self.scope,
+            self.options.empty_handler_enabled,
         );
-        let mut nested = 0;
-        if let Some(frame) = active.last_mut() {
-            if options.cyclomatic_enabled {
-                result.callables[frame.cyclomatic_index].score +=
-                    u64::from(decision_points(language, node));
-            }
-            if let Some(index) = frame.cognitive_index {
-                nested = if is_callable {
-                    0
-                } else {
-                    cognitive::nesting(language, node, &ancestors)
-                };
-                frame.depth += nested;
-                let metric = &mut result.callables[index];
-                metric.score += u64::from(cognitive::score_for_language(
-                    language,
-                    node,
-                    &ancestors,
-                    frame.depth,
-                    &mut metric.contributions,
-                ));
-            }
-        }
+    }
 
-        if let Some(collector) = duplicate_source.as_mut() {
-            collector.enter(node, source, language, &scope);
-            let (tokens, bytes) = options.duplication_budget.expect("collector has a budget");
+    fn score_node(&mut self, node: Node<'tree>, is_callable: bool) -> u32 {
+        let Some(frame) = self.active.last_mut() else {
+            return 0;
+        };
+        if self.options.cyclomatic_enabled {
+            self.result.callables[frame.cyclomatic_index].score +=
+                u64::from(decision_points(self.language, node));
+        }
+        let Some(index) = frame.cognitive_index else {
+            return 0;
+        };
+        let nested = if is_callable {
+            0
+        } else {
+            cognitive::nesting(self.language, node, &self.ancestors)
+        };
+        frame.depth += nested;
+        let metric = &mut self.result.callables[index];
+        metric.score += u64::from(cognitive::score_for_language(
+            self.language,
+            node,
+            &self.ancestors,
+            frame.depth,
+            &mut metric.contributions,
+        ));
+        nested
+    }
+
+    fn collect_duplication(&mut self, node: Node<'tree>) {
+        if let Some(collector) = self.duplicate_source.as_mut() {
+            collector.enter(node, self.source, self.language, &self.scope);
+            let (tokens, bytes) = self
+                .options
+                .duplication_budget
+                .expect("collector has a budget");
             if collector.tokens > tokens || collector.bytes > bytes {
-                result.diagnostics.push(duplication::resource_limit());
-                duplicate_source = None;
+                self.result.diagnostics.push(duplication::resource_limit());
+                self.duplicate_source = None;
             }
         }
-        entries.push((entered_scope, is_callable, nested));
-        ancestors.push(node);
-        if cursor.goto_first_child() {
-            continue;
+    }
+
+    fn exit(&mut self, node: Node<'tree>) {
+        if let Some(collector) = self.duplicate_source.as_mut() {
+            collector.exit(node);
         }
-        loop {
-            if let Some(collector) = duplicate_source.as_mut() {
-                collector.exit(cursor.node());
-            }
-            let (entered_scope, is_callable, nested) = entries.pop().expect("cursor has an entry");
-            ancestors.pop();
-            if entered_scope {
-                scope.pop();
-            }
-            if is_callable {
-                active.pop();
-            }
-            if nested > 0 {
-                active
-                    .last_mut()
-                    .expect("nesting is inside a callable")
-                    .depth -= nested;
-            }
-            if cursor.goto_next_sibling() {
-                break;
-            }
-            if !cursor.goto_parent() {
-                if result
-                    .diagnostics
-                    .iter()
-                    .any(|error| error.kind == ErrorKind::ParseError)
-                {
-                    result.callables.clear();
-                    result.finally_exits.clear();
-                    result.empty_handlers.clear();
-                    result.scope_counts.clear();
-                } else {
-                    result.duplication.extend(duplicate_source);
-                }
-                return Ok(result);
-            }
+        let (entered_scope, is_callable, nested) = self.entries.pop().expect("cursor has an entry");
+        self.ancestors.pop();
+        if entered_scope {
+            self.scope.pop();
         }
+        if is_callable {
+            self.active.pop();
+        }
+        if nested > 0 {
+            self.active
+                .last_mut()
+                .expect("nesting is inside a callable")
+                .depth -= nested;
+        }
+    }
+
+    fn finish(mut self) -> Analysis {
+        if self
+            .result
+            .diagnostics
+            .iter()
+            .any(|error| error.kind == ErrorKind::ParseError)
+        {
+            self.result.callables.clear();
+            self.result.finally_exits.clear();
+            self.result.empty_handlers.clear();
+            self.result.scope_counts.clear();
+        } else {
+            self.result.duplication.extend(self.duplicate_source);
+        }
+        self.result
     }
 }
 
