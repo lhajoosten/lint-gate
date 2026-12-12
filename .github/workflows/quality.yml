@@ -3,18 +3,31 @@ name: Quality
 on:
   push:
   pull_request:
+    types: [opened, reopened, synchronize, edited, ready_for_review]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  title:
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: lhajoosten/rolling-release/.github/workflows/pr-title.yml@69a047b289a6f0ae42be24cfb97b1af6bd266b67
+
   quality:
+    needs: title
+    if: always() && !cancelled()
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
       CARGO_INCREMENTAL: '0'
     steps:
+      - name: Require title validation on pull requests
+        if: github.event_name == 'pull_request' && needs.title.result != 'success'
+        run: exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

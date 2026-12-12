@@ -209,3 +209,7 @@ cargo test --locked --release
 Changed-line test coverage is an optional, separate gate using a consumer-produced LCOV tracefile. See [changed-line coverage](docs/changed-line-coverage.md) for the trusted policy, producer contract, CLI, Action, and reproducible fixture.
 
 HTTP error responses and shared adapter behavior can also be validated from consumer-produced test evidence. See [consumer contract checks](docs/contract-checks.md) for their policies, CLI, and reproducible fixture.
+
+## Pull request titles
+
+The quality check requires a scoped title such as `chore(ci): update the workflow pin` or `fix(parser): handle nested calls`. Use a lowercase component. Rolling Release checks each edit and reports the version impact. Add `!` before the colon for a breaking change.
