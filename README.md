@@ -190,7 +190,7 @@ See the [cyclomatic scoring contract](docs/rules/cyclomatic-complexity.md), the 
 
 ## Rolling Release
 
-Configure `RELEASE_APP_ID` and `ROLLING_RELEASE_BOT` as Actions variables and `RELEASE_APP_PRIVATE_KEY` as an Actions secret. The existing `RELEASE_LOG_PRIVATE_KEY` is accepted as a fallback. Set `RELEASE_LOG_WRITE_ENABLED=false` to pause release writes. Manual dispatch on `main` without a retry PR runs a read-only preview.
+Configure `RELEASE_APP_ID` and `ROLLING_RELEASE_BOT` as Actions variables and `ROLLING_RELEASE_PRIVATE_KEY` as an Actions secret. Set `RELEASE_LOG_WRITE_ENABLED=false` to pause release writes. Manual dispatch on `main` without a retry PR runs a read-only preview.
 
 Use a scoped Conventional Commit title and the repository PR template. If an upgrade requires action, put it in a plain `Required action: ...` line in the description. The **Release Log metadata** workflow validates ordinary PR titles and authored commits with read-only access and reruns when the title or description changes.
 
