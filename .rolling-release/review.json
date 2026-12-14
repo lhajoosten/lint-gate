@@ -1,87 +1,51 @@
 {
   "schema": 1,
-  "producer": "3424699763853243c2f6ebed667087692a603629",
+  "producer": "c596f6b0964957b0d01a9fd62cf9c3d1f802fba2",
   "publishImage": false,
   "repository": "lhajoosten/lint-gate",
   "branch": "main",
-  "baseline": "bf9f38e5eaf24e23ad11c5e35a9e5eb094f81486",
-  "source": "e77f66739a91be93f57a2d5692cd455b66074a33",
-  "previousVersion": "0.4.0",
+  "baseline": "c256846c48e2afee65cbd5478041bb8b6ab7e0bd",
+  "source": "dd5788abd46bc58b6d1ac2d43a4b5c6d67a57762",
+  "previousVersion": "0.5.0",
   "changes": [
     {
-      "number": 79,
-      "title": "fix(ci): align the App publisher with the scanner revision",
+      "number": 92,
+      "title": "chore(ci): inventory dependencies with Upkeep v0.8.0",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 81,
-      "title": "ci(lint): configure strict Lint Gate rules",
+      "number": 94,
+      "title": "ci(titles): require scoped pull request titles",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 82,
-      "title": "fix(lint): clear strict findings and audit App thread resolution",
+      "number": 95,
+      "title": "fix(ci): use renamed bot secrets",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 83,
-      "title": "feat(contracts): validate consumer contract evidence",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 84,
-      "title": "feat(workflow): gate protected consumer channel promotion",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 85,
-      "title": "feat(lint): add opt-in dependency-cruiser architecture checks",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 86,
-      "title": "fix(github): enable automatic resolution for the Lint Gate App",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 87,
-      "title": "fix(ci): run release metadata checks on pull requests",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 88,
-      "title": "fix(github): resolve opted-in obsolete App threads",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 90,
-      "title": "ci(workflow): cache Cargo builds in the quality job",
+      "number": 96,
+      "title": "ci(release): pin Rolling Release workflows to v0.12.1",
       "author": "lhajoosten",
       "requiredAction": null
     }
   ],
-  "version": "0.5.0",
+  "version": "0.5.1",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "0c1774b961bd8548f9c1a12e2e3eb711a4b592fe8924ac231e5572bd8de44fca"
+      "sha256": "ced1b4a4e32141b4e7ec5f0a4822d34c9916e7303dc17f271f2a099a229d4d4c"
     },
     {
       "path": "Cargo.lock",
-      "sha256": "7621432f38d4a78c93f5d1ff462c3d3d40b25d79a776ef7fad716e63a4a342bc"
+      "sha256": "15903ee38173e4fc0c748e4ec6ee41d2985a918629aec8d5bce1ff23c51a083e"
     },
     {
       "path": "Cargo.toml",
-      "sha256": "a0babd3eac36cd8729c965aa106f77c549deed3628fc3604220b058d0b28117e"
+      "sha256": "d3d2690659e120b1099d5bdc5a6acffa5d6731aa48f1970c7176cb378d84296e"
     }
   ]
 }
