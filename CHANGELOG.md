@@ -2,6 +2,20 @@
 
 <!-- release-log:pending:v1 sha256:62e6a04c819cc7ae795011be4b388124f6df6f4b358ea5d2b73abef9f14c1341 -->
 
+## v0.5.1
+
+### 🐛 Fixes
+
+- use renamed bot secrets ([#95](https://github.com/lhajoosten/lint-gate/pull/95)) by [@lhajoosten](https://github.com/lhajoosten)
+
+### 🔧 Internal maintenance
+
+- inventory dependencies with Upkeep v0.8.0 ([#92](https://github.com/lhajoosten/lint-gate/pull/92)) by [@lhajoosten](https://github.com/lhajoosten)
+- require scoped pull request titles ([#94](https://github.com/lhajoosten/lint-gate/pull/94)) by [@lhajoosten](https://github.com/lhajoosten)
+- pin Rolling Release workflows to v0.12.1 ([#96](https://github.com/lhajoosten/lint-gate/pull/96)) by [@lhajoosten](https://github.com/lhajoosten)
+
+[Full changelog v0.5.0...v0.5.1](https://github.com/lhajoosten/lint-gate/compare/v0.5.0...v0.5.1)
+
 ## v0.5.0
 
 ### ✨ Features
