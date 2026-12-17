@@ -88,6 +88,11 @@ jobs:
           test "$FAILING_OUTCOME" = failure
           cargo +1.88.0 test --locked --release --manifest-path "$PACKAGE_MANIFEST" \
             --test action-fixture -- verify "$PASSING_REPORT" "$FAILING_REPORT"
+      - name: Test container execution and runtime selection
+        run: |
+          bash scripts/build-image.sh
+          bash scripts/test-image.sh
+          bash tests/install-runtime.sh
   reusable-scanner:
     if: github.event_name == 'workflow_dispatch'
     uses: ./.github/workflows/source-complexity.yml

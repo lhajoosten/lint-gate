@@ -500,3 +500,39 @@ pub fn report(report: &Report, code: u8, relative: &Path, base_error: Option<&st
     }
     append("GITHUB_STEP_SUMMARY", &summary)
 }
+
+pub(super) fn comment(report: &Report, details: &str) -> String {
+    let outcome = ["Passed", "Blocked", "Analysis failed"][usize::from(report.status())];
+    let [blocking, reported, baselined] = STATUSES.map(|status| {
+        report
+            .findings
+            .iter()
+            .filter(|item| item.status == status)
+            .count()
+    });
+    let mut body = format!(
+        "## Lint Gate · {outcome}\n\n{blocking} blocking · {reported} reported · {baselined} baselined · {} files scanned\n",
+        report.files_scanned
+    );
+    let items = [Status::Blocking, Status::Reported]
+        .into_iter()
+        .flat_map(|status| {
+            report
+                .findings
+                .iter()
+                .filter(move |item| item.status == status)
+        });
+    for finding in items.take(LIMIT) {
+        let message = Message::from(finding);
+        let location = message.path.unwrap_or_default();
+        let line = message
+            .position
+            .map_or_else(String::new, |p| format!(":{}", p.line));
+        let text = truncate(&format!("{location}{line} — {}", message.text), 500);
+        // Keep candidate-controlled filenames and identifiers inside one code span.
+        let safe = text.escape_debug().to_string().replace('`', "\\u0060");
+        write!(body, "\n- `{safe}`").unwrap();
+    }
+    write!(body, "\n\n[View the full scan]({details})").unwrap();
+    body
+}

@@ -14,6 +14,7 @@ pub fn is_object_id(sha: &str) -> bool {
 
 fn git(repository: &Path) -> Command {
     let mut command = Command::new("git");
+    command.env_remove("GITHUB_TOKEN");
     command
         .args(["--no-optional-locks", "--no-replace-objects", "-C"])
         .arg(repository);

@@ -154,6 +154,23 @@ impl State {
             return (200, json!({"data": data}), None);
         }
         let scoped = path.strip_prefix("/repos/owner/repo").unwrap();
+        if token == "Bearer workflow-token" {
+            if scoped == "/pulls/7" && method == "GET" {
+                return (200, self.pr.clone(), None);
+            }
+            if self.rejected {
+                return (403, Value::Null, None);
+            }
+            assert!(scoped.starts_with("/issues/"));
+            if method != "GET" {
+                self.writes.push(method.to_owned());
+            }
+            let response = self.feedback(method, scoped, payload);
+            if method == "POST" {
+                self.issue["user"] = json!({"login": "github-actions[bot]", "type": "Bot"});
+            }
+            return (200, response, None);
+        }
         if scoped.starts_with("/issues/")
             || scoped.starts_with("/pulls/7/files?")
             || scoped.starts_with("/pulls/7/comments")
@@ -1130,4 +1147,82 @@ fn conversation_bounds_threads_and_can_replace_a_moved_thread_at_the_limit() {
     assert_eq!(state.reviews.len(), 51);
     assert_eq!(state.reviews[0]["resolved"], true);
     assert_eq!(state.reviews[50]["line"], 3);
+}
+
+#[test]
+fn workflow_comment_updates_only_its_own_current_summary_and_preserves_gate() {
+    let mock = Mock::new();
+    let repo = tempfile::tempdir().unwrap();
+    let runner = tempfile::tempdir().unwrap();
+    let git = |args: &[&str]| {
+        let out = Command::new("git")
+            .current_dir(repo.path())
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{out:?}");
+        String::from_utf8(out.stdout).unwrap().trim().to_owned()
+    };
+    git(&["init", "-q"]);
+    fs::create_dir(repo.path().join(".lint-gate")).unwrap();
+    fs::write(
+        repo.path().join(".lint-gate/policy.json"),
+        r#"{"mode":"strict","limits":{"rust":1}}"#,
+    )
+    .unwrap();
+    fs::write(repo.path().join("file.rs"), "fn f(b: bool) { if b {} }").unwrap();
+    git(&["add", "."]);
+    git(&[
+        "-c",
+        "user.email=test@example.com",
+        "-c",
+        "user.name=Test",
+        "commit",
+        "--no-gpg-sign",
+        "-qm",
+        "test",
+    ]);
+    let sha = git(&["rev-parse", "HEAD"]);
+    let scan = || {
+        let out = mock.step(None, BRANCH_SHA, "github-scan", |cmd| {
+            cmd.arg("--comment")
+                .env("GITHUB_WORKSPACE", repo.path())
+                .env("RUNNER_TEMP", runner.path())
+                .env("GITHUB_TOKEN", "workflow-token")
+                .env("GITHUB_REF", "refs/pull/7/merge")
+                .env("GITHUB_SHA", &sha)
+                .env("LINT_GATE_PR_BASE", &sha)
+                .env("GITHUB_EVENT_NAME", "pull_request")
+                .env("GITHUB_RUN_ID", "102")
+                .env("GITHUB_RUN_ATTEMPT", "1");
+        });
+        assert_eq!(out.status.code(), Some(1), "{out:?}");
+        String::from_utf8(out.stdout).unwrap()
+    };
+    let state = || mock.state.lock().unwrap();
+    state().pr["merge_commit_sha"] = json!(sha);
+    state().pr["base"]["sha"] = json!(sha);
+    scan();
+    assert!(state().writes.is_empty(), "fork");
+    state().pr["head"]["repo"]["id"] = json!(10);
+    scan();
+    let body = state().issue["body"].as_str().unwrap().to_owned();
+    assert!(
+        body.contains("file.rs") && body.contains("1 blocking"),
+        "{body}"
+    );
+    scan();
+    assert_eq!(state().writes, ["POST", "PATCH"]);
+    state().issue["user"] = json!({"login":"reviewer", "type":"User"});
+    scan();
+    assert_eq!(state().writes, ["POST", "PATCH", "POST"]);
+    state().pr["merge_commit_sha"] = json!(MERGE);
+    scan();
+    assert_eq!(state().writes.len(), 3);
+    state().pr["merge_commit_sha"] = json!(sha);
+    fs::write(repo.path().join("untracked.txt"), "local change").unwrap();
+    scan();
+    assert_eq!(state().writes.len(), 3);
+    state().rejected = true;
+    assert!(scan().contains("403"));
 }
