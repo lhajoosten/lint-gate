@@ -1,33 +1,39 @@
 {
   "schema": 1,
-  "producer": "c596f6b0964957b0d01a9fd62cf9c3d1f802fba2",
+  "producer": "8fd6dd3415abab17e325693770e640edfa1b2268",
   "publishImage": false,
   "repository": "lhajoosten/lint-gate",
   "branch": "main",
-  "baseline": "c7d1af95cd5eb91d1600c15c21332cc7d9a249ee",
-  "source": "a781eed2fab06555aa455be71680fb5c4e07ab22",
-  "previousVersion": "0.5.1",
+  "baseline": "a6ed2e568f88827eabe591d5811a9e0c986880d2",
+  "source": "cec8078da41fe0e386cbadc0d6e6d759f35337a2",
+  "previousVersion": "0.6.0",
   "changes": [
     {
-      "number": 99,
-      "title": "feat(ci): run lint-gate from signed images with optional PR summaries",
+      "number": 102,
+      "title": "feat(ci): run the signed release image in a reusable PR workflow",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 103,
+      "title": "chore(ci): pin Rolling Release workflows to v1.0.0",
       "author": "lhajoosten",
       "requiredAction": null
     }
   ],
-  "version": "0.6.0",
+  "version": "0.7.0",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "b46dddbd1a778b4c2ade8febe6d1998f921d62ace42c479cd87427e3f2e0bcc6"
+      "sha256": "e2ae9c89b1f59731c29e6dd223a2cc89ad1527e0f83a925b350958e44b607f62"
     },
     {
       "path": "Cargo.lock",
-      "sha256": "61a272e45c8d0ff74796ca67f60798ff57d9a158c11b4dac8b55d1355173089f"
+      "sha256": "6d1635ec75284454db60a2da1108c321922ee735feeae2d96075b6f27b16f1eb"
     },
     {
       "path": "Cargo.toml",
-      "sha256": "86ebba82dc42865294d2b2e2701652792b4e55eaefc63bdec374dd21aa64ccad"
+      "sha256": "309ec9abdd5552ed33adf73cbb41c504aa5d36fa535704f48a931039a3f251fb"
     }
   ]
 }
