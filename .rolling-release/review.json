@@ -4,48 +4,30 @@
   "publishImage": false,
   "repository": "lhajoosten/lint-gate",
   "branch": "main",
-  "baseline": "c256846c48e2afee65cbd5478041bb8b6ab7e0bd",
-  "source": "dd5788abd46bc58b6d1ac2d43a4b5c6d67a57762",
-  "previousVersion": "0.5.0",
+  "baseline": "c7d1af95cd5eb91d1600c15c21332cc7d9a249ee",
+  "source": "a781eed2fab06555aa455be71680fb5c4e07ab22",
+  "previousVersion": "0.5.1",
   "changes": [
     {
-      "number": 92,
-      "title": "chore(ci): inventory dependencies with Upkeep v0.8.0",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 94,
-      "title": "ci(titles): require scoped pull request titles",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 95,
-      "title": "fix(ci): use renamed bot secrets",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 96,
-      "title": "ci(release): pin Rolling Release workflows to v0.12.1",
+      "number": 99,
+      "title": "feat(ci): run lint-gate from signed images with optional PR summaries",
       "author": "lhajoosten",
       "requiredAction": null
     }
   ],
-  "version": "0.5.1",
+  "version": "0.6.0",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "ced1b4a4e32141b4e7ec5f0a4822d34c9916e7303dc17f271f2a099a229d4d4c"
+      "sha256": "b46dddbd1a778b4c2ade8febe6d1998f921d62ace42c479cd87427e3f2e0bcc6"
     },
     {
       "path": "Cargo.lock",
-      "sha256": "15903ee38173e4fc0c748e4ec6ee41d2985a918629aec8d5bce1ff23c51a083e"
+      "sha256": "61a272e45c8d0ff74796ca67f60798ff57d9a158c11b4dac8b55d1355173089f"
     },
     {
       "path": "Cargo.toml",
-      "sha256": "d3d2690659e120b1099d5bdc5a6acffa5d6731aa48f1970c7176cb378d84296e"
+      "sha256": "86ebba82dc42865294d2b2e2701652792b4e55eaefc63bdec374dd21aa64ccad"
     }
   ]
 }
