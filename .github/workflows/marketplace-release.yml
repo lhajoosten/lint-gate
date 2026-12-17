@@ -72,3 +72,58 @@ jobs:
             printf '[Edit the GitHub release](%s/%s/releases/edit/%s) and select **Publish this Action to the GitHub Marketplace**.\n' \
               "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$TAG"
           } >> "$GITHUB_STEP_SUMMARY"
+
+  container:
+    needs: verify
+    if: github.event_name == 'release' && github.repository == 'lhajoosten/lint-gate'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    env:
+      IMAGE: ghcr.io/lhajoosten/lint-gate
+      VERSION: ${{ github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Build and test the release image
+        run: |
+          test "$GITHUB_REF" = "refs/tags/$VERSION"
+          rustup toolchain install 1.88.0 --profile minimal
+          bash scripts/build-image.sh
+          bash scripts/test-image.sh
+      - name: Push the release manifest
+        id: push
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag "$IMAGE:sha-$GITHUB_SHA" "$IMAGE:$VERSION"
+          docker push "$IMAGE:$VERSION" > "$RUNNER_TEMP/push.log"
+          cat "$RUNNER_TEMP/push.log"
+          digest=$(awk '$2 == "digest:" {print $3}' "$RUNNER_TEMP/push.log")
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - name: Sign release provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/lhajoosten/lint-gate
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false
+      - name: Expose the signed release by source revision
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh attestation verify "oci://$IMAGE@$DIGEST" --repo "$GITHUB_REPOSITORY" --bundle-from-oci \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/marketplace-release.yml" \
+            --signer-digest "$GITHUB_SHA" --source-digest "$GITHUB_SHA" --deny-self-hosted-runners
+          docker push "$IMAGE:sha-$GITHUB_SHA" > "$RUNNER_TEMP/push-sha.log"
+          test "$(awk '$2 == "digest:" {print $3}' "$RUNNER_TEMP/push-sha.log")" = "$DIGEST"
+          printf 'Verified release image `%s@%s`\n' "$IMAGE" "$DIGEST" >> "$GITHUB_STEP_SUMMARY"

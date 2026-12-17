@@ -69,10 +69,12 @@ jobs:
           repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
           persist-credentials: false
-      - name: Build the trusted publisher
-        run: |
-          rustup toolchain install 1.88.0 --profile minimal
-          cargo +1.88.0 build --locked --release --target-dir "$RUNNER_TEMP/lint-gate-publisher-build"
+      - name: Install the trusted publisher
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROVIDER_REPOSITORY: ${{ job.workflow_repository }}
+          PROVIDER_SHA: ${{ job.workflow_sha }}
+        run: bash scripts/install-runtime.sh "$RUNNER_TEMP/lint-gate-publisher-build"
       - name: Create the repository-scoped installation token
         id: installation
         uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
@@ -124,11 +126,13 @@ jobs:
           ref: ${{ job.workflow_sha }}
           path: publisher-tool
           persist-credentials: false
-      - name: Build the trusted publisher
+      - name: Install the trusted publisher
         working-directory: publisher-tool
-        run: |
-          rustup toolchain install 1.88.0 --profile minimal
-          cargo +1.88.0 build --locked --release --target-dir "$RUNNER_TEMP/lint-gate-publisher-build"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROVIDER_REPOSITORY: ${{ job.workflow_repository }}
+          PROVIDER_SHA: ${{ job.workflow_sha }}
+        run: bash scripts/install-runtime.sh "$RUNNER_TEMP/lint-gate-publisher-build"
       - name: Verify the completed scan and current PR
         id: verify
         working-directory: publisher-tool
@@ -171,12 +175,14 @@ jobs:
           path: candidate
           fetch-depth: 2
           persist-credentials: false
-      - name: Build the trusted scanner
+      - name: Install the trusted scanner
         if: steps.verify.outputs.ready == 'true' && steps.verify.outputs.scan_complete == 'true'
         working-directory: scanner-tool
-        run: |
-          rustup toolchain install 1.88.0 --profile minimal
-          cargo +1.88.0 build --locked --release --target-dir "$RUNNER_TEMP/lint-gate-build"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROVIDER_REPOSITORY: ${{ steps.verify.outputs.scanner_repository }}
+          PROVIDER_SHA: ${{ steps.verify.outputs.scanner_sha }}
+        run: bash ../publisher-tool/scripts/install-runtime.sh "$RUNNER_TEMP/lint-gate-build"
       - name: Independently scan the verified PR merge tree
         id: rescan
         if: steps.verify.outputs.ready == 'true' && steps.verify.outputs.scan_complete == 'true'
@@ -250,10 +256,12 @@ jobs:
         with:
           name: ${{ needs.scan.outputs.artifact_name }}
           path: ${{ runner.temp }}/lint-gate-findings
-      - name: Build the trusted publisher
-        run: |
-          rustup toolchain install 1.88.0 --profile minimal
-          cargo +1.88.0 build --locked --release --target-dir "$RUNNER_TEMP/lint-gate-publisher-build"
+      - name: Install the trusted publisher
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROVIDER_REPOSITORY: ${{ job.workflow_repository }}
+          PROVIDER_SHA: ${{ job.workflow_sha }}
+        run: bash scripts/install-runtime.sh "$RUNNER_TEMP/lint-gate-publisher-build"
       - name: Create the repository-scoped installation token
         if: inputs.enabled
         id: installation

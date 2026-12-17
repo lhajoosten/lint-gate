@@ -1,5 +1,6 @@
 mod api;
 pub mod app_report;
+mod comment;
 pub mod evidence;
 pub mod publisher;
 mod render;
@@ -45,7 +46,7 @@ fn is_sha(value: &str, size: usize) -> bool {
             .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-pub fn scan_action() -> u8 {
+pub fn scan_action(comment: bool) -> u8 {
     let event = optional("GITHUB_EVENT_NAME").unwrap_or_default();
     let base = optional("LINT_GATE_PR_BASE");
     let pr = matches!(
@@ -54,7 +55,12 @@ pub fn scan_action() -> u8 {
     );
     let comparing = pr || base.is_some();
     match run_scan(&event, base.as_deref(), pr, comparing) {
-        Ok(status) => status,
+        Ok(report) => {
+            if comment && event == "pull_request" {
+                comment::publish(&report);
+            }
+            report.status()
+        }
         Err(error) => {
             let message = error.to_string();
             render::annotation("error", &message, None, None);
@@ -75,7 +81,7 @@ pub fn scan_action() -> u8 {
     }
 }
 
-fn run_scan(event: &str, base: Option<&str>, pr: bool, comparing: bool) -> Result<u8> {
+fn run_scan(event: &str, base: Option<&str>, pr: bool, comparing: bool) -> Result<Report> {
     let workspace = fs::canonicalize(env_path("GITHUB_WORKSPACE")?)?;
     let repository = repository::path_within(&workspace)?;
     let runner_temp = env_path("RUNNER_TEMP")?;
@@ -103,7 +109,7 @@ fn run_scan(event: &str, base: Option<&str>, pr: bool, comparing: bool) -> Resul
         base_error.as_deref(),
     )?;
     append("GITHUB_OUTPUT", &format!("outcome={status}\n"))?;
-    Ok(status)
+    Ok(report)
 }
 
 fn scan_candidate(

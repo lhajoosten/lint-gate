@@ -1,0 +1,33 @@
+name: Lint Gate
+on: pull_request
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: lint-gate-comment-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scan and update the PR summary
+        env:
+          IMAGE: ghcr.io/lhajoosten/lint-gate@sha256:REPLACE_WITH_VERIFIED_DIGEST
+          LINT_GATE_PR_BASE: ${{ github.event.pull_request.base.sha }}
+          GITHUB_TOKEN: ${{ github.event.pull_request.head.repo.id == github.event.repository.id && github.token || '' }}
+        run: |
+          args=()
+          if [[ -n "$GITHUB_TOKEN" ]]; then args+=(--comment); fi
+          docker run --rm --read-only --tmpfs /tmp --user "$(id -u):$(id -g)" \
+            -v "$GITHUB_WORKSPACE:/workspace:ro" -v "$GITHUB_STEP_SUMMARY:/summary" \
+            -e GITHUB_STEP_SUMMARY=/summary -e GITHUB_EVENT_NAME -e LINT_GATE_PR_BASE \
+            -e GITHUB_REPOSITORY -e GITHUB_REPOSITORY_ID -e GITHUB_SHA -e GITHUB_REF \
+            -e GITHUB_RUN_ID -e GITHUB_RUN_ATTEMPT -e GITHUB_SERVER_URL -e GITHUB_API_URL \
+            -e GITHUB_TOKEN "$IMAGE" github-scan "${args[@]}"

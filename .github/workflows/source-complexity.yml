@@ -75,12 +75,14 @@ jobs:
       - name: Record policy bootstrap
         if: inputs.publish-report && steps.policy.outputs.available == 'false'
         run: 'true'
-      - name: Build lint-gate
+      - name: Install lint-gate
         if: github.event_name != 'pull_request' || steps.policy.outputs.available == 'true'
         working-directory: ${{ runner.temp }}/lint-gate-tool
-        run: |
-          rustup toolchain install 1.88.0 --profile minimal
-          cargo +1.88.0 build --locked --release --target-dir "$RUNNER_TEMP/lint-gate-build"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROVIDER_REPOSITORY: ${{ job.workflow_repository }}
+          PROVIDER_SHA: ${{ job.workflow_sha }}
+        run: bash scripts/install-runtime.sh "$RUNNER_TEMP/lint-gate-build"
       - name: Install architecture engine
         if: inputs.architecture && (github.event_name != 'pull_request' || steps.policy.outputs.available == 'true')
         working-directory: ${{ runner.temp }}/lint-gate-tool/architecture-engine

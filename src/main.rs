@@ -134,8 +134,13 @@ enum OutputFormat {
 enum GithubCommand {
     #[command(name = "github-coverage", hide = true)]
     Coverage,
-    #[command(name = "github-scan", hide = true)]
-    Scan,
+    /// Scan the GitHub workspace and enforce the trusted PR base policy.
+    #[command(name = "github-scan")]
+    Scan {
+        /// Maintain a summary on same-repository pull requests using GITHUB_TOKEN.
+        #[arg(long)]
+        comment: bool,
+    },
     #[command(name = "github-app-report", hide = true)]
     AppReport,
     #[command(name = "github-publish", hide = true)]
@@ -684,7 +689,7 @@ fn report_output(report: &Report, format: OutputFormat) -> io::Result<u8> {
 
 fn run_github(command: GithubCommand) -> u8 {
     match command {
-        GithubCommand::Scan => github::scan_action(),
+        GithubCommand::Scan { comment } => github::scan_action(comment),
         GithubCommand::Coverage => github::coverage_action(),
         GithubCommand::AppReport => match github::app_report::normalize_action() {
             Ok(()) => 0,
