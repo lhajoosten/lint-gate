@@ -1,0 +1,29 @@
+name: Consumer workflow test
+on:
+  pull_request:
+    paths:
+      - .github/workflows/test-consumer.yml
+      - examples/consumer/**
+
+permissions:
+  contents: read
+
+jobs:
+  pin:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check that the example and test use the same release
+        run: |
+          template=examples/consumer/.github/workflows/lint-gate.yml
+          pin=$(awk '$1 == "uses:" {print $2, $3, $4}' "$template")
+          test "$pin" = "$(awk '$1 == "uses:" {print $2, $3, $4}' .github/workflows/test-consumer.yml)"
+          [[ "$pin" =~ ^lhajoosten/lint-gate/\.github/workflows/lint-gate\.yml@([0-9a-f]{40})\ #\ (v[0-9]+\.[0-9]+\.[0-9]+)$ ]]
+          revision=${BASH_REMATCH[1]}
+          version=${BASH_REMATCH[2]}
+          tag=$(git ls-remote --exit-code https://github.com/lhajoosten/lint-gate.git "refs/tags/$version")
+          test "${tag%%[[:space:]]*}" = "$revision"
+  lint:
+    uses: lhajoosten/lint-gate/.github/workflows/lint-gate.yml@c1ac77aa01bd4438389a7c6d7057b151a5e27cad # v0.7.0
