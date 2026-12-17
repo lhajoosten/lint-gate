@@ -1,0 +1,80 @@
+name: Lint Gate
+on:
+  workflow_call:
+    inputs:
+      comment:
+        description: Maintain a summary on same-repository PRs using the caller's token
+        type: boolean
+        default: false
+
+# The caller grants contents read and, only for comments, pull-requests write.
+jobs:
+  scan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency:
+      group: lint-gate-${{ github.workflow }}-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    env:
+      LINT_GATE_PR_BASE: ${{ github.event.pull_request.base.sha }}
+    steps:
+      - name: Require a pull request and verify the signed image
+        id: image
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ job.workflow_sha }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" != pull_request || ! "$LINT_GATE_PR_BASE" =~ ^[0-9a-f]{40}$ ]]; then
+            echo '::error::Use this workflow on pull_request events.'
+            exit 1
+          fi
+          [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          # Only verify and run the manifest returned by this pull.
+          image=ghcr.io/lhajoosten/lint-gate
+          pull=$(docker pull "$image:sha-$RELEASE_SHA")
+          digest=$(sed -n 's/^Digest: //p' <<< "$pull")
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          IMAGE="$image@$digest"
+          gh attestation verify "oci://$IMAGE" --repo lhajoosten/lint-gate --bundle-from-oci \
+            --signer-workflow lhajoosten/lint-gate/.github/workflows/marketplace-release.yml \
+            --signer-digest "$RELEASE_SHA" --source-digest "$RELEASE_SHA" --deny-self-hosted-runners
+          echo "ref=$IMAGE" >> "$GITHUB_OUTPUT"
+          {
+            printf 'Verified image `%s` at release commit `%s`\n\n' "$IMAGE" "$RELEASE_SHA"
+            printf 'PR base `%s` · merge commit `%s`\n' "$LINT_GATE_PR_BASE" "$GITHUB_SHA"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scan with the base policy
+        env:
+          IMAGE: ${{ steps.image.outputs.ref }}
+          GITHUB_TOKEN: ${{ inputs.comment && github.event.pull_request.head.repo.id == github.event.repository.id && github.token || '' }}
+        run: |
+          run=(docker run --rm --read-only --tmpfs /tmp --user "$(id -u):$(id -g)"
+            -v "$GITHUB_WORKSPACE:/workspace:ro")
+          policy=$(git ls-tree "$LINT_GATE_PR_BASE" -- .lint-gate/policy.json .lint-action.json)
+          if [[ -z "$policy" ]]; then
+            # The installation PR cannot establish its own enforcement policy.
+            candidate=$(git ls-tree HEAD -- .lint-gate/policy.json .lint-action.json)
+            if [[ -z "$candidate" ]] || grep -qvE '^100(644|755) blob ' <<< "$candidate"; then
+              echo '::error::Add .lint-gate/policy.json to enable Lint Gate.'
+              exit 1
+            fi
+            "${run[@]}" --network none "$IMAGE" validate
+            echo 'Initial policy validated. Scanning starts after the policy reaches the base branch.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          args=()
+          if [[ -n "$GITHUB_TOKEN" ]]; then
+            run+=(-e GITHUB_TOKEN)
+            args+=(--comment)
+          else
+            run+=(--network none)
+          fi
+          "${run[@]}" -v "$GITHUB_STEP_SUMMARY:/summary" -e GITHUB_STEP_SUMMARY=/summary \
+            -e GITHUB_EVENT_NAME -e LINT_GATE_PR_BASE -e GITHUB_REPOSITORY -e GITHUB_REPOSITORY_ID \
+            -e GITHUB_SHA -e GITHUB_REF -e GITHUB_RUN_ID -e GITHUB_RUN_ATTEMPT \
+            -e GITHUB_SERVER_URL -e GITHUB_API_URL "$IMAGE" github-scan "${args[@]}"

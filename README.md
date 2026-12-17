@@ -4,6 +4,12 @@
 
 A containerized Tree-sitter CLI and GitHub bot for cyclomatic complexity in Rust, TypeScript, TSX, and Python, opt-in callable body line limits in those languages, cognitive complexity in TypeScript, TSX, and opt-in Python, and opt-in source duplication in TypeScript and TSX. The CLI and Action use the same parser, scoring contract, and policy.
 
+## Shared container workflow
+
+For pull requests, call [the reusable workflow](.github/workflows/lint-gate.yml) at the full commit SHA of a stable release that includes it. Grant `contents: read`. To maintain one summary on same-repository PRs, also grant `pull-requests: write` and set `comment: true`. Fork scans run without a container token. No App installation or repository secret is required.
+
+The workflow [verifies the image](docs/marketplace-release.md#container-publication) for its own commit and scans the merge checkout with the base policy and baseline. When installing the [starter policy](examples/consumer/.lint-gate/policy.json) on a branch without a base policy, the first PR only validates the proposed policy. Subsequent scans start in report-only mode.
+
 ## Run the container in CI
 
 Use the Linux amd64 image from a [verified release](docs/marketplace-release.md#container-publication). Substitute the published digest before running this example. The scanner reads the checkout and exits with the same status as the local CLI.

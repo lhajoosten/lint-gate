@@ -2,6 +2,7 @@
 set -euo pipefail
 
 image="ghcr.io/lhajoosten/lint-gate:sha-$(git rev-parse HEAD)"
+starter="$PWD/examples/consumer/.lint-gate/policy.json"
 root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
 cd "$root"
@@ -16,7 +17,8 @@ run=(docker run --rm --network none --read-only --tmpfs /tmp --user "$(id -u):$(
     -v "$root:/workspace:ro" -e GITHUB_EVENT_NAME=pull_request -e "LINT_GATE_PR_BASE=$base" "$image")
 "${run[@]}" github-scan
 echo 'fn f(b: bool) { if b {} }' > file.rs
-echo '{"mode":"report-only"}' > .lint-gate/policy.json
+cp "$starter" .lint-gate/policy.json
+"${run[@]}" validate > /dev/null
 git -c user.name=Fixture -c user.email=test@example.com commit --no-gpg-sign -qam candidate
 status=0
 output=$("${run[@]}" github-scan) || status=$?
