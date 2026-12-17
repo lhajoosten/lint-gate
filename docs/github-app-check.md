@@ -38,7 +38,7 @@ jobs:
       app-private-key: ${{ secrets.LINT_GATE_PRIVATE_KEY }}
 ```
 
-Set `LINT_GATE_APP_PUBLISH` to `false` or remove it to pause publication. Leave `LINT_GATE_APP_CONVERSATIONS` unset to keep the existing Checks-only advisory behavior. The pilot scanner is pinned to the reviewed #34 severity policy revision in both caller workflows; update both pins together when upgrading. For the pilot, require the native `complexity / complexity` analysis job in branch protection or a ruleset. The publisher does not alter repository protection settings.
+Set `LINT_GATE_APP_PUBLISH` to `false` or remove it to pause publication. Leave `LINT_GATE_APP_CONVERSATIONS` unset to keep the existing Checks-only advisory behavior. For the pilot, require the native `complexity / complexity` analysis job in branch protection or a ruleset. The publisher does not alter repository protection settings.
 
 ## Revision and failure behavior
 
@@ -66,7 +66,16 @@ With this opt-in, the writer attempts the resolution mutation for an obsolete Ap
 
 ## Verify the lint-gate pilot
 
-The pilot pins the reusable scanner to the same reviewed commit SHA in both caller workflows. Update the two pins together when upgrading the scanner. After the workflow is available on the default branch and the App is installed, verify the following on GitHub:
+Lint Gate uses the App-compatible workflows for its own CI. The scanner uploads the advisory report and also handles pushes and manual runs. The publisher independently verifies the scanner revision before writing any feedback. The [thin consumer](../examples/consumer) is for repositories that only need a PR scan and an optional workflow-token summary.
+
+To upgrade the pilot, select a [signed release](marketplace-release.md#container-publication) and update all three references in one PR. Keep the version comments alongside the full SHA.
+
+- In [the scanner caller](../.github/workflows/own-source-complexity.yml), update `complexity.uses`.
+- In [the App caller](../.github/workflows/own-app-check.yml), update `advisory.uses` and `advisory.with.scanner-workflow`. The latter must exactly match the scanner caller’s `uses` value.
+
+Check that the scan installs the expected GHCR digest and uploads the App report. The publisher uses the default branch’s trusted configuration and skips feedback on a migration PR when the scanner SHA differs. After merge, check a fresh PR for the advisory check, independent rescan and conversation update. Each installation should log the verified digest. An inaccessible image can trigger a source build. Invalid provenance stops installation.
+
+After the workflow is available on the default branch and the App is installed, verify the pilot on GitHub.
 
 - Open one branch PR and one fork PR. Confirm App attribution, check visibility, thread anchoring, and the link to the exact attempt. Compare the commit displayed by the check to the PR head and the synthetic merge SHA in the summary to the source run.
 - Rerun all jobs for one PR. Confirm the existing check updates to the new attempt without duplicating.
