@@ -23,3 +23,13 @@ gh attestation verify "oci://$image" --repo lhajoosten/lint-gate --bundle-from-o
 The [container caller](../examples/container.yml) runs that digest directly. Roll back by restoring a previously verified digest. To rehearse locally, install Rust 1.88.0 and Docker, then run `bash scripts/build-image.sh` and `bash scripts/test-image.sh` from the checkout. Neither command pushes an image.
 
 The composite Action and reusable workflows retain their native paths, outputs and App isolation. On Linux x86-64 with glibc 2.39 or newer they pull by exact provider commit, verify the manifest digest and extract only the executable from a stopped container. The publisher and independent scanner each use their own verified revision. Missing images, unavailable pulls, unsupported hosts, local or non-SHA composite references and source timing rehearsals use Cargo. A pulled image with missing or invalid provenance fails installation. Compare the install and scan step durations on a fresh runner after pinning both callers to a published commit. The installer logs the digest when it uses the image.
+
+## Manage the consumer runtime
+
+The [consumer template](../examples/consumer/.github/workflows/lint-gate.yml) delegates Docker execution to the [provider workflow](../.github/workflows/lint-gate.yml) on protected `main`. Publishing a release makes it available for review. Consumers move to it when a provider PR changes the approved pair.
+
+1. Take the manifest digest from the successful container job and the full commit from its release tag. Verify the pair using the command above.
+2. In one PR, change `IMAGE` and `RELEASE_SHA` together in the provider workflow. Check that the **Consumer workflow test** verifies the proposed image and scans with the trusted base policy. Keep existing policies, gate behavior and comment permissions compatible.
+3. After merge, check the digest and source revision in the next consumer summary. To roll back, restore the previous pair in a provider PR. Consumers keep the same caller and policy.
+
+If provenance verification or the pull fails, the job fails without running an alternate image or compiling from source. The separate [compatibility channel](compatibility-channel.md) covers the scanner and App publisher pair. The container template does not depend on its promotion infrastructure.

@@ -1,0 +1,14 @@
+name: Consumer workflow test
+on:
+  pull_request:
+    paths:
+      - .github/workflows/lint-gate.yml
+      - .github/workflows/test-consumer.yml
+      - examples/consumer/**
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    uses: ./.github/workflows/lint-gate.yml

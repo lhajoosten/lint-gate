@@ -1,0 +1,12 @@
+name: Lint Gate
+on: pull_request
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  lint:
+    uses: lhajoosten/lint-gate/.github/workflows/lint-gate.yml@main
+    with:
+      comment: true
