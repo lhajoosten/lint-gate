@@ -1,6 +1,8 @@
 # Lint Gate compatibility channel
 
-`consumer-v1` is an opt-in provider branch for compatible updates. Pin a full provider commit in both reusable callers to select an immutable runtime. Both callers and the App publisher still execute the actual commit recorded by GitHub Actions for their workflow invocation. The scanner records its provider, base and candidate commits in its job summary. The App publisher records the scanner commit and verified source run it used. Retain the run URLs, summaries and evidence file for replay.
+**Inactive.** [The proposed rollout](https://github.com/lhajoosten/lint-gate/issues/47) was superseded by explicit release pins. Use the [pinned consumer template](../examples/consumer) for signed container scans. The following notes describe the unactivated design.
+
+`consumer-v1` was proposed as an opt-in provider branch for compatible updates. Pin a full provider commit in both reusable callers to select an immutable runtime. Both callers and the App publisher still execute the actual commit recorded by GitHub Actions for their workflow invocation. The scanner records its provider, base and candidate commits in its job summary. The App publisher records the scanner commit and verified source run it used. Retain the run URLs, summaries and evidence file for replay.
 
 ## Compatibility contract
 

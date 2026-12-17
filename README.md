@@ -4,11 +4,18 @@
 
 A containerized Tree-sitter CLI and GitHub bot for cyclomatic complexity in Rust, TypeScript, TSX, and Python, opt-in callable body line limits in those languages, cognitive complexity in TypeScript, TSX, and opt-in Python, and opt-in source duplication in TypeScript and TSX. The CLI and Action use the same parser, scoring contract, and policy.
 
-## Shared container workflow
+## Add Lint Gate to pull requests
 
-For pull requests, call [the reusable workflow](.github/workflows/lint-gate.yml) at the full commit SHA of a stable release that includes it. Grant `contents: read`. To maintain one summary on same-repository PRs, also grant `pull-requests: write` and set `comment: true`. Fork scans run without a container token. No App installation or repository secret is required.
+Copy the two files from [the consumer template](examples/consumer) into the same paths in your repository. Keep your existing policy and baseline if you already use Lint Gate.
 
-The workflow [verifies the image](docs/marketplace-release.md#container-publication) for its own commit and scans the merge checkout with the base policy and baseline. When installing the [starter policy](examples/consumer/.lint-gate/policy.json) on a branch without a base policy, the first PR only validates the proposed policy. Subsequent scans start in report-only mode.
+1. [`.github/workflows/lint-gate.yml`](examples/consumer/.github/workflows/lint-gate.yml) calls the shared workflow at a full release SHA. It verifies and runs the matching signed image. No image digest, App installation or repository secret is required.
+2. [`.lint-gate/policy.json`](examples/consumer/.lint-gate/policy.json) starts in `report-only` mode. Review the findings before switching to `strict` or [adopting a baseline](#adopt-the-gate).
+
+If the base branch has no policy, the installation PR validates the proposed policy. Subsequent PRs scan the merge checkout with the policy and baseline from the base branch. Require the observed `lint / scan` check if it should block merges.
+
+The template requests `pull-requests: write` to maintain one summary from `github-actions[bot]` on same-repository PRs. For read-only scans, remove that permission and the `with` block. Fork scans receive no token inside the container. A failed comment leaves the scan result intact.
+
+To update or roll back, change the SHA after `@` and its version comment together in a PR. Choose a [published release](https://github.com/lhajoosten/lint-gate/releases) that includes the workflow and has a [verified container](docs/marketplace-release.md#container-publication). The workflow records the verified digest, release commit and PR revisions in the job summary.
 
 ## Run the container in CI
 
@@ -133,7 +140,7 @@ jobs:
 
 The reusable workflow has read-only repository access, checks out the candidate without persisting credentials, and uses the PR base policy. The first PR that adds the policy can bootstrap it without scanning against a missing base policy. A push or dispatch checks the selected revision. Disable **Source complexity** in Actions to pause this caller.
 
-The optional [compatibility channel](docs/compatibility-channel.md) describes the versioned-ref contract, rollout prerequisites, recorded runtime, promotion and rollback. Use a full commit SHA until that channel has been bootstrapped and verified.
+Use full commit SHAs for the scanner and optional App publisher. The [compatibility channel](docs/compatibility-channel.md) is inactive.
 
 To add an advisory check under your own GitHub App identity, see [GitHub App check setup](docs/github-app-check.md).
 
