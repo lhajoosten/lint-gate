@@ -11,6 +11,14 @@ export IMAGE="ghcr.io/$PROVIDER_REPOSITORY" DIGEST
 DIGEST=sha256:$(printf '%064d' 1)
 export TRACE="$RUNNER_TEMP/trace"
 target="$RUNNER_TEMP/build"
+cat > "$RUNNER_TEMP/getconf" <<'STUB'
+#!/usr/bin/env bash
+case "$CASE" in
+    musl) exit 1 ;;
+    old) echo 'glibc 2.35' ;;
+    *) echo 'glibc 2.39' ;;
+esac
+STUB
 cat > "$RUNNER_TEMP/docker" <<'STUB'
 #!/usr/bin/env bash
 set -eu
@@ -45,7 +53,7 @@ test -z "${GH_TOKEN:-}"
 echo "$*" >> "$TRACE"
 STUB
 cp "$RUNNER_TEMP/cargo" "$RUNNER_TEMP/rustup"
-chmod +x "$RUNNER_TEMP"/{gh,docker,cargo,rustup}
+chmod +x "$RUNNER_TEMP"/{gh,docker,cargo,rustup,getconf}
 
 install_runtime() {
     : > "$TRACE"
@@ -58,6 +66,11 @@ install_runtime missing
 grep -qF "build --locked --release --target-dir $target" "$TRACE"
 PROVIDER_SHA=main install_runtime mutable
 test "$(head -1 "$TRACE")" = 'toolchain install 1.88.0 --profile minimal'
+for host in old musl; do
+    install_runtime "$host"
+    test "$(head -1 "$TRACE")" = 'toolchain install 1.88.0 --profile minimal'
+    grep -qF "build --locked --release --target-dir $target" "$TRACE"
+done
 install_runtime valid
 cmp "${CARGO_TARGET_DIR:-target}/release/lint-gate" "$target/release/lint-gate"
 grep -q '^rm test-container$' "$TRACE"

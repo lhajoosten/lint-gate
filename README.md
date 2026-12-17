@@ -131,7 +131,7 @@ The optional [compatibility channel](docs/compatibility-channel.md) describes th
 
 To add an advisory check under your own GitHub App identity, see [GitHub App check setup](docs/github-app-check.md).
 
-To integrate the composite Action directly with an existing job, add it after checkout. Pin it to a reviewed full commit SHA. The analyzer needs no project build. On Linux x86-64 the SHA-pinned Action and reusable workflows try the [verified release image](docs/marketplace-release.md#container-publication) first. They keep the locked Cargo build for unreleased pins and unsupported environments.
+To integrate the composite Action directly with an existing job, add it after checkout. Pin it to a reviewed full commit SHA. The analyzer needs no project build. On Linux x86-64 with glibc 2.39 or newer the SHA-pinned Action and reusable workflows try the [verified release image](docs/marketplace-release.md#container-publication) first. They keep the locked Cargo build for unreleased pins and unsupported environments.
 
 ```yaml
 permissions:

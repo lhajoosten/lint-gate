@@ -20,11 +20,18 @@ build_source() {
     fi
 }
 
+# The executable leaves the Ubuntu 24.04 image and runs against the host libc.
+compatible_libc() {
+    local libc
+    libc=$(getconf GNU_LIBC_VERSION 2>/dev/null) || return 1
+    [[ $libc =~ ^glibc[[:space:]]2\.([0-9]+)$ ]] && (( BASH_REMATCH[1] >= 39 ))
+}
+
 # Local Actions, mutable refs, timing rehearsals and non-Linux hosts retain
 # the source build. Never resolve a moving ref a second time.
 if [[ ${PROVIDER_REPOSITORY:-} != "$provider" || ! $revision =~ ^[0-9a-f]{40}$ ||
       ${RUNNER_OS:-} != Linux || ${RUNNER_ARCH:-} != X64 || -n ${LINT_GATE_ACTION_TIMING:-} ]] ||
-   ! command -v docker >/dev/null || ! command -v gh >/dev/null; then
+   ! compatible_libc || ! command -v docker >/dev/null || ! command -v gh >/dev/null; then
     build_source
     exit 0
 fi
