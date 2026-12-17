@@ -26,10 +26,6 @@ The composite Action and reusable workflows retain their native paths, outputs a
 
 ## Manage the consumer runtime
 
-The [consumer template](../examples/consumer/.github/workflows/lint-gate.yml) delegates Docker execution to the [provider workflow](../.github/workflows/lint-gate.yml) on protected `main`. Publishing a release makes it available for review. Consumers move to it when a provider PR changes the approved pair.
+The [consumer template](../examples/consumer/.github/workflows/lint-gate.yml) pins a released commit and its signed image. To update the template or an installed copy, read the full commit from the stable release tag and the manifest digest from the successful container job. Verify the pair using the command above.
 
-1. Take the manifest digest from the successful container job and the full commit from its release tag. Verify the pair using the command above.
-2. In one PR, change `IMAGE` and `RELEASE_SHA` together in the provider workflow. Check that the **Consumer workflow test** verifies the proposed image and scans with the trusted base policy. Keep existing policies, gate behavior and comment permissions compatible.
-3. After merge, check the digest and source revision in the next consumer summary. To roll back, restore the previous pair in a provider PR. Consumers keep the same caller and policy.
-
-If provenance verification or the pull fails, the job fails without running an alternate image or compiling from source. The separate [compatibility channel](compatibility-channel.md) covers the scanner and App publisher pair. The container template does not depend on its promotion infrastructure.
+Change `RELEASE_SHA`, its version comment and `IMAGE` in one PR. Check the digest and source revision in the job summary. To roll back, restore the previous pair. A failed pull or provenance check stops the job before the scanner runs. The template does not compile from source or depend on the [compatibility channel](compatibility-channel.md).

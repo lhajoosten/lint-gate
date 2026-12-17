@@ -8,14 +8,14 @@ A containerized Tree-sitter CLI and GitHub bot for cyclomatic complexity in Rust
 
 Copy the two files from [the consumer template](examples/consumer) into the same paths in your repository. You can add both in one PR. Keep your existing policy and baseline if you already use Lint Gate.
 
-1. [`.github/workflows/lint-gate.yml`](examples/consumer/.github/workflows/lint-gate.yml) calls the shared workflow on every pull request. No image digest, release number, App installation or repository secret is required.
+1. [`.github/workflows/lint-gate.yml`](examples/consumer/.github/workflows/lint-gate.yml) runs the signed v0.6.0 container on every pull request. The release commit and image digest are filled in. No App installation or repository secret is required.
 2. [`.lint-gate/policy.json`](examples/consumer/.lint-gate/policy.json) starts in `report-only` mode. Review the findings before switching to `strict` or [adopting a baseline](#adopt-the-gate).
 
-If the base branch has no policy, the installation PR validates the proposed policy without enforcing it. Subsequent PRs scan the merge checkout with the policy and baseline from the base branch. Require the observed `lint / scan` check if it should block merges.
+If the base branch has no policy, the installation PR validates the proposed policy without enforcing it. Subsequent PRs scan the merge checkout with the policy and baseline from the base branch. Require the observed `scan` check if it should block merges.
 
-The template requests `pull-requests: write` to maintain one summary from `github-actions[bot]` on same-repository PRs. For read-only scans, remove that permission and the `with` block. Fork scans receive no token inside the container. A failed comment leaves the scan result intact.
+The template requests `pull-requests: write` to maintain one summary from `github-actions[bot]` on same-repository PRs. For read-only scans, remove that permission and the `GITHUB_TOKEN` entry in the scan step. Fork scans receive no token inside the container. A failed comment leaves the scan result intact.
 
-**Updates and trust.** The caller follows Lint Gate’s protected `main` branch. Changes to the [shared workflow](.github/workflows/lint-gate.yml) take effect on subsequent runs with the permissions you grant. Lint Gate maintainers [select the signed image centrally](docs/marketplace-release.md#manage-the-consumer-runtime). Each run verifies its provenance and records the image digest, release commit and PR revisions in the job summary. If your repository requires immutable workflow references, use the [pinned setup](#add-to-a-workflow).
+**Updates and rollback.** The template pins the full release commit next to its version and the image by digest. Each run verifies the image against that commit and records the digest and PR revisions in the job summary. To [change versions](docs/marketplace-release.md#manage-the-consumer-runtime), update both pins together in a reviewed PR. Existing installations stay on their selected version.
 
 ## Run a specific image in CI
 

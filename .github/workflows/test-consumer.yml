@@ -2,7 +2,6 @@ name: Consumer workflow test
 on:
   pull_request:
     paths:
-      - .github/workflows/lint-gate.yml
       - .github/workflows/test-consumer.yml
       - examples/consumer/**
 
@@ -10,5 +9,29 @@ permissions:
   contents: read
 
 jobs:
-  lint:
-    uses: ./.github/workflows/lint-gate.yml
+  scan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      TEMPLATE: examples/consumer/.github/workflows/lint-gate.yml
+      LINT_GATE_PR_BASE: ${{ github.event.pull_request.base.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Match the pinned commit to its published version
+        run: |
+          revision=$(yq -r '.jobs.scan.env.RELEASE_SHA' "$TEMPLATE")
+          image=$(yq -r '.jobs.scan.env.IMAGE' "$TEMPLATE")
+          version=$(awk '$1 == "RELEASE_SHA:" && $3 == "#" {print $4}' "$TEMPLATE")
+          [[ "$revision" =~ ^[0-9a-f]{40}$ && "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$image" =~ ^ghcr\.io/lhajoosten/lint-gate@sha256:[0-9a-f]{64}$ ]]
+          tag=$(git ls-remote --exit-code https://github.com/lhajoosten/lint-gate.git "refs/tags/$version")
+          test "${tag%%[[:space:]]*}" = "$revision"
+          printf 'RELEASE_SHA=%s\nIMAGE=%s\n' "$revision" "$image" >> "$GITHUB_ENV"
+      - name: Run the template verification and scan without comment access
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          yq -er '.jobs.scan.steps[] | select(.run) | .run' "$TEMPLATE" | bash -eo pipefail
