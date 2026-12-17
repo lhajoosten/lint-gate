@@ -24,8 +24,4 @@ The [container caller](../examples/container.yml) runs that digest directly. Rol
 
 The composite Action and reusable workflows retain their native paths, outputs and App isolation. On Linux x86-64 with glibc 2.39 or newer they pull by exact provider commit, verify the manifest digest and extract only the executable from a stopped container. The publisher and independent scanner each use their own verified revision. Missing images, unavailable pulls, unsupported hosts, local or non-SHA composite references and source timing rehearsals use Cargo. A pulled image with missing or invalid provenance fails installation. Compare the install and scan step durations on a fresh runner after pinning both callers to a published commit. The installer logs the digest when it uses the image.
 
-## Manage the consumer runtime
-
-The [consumer template](../examples/consumer/.github/workflows/lint-gate.yml) pins a released commit and its signed image. To update the template or an installed copy, read the full commit from the stable release tag and the manifest digest from the successful container job. Verify the pair using the command above.
-
-Change `RELEASE_SHA`, its version comment and `IMAGE` in one PR. Check the digest and source revision in the job summary. To roll back, restore the previous pair. A failed pull or provenance check stops the job before the scanner runs. The template does not compile from source or depend on the [compatibility channel](compatibility-channel.md).
+The [shared container workflow](../.github/workflows/lint-gate.yml) uses its own resolved workflow commit to pull the corresponding `sha-<full-release-commit>` tag. It verifies the returned digest against that commit and runs the same digest, recording it and the PR revisions in the job summary. An unavailable image or invalid provenance stops the job. Wait for the release container job to succeed before updating a caller to the new SHA.

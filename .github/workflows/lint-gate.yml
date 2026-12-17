@@ -1,10 +1,13 @@
 name: Lint Gate
-on: pull_request
+on:
+  workflow_call:
+    inputs:
+      comment:
+        description: Maintain a summary on same-repository PRs using the caller's token
+        type: boolean
+        default: false
 
-permissions:
-  contents: read
-  pull-requests: write
-
+# The caller grants contents read and, only for comments, pull-requests write.
 jobs:
   scan:
     runs-on: ubuntu-24.04
@@ -13,22 +16,29 @@ jobs:
       group: lint-gate-${{ github.workflow }}-${{ github.event.pull_request.number }}
       cancel-in-progress: true
     env:
-      # Update the release commit and signed manifest together.
-      RELEASE_SHA: a6ed2e568f88827eabe591d5811a9e0c986880d2 # v0.6.0
-      IMAGE: ghcr.io/lhajoosten/lint-gate@sha256:cab311c4198fcf664b532e911ee9b3b4ba5b4255eb33936d8fadf9979a799f4c
       LINT_GATE_PR_BASE: ${{ github.event.pull_request.base.sha }}
     steps:
       - name: Require a pull request and verify the signed image
+        id: image
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ job.workflow_sha }}
         run: |
           if [[ "$GITHUB_EVENT_NAME" != pull_request || ! "$LINT_GATE_PR_BASE" =~ ^[0-9a-f]{40}$ ]]; then
             echo '::error::Use this workflow on pull_request events.'
             exit 1
           fi
+          [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          # Only verify and run the manifest returned by this pull.
+          image=ghcr.io/lhajoosten/lint-gate
+          pull=$(docker pull "$image:sha-$RELEASE_SHA")
+          digest=$(sed -n 's/^Digest: //p' <<< "$pull")
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          IMAGE="$image@$digest"
           gh attestation verify "oci://$IMAGE" --repo lhajoosten/lint-gate --bundle-from-oci \
             --signer-workflow lhajoosten/lint-gate/.github/workflows/marketplace-release.yml \
             --signer-digest "$RELEASE_SHA" --source-digest "$RELEASE_SHA" --deny-self-hosted-runners
+          echo "ref=$IMAGE" >> "$GITHUB_OUTPUT"
           {
             printf 'Verified image `%s` at release commit `%s`\n\n' "$IMAGE" "$RELEASE_SHA"
             printf 'PR base `%s` · merge commit `%s`\n' "$LINT_GATE_PR_BASE" "$GITHUB_SHA"
@@ -40,7 +50,8 @@ jobs:
           persist-credentials: false
       - name: Scan with the base policy
         env:
-          GITHUB_TOKEN: ${{ github.event.pull_request.head.repo.id == github.event.repository.id && github.token || '' }}
+          IMAGE: ${{ steps.image.outputs.ref }}
+          GITHUB_TOKEN: ${{ inputs.comment && github.event.pull_request.head.repo.id == github.event.repository.id && github.token || '' }}
         run: |
           run=(docker run --rm --read-only --tmpfs /tmp --user "$(id -u):$(id -g)"
             -v "$GITHUB_WORKSPACE:/workspace:ro")

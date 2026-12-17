@@ -4,20 +4,13 @@
 
 A containerized Tree-sitter CLI and GitHub bot for cyclomatic complexity in Rust, TypeScript, TSX, and Python, opt-in callable body line limits in those languages, cognitive complexity in TypeScript, TSX, and opt-in Python, and opt-in source duplication in TypeScript and TSX. The CLI and Action use the same parser, scoring contract, and policy.
 
-## Add Lint Gate to pull requests
+## Shared container workflow
 
-Copy the two files from [the consumer template](examples/consumer) into the same paths in your repository. You can add both in one PR. Keep your existing policy and baseline if you already use Lint Gate.
+For pull requests, call [the reusable workflow](.github/workflows/lint-gate.yml) at the full commit SHA of a stable release that includes it. Grant `contents: read`. To maintain one summary on same-repository PRs, also grant `pull-requests: write` and set `comment: true`. Fork scans run without a container token. No App installation or repository secret is required.
 
-1. [`.github/workflows/lint-gate.yml`](examples/consumer/.github/workflows/lint-gate.yml) runs the signed v0.6.0 container on every pull request. The release commit and image digest are filled in. No App installation or repository secret is required.
-2. [`.lint-gate/policy.json`](examples/consumer/.lint-gate/policy.json) starts in `report-only` mode. Review the findings before switching to `strict` or [adopting a baseline](#adopt-the-gate).
+The workflow [verifies the image](docs/marketplace-release.md#container-publication) for its own commit and scans the merge checkout with the base policy and baseline. When installing the [starter policy](examples/consumer/.lint-gate/policy.json) on a branch without a base policy, the first PR only validates the proposed policy. Subsequent scans start in report-only mode.
 
-If the base branch has no policy, the installation PR validates the proposed policy without enforcing it. Subsequent PRs scan the merge checkout with the policy and baseline from the base branch. Require the observed `scan` check if it should block merges.
-
-The template requests `pull-requests: write` to maintain one summary from `github-actions[bot]` on same-repository PRs. For read-only scans, remove that permission and the `GITHUB_TOKEN` entry in the scan step. Fork scans receive no token inside the container. A failed comment leaves the scan result intact.
-
-**Updates and rollback.** The template pins the full release commit next to its version and the image by digest. Each run verifies the image against that commit and records the digest and PR revisions in the job summary. To [change versions](docs/marketplace-release.md#manage-the-consumer-runtime), update both pins together in a reviewed PR. Existing installations stay on their selected version.
-
-## Run a specific image in CI
+## Run the container in CI
 
 Use the Linux amd64 image from a [verified release](docs/marketplace-release.md#container-publication). Substitute the published digest before running this example. The scanner reads the checkout and exits with the same status as the local CLI.
 
@@ -27,7 +20,7 @@ docker run --rm --network none --read-only --tmpfs /tmp \
   ghcr.io/lhajoosten/lint-gate@sha256:REPLACE_WITH_VERIFIED_DIGEST scan --format text
 ```
 
-To select a specific image for pull requests, copy [the standalone container workflow](examples/container.yml) into `.github/workflows/`, pin the image digest, and commit a policy on the base branch first. It runs `github-scan --comment` on a clean PR merge checkout using the trusted base policy. The built-in workflow token updates one **github-actions[bot]** comment with the outcome, counts, up to ten findings and a link to the run. No App installation or private key is needed. Serialize runs per PR as shown to avoid duplicate first comments.
+For pull requests, copy [the container workflow](examples/container.yml) into `.github/workflows/`, pin the image digest, and commit a policy on the base branch first. It runs `github-scan --comment` on a clean PR merge checkout using the trusted base policy. The built-in workflow token updates one **github-actions[bot]** comment with the outcome, counts, up to ten findings and a link to the run. No App installation or private key is needed. Serialize runs per PR as shown to avoid duplicate first comments.
 
 Forks scan without a token. Closed or outdated PRs and dirty checkouts receive no comment. A denied comment produces a warning and leaves the gate result intact. To run read-only, remove the write permission and token, and omit `--comment`. Use the [App publisher](docs/github-app-check.md) for a dedicated identity, inline review threads or cross-fork feedback. The image includes Git and the Rust scanner. Use the existing architecture-enabled workflow for the optional Node.js engine.
 
