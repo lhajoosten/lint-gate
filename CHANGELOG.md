@@ -2,6 +2,18 @@
 
 <!-- release-log:pending:v1 sha256:62e6a04c819cc7ae795011be4b388124f6df6f4b358ea5d2b73abef9f14c1341 -->
 
+## v0.7.0
+
+### ✨ Features
+
+- run the signed release image in a reusable PR workflow ([#102](https://github.com/lhajoosten/lint-gate/pull/102)) by [@lhajoosten](https://github.com/lhajoosten)
+
+### 🔧 Internal maintenance
+
+- pin Rolling Release workflows to v1.0.0 ([#103](https://github.com/lhajoosten/lint-gate/pull/103)) by [@lhajoosten](https://github.com/lhajoosten)
+
+[Full changelog v0.6.0...v0.7.0](https://github.com/lhajoosten/lint-gate/compare/v0.6.0...v0.7.0)
+
 ## v0.6.0
 
 ### ✨ Features
