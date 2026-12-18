@@ -318,6 +318,7 @@ fn gate_combines_source_and_coverage_on_the_same_commits() {
         .unwrap();
     assert_eq!(output.status.code(), Some(1), "{output:?}");
     let body = fs::read_to_string(summary).unwrap();
+    assert!(body.contains("## Source checks") && !body.contains("## lint-gate quality gate"));
     assert!(
         body.contains("**violations**") && body.contains("covered 0/1"),
         "{body}"

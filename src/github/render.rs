@@ -490,8 +490,9 @@ pub fn report(report: &Report, code: u8, relative: &Path, base_error: Option<&st
     }
     let outcome = ["passed", "violations", "analysis failed"][usize::from(code)];
     let mode = report.mode.map_or_else(|| "unavailable".to_owned(), label);
+    let heading = report.gate.as_ref().map_or(CHECK, |_| "Source checks");
     let mut summary = format!(
-        "## {CHECK}\n\nOutcome: **{outcome}** · Mode: **{mode}**\nFiles scanned: {} · Files skipped: {}\nAnalysis errors: {} · Reported: {reported} · Baselined: {baselined} · Blocking: {blocking}\nWarning severity: {warning} · Error severity: {error}\n",
+        "## {heading}\n\nOutcome: **{outcome}** · Mode: **{mode}**\nFiles scanned: {} · Files skipped: {}\nAnalysis errors: {} · Reported: {reported} · Baselined: {baselined} · Blocking: {blocking}\nWarning severity: {warning} · Error severity: {error}\n",
         report.files_scanned,
         report.files_skipped,
         report.diagnostics.len()
