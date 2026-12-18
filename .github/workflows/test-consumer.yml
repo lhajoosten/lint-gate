@@ -26,4 +26,4 @@ jobs:
           tag=$(git ls-remote --exit-code https://github.com/lhajoosten/lint-gate.git "refs/tags/$version")
           test "${tag%%[[:space:]]*}" = "$revision"
   lint:
-    uses: lhajoosten/lint-gate/.github/workflows/lint-gate.yml@c1ac77aa01bd4438389a7c6d7057b151a5e27cad # v0.7.0
+    uses: lhajoosten/lint-gate/.github/workflows/lint-gate.yml@9d31705b5de3a2829b42fd2be9bda4894845a9e3 # v0.8.0
