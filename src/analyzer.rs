@@ -28,6 +28,8 @@ pub struct AnalysisOptions {
     pub finally_enabled: bool,
     pub empty_handler_enabled: bool,
     pub callable_lines_enabled: bool,
+    pub nesting_enabled: bool,
+    pub parameters_enabled: bool,
 }
 
 pub fn analyze(
@@ -308,12 +310,16 @@ fn register_callable(
         Rule::CyclomaticComplexity,
         Rule::CognitiveComplexity,
         Rule::CallableLines,
+        Rule::NestingDepth,
+        Rule::ParameterCount,
     ]
     .into_iter()
     .filter(|rule| match rule {
         Rule::CyclomaticComplexity => options.cyclomatic_enabled,
         Rule::CognitiveComplexity => cognitive,
         Rule::CallableLines => options.callable_lines_enabled,
+        Rule::NestingDepth => options.nesting_enabled,
+        Rule::ParameterCount => options.parameters_enabled,
         Rule::SourceDuplication | Rule::FinallyExit | Rule::EmptyHandler => false,
     }) {
         callables.push(Callable {
@@ -321,10 +327,11 @@ fn register_callable(
             identity: identity.clone(),
             name: identity.scope.last().expect("callable scope").name.clone(),
             range: callable_range(node, identity.language),
-            score: if rule == Rule::CallableLines {
-                callable_lines(node, identity.language, source)
-            } else {
-                u64::from(rule == Rule::CyclomaticComplexity)
+            score: match rule {
+                Rule::CallableLines => callable_lines(node, identity.language, source),
+                Rule::NestingDepth => nesting_depth(node, identity.language, source),
+                Rule::ParameterCount => parameter_count(node),
+                _ => u64::from(rule == Rule::CyclomaticComplexity),
             },
             contributions: Vec::new(),
         });
@@ -372,6 +379,77 @@ fn callable_range(node: Node<'_>, language: Language) -> crate::model::Range {
         }
     }
     range.into()
+}
+
+fn parameter_count(node: Node<'_>) -> u64 {
+    let Some(parameters) = node.child_by_field_name("parameters") else {
+        return u64::from(node.child_by_field_name("parameter").is_some());
+    };
+    parameters
+        .named_children(&mut parameters.walk())
+        .filter(|item| !item.is_extra())
+        .filter(|item| {
+            !matches!(
+                item.kind(),
+                "positional_separator" | "keyword_separator" | "attributes" | "attribute_item"
+            )
+        })
+        .filter(|item| {
+            item.child_by_field_name("pattern")
+                .is_none_or(|pattern| pattern.kind() != "this")
+        })
+        .count() as u64
+}
+
+fn nesting_depth(node: Node<'_>, language: Language, source: &str) -> u64 {
+    let Some(body) = node.child_by_field_name("body") else {
+        return 0;
+    };
+    let mut stack = vec![(body, 0)];
+    let mut maximum = 0;
+    while let Some((current, depth)) = stack.pop() {
+        if starts_nested_callable(current, language, source) {
+            continue;
+        }
+        let depth = depth + flow_levels(current);
+        maximum = maximum.max(depth);
+        stack.extend(
+            current
+                .named_children(&mut current.walk())
+                .map(|child| (child, depth)),
+        );
+    }
+    maximum
+}
+
+fn flow_levels(node: Node<'_>) -> u64 {
+    match node.kind() {
+        "if_statement" | "if_expression" => u64::from(
+            node.parent()
+                .is_none_or(|parent| parent.kind() != "else_clause"),
+        ),
+        "match_expression"
+        | "while_expression"
+        | "for_expression"
+        | "loop_expression"
+        | "for_statement"
+        | "for_in_statement"
+        | "while_statement"
+        | "do_statement"
+        | "switch_statement"
+        | "try_statement"
+        | "ternary_expression"
+        | "conditional_expression"
+        | "match_statement" => 1,
+        "list_comprehension"
+        | "set_comprehension"
+        | "dictionary_comprehension"
+        | "generator_expression" => node
+            .named_children(&mut node.walk())
+            .filter(|child| child.kind() == "for_in_clause")
+            .count() as u64,
+        _ => 0,
+    }
 }
 
 // Only tokens in the body belong to this callable; nested callables own their bodies.
@@ -486,6 +564,8 @@ mod python_cognitive_tests {
                 finally_enabled: false,
                 empty_handler_enabled: false,
                 callable_lines_enabled: false,
+                nesting_enabled: false,
+                parameters_enabled: false,
             },
         )
         .unwrap();

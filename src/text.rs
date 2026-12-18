@@ -21,6 +21,8 @@ fn rule(rule: Rule) -> &'static str {
         Rule::CyclomaticComplexity => "cyclomatic-complexity",
         Rule::CognitiveComplexity => "cognitive-complexity",
         Rule::CallableLines => "callable-lines",
+        Rule::NestingDepth => "nesting-depth",
+        Rule::ParameterCount => "parameter-count",
         Rule::SourceDuplication => "source-duplication",
         Rule::FinallyExit => "finally-exit",
         Rule::EmptyHandler => "empty-handler",
