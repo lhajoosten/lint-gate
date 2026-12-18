@@ -84,27 +84,27 @@ fn verified_command(
     let base_root = policy.join("base");
     let mut command = Command::new(analyzer);
     // Older pinned scanners only support scan. Never retry a failed comparison as a pass.
-    if Command::new(analyzer)
+    let help = Command::new(analyzer)
         .args(["compare", "--help"])
-        .output()?
-        .status
-        .success()
-    {
-        if let Err(error) = repository::materialize_base(candidate, Some(base), &base_root) {
-            eprintln!("lint-gate: base unavailable for comparison: {error}");
-            command.arg("scan");
-            return Ok(command);
-        }
-        command
-            .arg("compare")
-            .arg("--base-root")
-            .arg(base_root)
-            .arg("--base-revision")
-            .arg(base)
-            .arg("--candidate-revision")
-            .arg(revision("VERIFIED_REVISION")?);
-    } else {
+        .output()?;
+    if !help.status.success() {
         command.arg("scan");
+        return Ok(command);
+    }
+    command
+        .arg("compare")
+        .arg("--base-revision")
+        .arg(base)
+        .arg("--candidate-revision")
+        .arg(revision("VERIFIED_REVISION")?);
+    if String::from_utf8_lossy(&help.stdout).contains("--explain") {
+        command.arg("--explain");
+    }
+    match repository::materialize_base(candidate, Some(base), &base_root) {
+        Ok(()) => {
+            command.arg("--base-root").arg(base_root);
+        }
+        Err(error) => eprintln!("lint-gate: base unavailable for comparison: {error}"),
     }
     Ok(command)
 }

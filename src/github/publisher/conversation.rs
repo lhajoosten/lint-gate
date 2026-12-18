@@ -991,14 +991,43 @@ fn thread_body(
     )
 }
 
+fn explanation(finding: &Value) -> String {
+    let Some(rule @ ("cyclomatic-complexity" | "cognitive-complexity")) = finding["rule"].as_str()
+    else {
+        return String::new();
+    };
+    let parts = finding["contributions"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|item| {
+            let name = item["construct"].as_str()?;
+            if name.len() > 40
+                || !name
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b" -&|?".contains(&b))
+            {
+                return None;
+            }
+            Some((
+                name,
+                u32::try_from(item["points"].as_u64()?).ok()?,
+                u32::try_from(item["nesting"].as_u64()?).ok()?,
+                usize::try_from(item["range"]["start"]["line"].as_u64()?).ok()?,
+            ))
+        });
+    render::explanation(rule, parts)
+}
+
 fn finding_detail(finding: &Value) -> String {
     if finding["rule"] == "finally-exit" || finding["rule"] == "empty-handler" {
         format!("; {}", code(&finding["message"]))
     } else {
         format!(
-            "; score {}, limit {}",
+            "; score {}, limit {}{}",
             code(&finding["score"]),
-            code(&finding["limit"])
+            code(&finding["limit"]),
+            explanation(finding)
         )
     }
 }

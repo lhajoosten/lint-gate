@@ -135,12 +135,12 @@ fn scan_candidate(
                 None
             }
         };
-        if let Err(diagnostic) = compare(settings, available, &mut comparison, &mut report) {
+        if let Err(diagnostic) = compare(settings, true, available, &mut comparison, &mut report) {
             comparison.unavailable("candidate_analysis_failed");
             report.diagnostics.push(diagnostic);
         }
         report.comparison = Some(comparison);
-    } else if let Err(diagnostic) = scan(&settings, &[], &mut report, false) {
+    } else if let Err(diagnostic) = scan(&settings, &[], &mut report, false, true) {
         report.diagnostics.push(diagnostic);
     }
     (report, base_error)

@@ -714,6 +714,14 @@ mod unix {
         );
         assert_eq!(read(&report)["mode"], "baseline");
         let comparison = &read(&report)["comparison"];
+        assert!(
+            read(&report)["findings"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|f| f["rule"] == "cyclomatic-complexity"
+                    && f["contributions"][0]["points"] == 1)
+        );
         assert_eq!(comparison["status"], "complete");
         assert_eq!(comparison["base_revision"], fixture.revision);
         assert_eq!(comparison["candidate_revision"], revision);

@@ -40,7 +40,7 @@ pub(crate) fn review_baseline(
     let policy = settings.input.policy()?;
     report.set_policy(&policy);
     let baseline = Baseline::read(&settings.baseline_path())?;
-    let scanned = scan::scan(&settings.input.root, &[], &policy, false);
+    let scanned = scan::scan(&settings.input.root, &[], &policy, Default::default());
     report.files_scanned = scanned.files_scanned;
     report.files_skipped = scanned.files_skipped;
     let Analysis {
