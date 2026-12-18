@@ -2,6 +2,7 @@ mod api;
 pub mod app_report;
 mod comment;
 pub mod evidence;
+pub mod gate;
 pub mod publisher;
 mod render;
 mod repository;
@@ -135,7 +136,14 @@ fn scan_candidate(
                 None
             }
         };
-        if let Err(diagnostic) = compare(settings, true, available, &mut comparison, &mut report) {
+        if let Err(diagnostic) = compare(
+            settings,
+            true,
+            available,
+            None,
+            &mut comparison,
+            &mut report,
+        ) {
             comparison.unavailable("candidate_analysis_failed");
             report.diagnostics.push(diagnostic);
         }

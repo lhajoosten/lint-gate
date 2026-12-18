@@ -227,3 +227,100 @@ fn configured_diff_context_does_not_count_unchanged_lines() {
     assert_eq!(report["covered"], 0);
     assert_eq!(report["total"], 2);
 }
+
+#[test]
+fn gate_combines_source_and_coverage_on_the_same_commits() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    git(root, &["init", "-q"]);
+    git(root, &["config", "user.name", "Test"]);
+    git(root, &["config", "user.email", "test@example.com"]);
+    let commit = |src: &str| {
+        fs::write(root.join("f.rs"), src).unwrap();
+        git(root, &["add", "."]);
+        git(root, &["commit", "-qm", "fixture"]);
+        git(root, &["rev-parse", "HEAD"])
+    };
+    fs::write(
+        root.join(".lint-action.json"),
+        r#"{"mode":"strict","limits":{"rust":1}}"#,
+    )
+    .unwrap();
+    fs::write(
+        root.join(".lint-gate-coverage.json"),
+        r#"{"mode":"strict","minimum":100,"include":["*.rs"]}"#,
+    )
+    .unwrap();
+    let base = commit("fn old() {}\n");
+    fs::write(root.join(".lint-action.json"), r#"{"mode":"report-only"}"#).unwrap();
+    fs::write(
+        root.join(".lint-gate-coverage.json"),
+        r#"{"mode":"report-only","minimum":0,"include":["*.rs"]}"#,
+    )
+    .unwrap();
+    let good = commit("fn good() {}\n");
+    let bad = commit("fn bad(x: bool) { if x {} }\n");
+    let bundle = tempfile::tempdir().unwrap();
+    let trace = bundle.path().join("lcov.info");
+    let gate = |candidate: &str, evidence: &str| {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_lint-gate"));
+        cmd.args(["gate", "--root"])
+            .arg(root)
+            .args([
+                "--base",
+                &base,
+                "--candidate",
+                candidate,
+                "--evidence-revision",
+                evidence,
+                "--lcov",
+            ])
+            .arg(&trace);
+        cmd
+    };
+    let check = |candidate: &str, evidence: &str, code: i32, status: &str| {
+        let out = gate(candidate, evidence).output().unwrap();
+        assert_eq!(out.status.code(), Some(code), "{out:?}");
+        let report: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(report["gate"]["status"], status);
+        report
+    };
+    check(&good, &good, 2, "incomplete");
+    fs::write(&trace, "SF:f.rs\nDA:1,1\nend_of_record\n").unwrap();
+    check(&good, &good, 0, "passed");
+    let report = check(&bad, &bad, 1, "blocking");
+    assert_eq!(report["gate"]["coverage"]["status"], "passed");
+    assert_eq!(report["findings"][0]["rule"], "cyclomatic-complexity");
+    check(&bad, &good, 2, "incomplete");
+    fs::write(&trace, "SF:f.rs\nDA:1,0\nend_of_record\n").unwrap();
+    let mismatch = gate(&good, &good)
+        .arg("--github")
+        .env("GITHUB_EVENT_NAME", "pull_request")
+        .env("LINT_GATE_PR_BASE", &base)
+        .env("GITHUB_SHA", &good)
+        .env("RUNNER_TEMP", bundle.path())
+        .output()
+        .unwrap();
+    assert_eq!(mismatch.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&mismatch.stderr).contains("clean checkout"));
+    let report = check(&good, &good, 1, "blocking");
+    assert_eq!(report["gate"]["source"], "passed");
+    assert_eq!(report["gate"]["coverage"]["minimum"], 100);
+    let summary = bundle.path().join("summary");
+    let output = gate(&bad, &bad)
+        .arg("--github")
+        .env("GITHUB_EVENT_NAME", "pull_request")
+        .env("LINT_GATE_PR_BASE", &base)
+        .env("GITHUB_SHA", &bad)
+        .env("RUNNER_TEMP", bundle.path())
+        .env("GITHUB_STEP_SUMMARY", &summary)
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    let body = fs::read_to_string(summary).unwrap();
+    assert!(body.contains("## Source checks") && !body.contains("## lint-gate quality gate"));
+    assert!(
+        body.contains("**violations**") && body.contains("covered 0/1"),
+        "{body}"
+    );
+}

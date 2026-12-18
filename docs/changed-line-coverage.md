@@ -10,6 +10,26 @@ This optional gate consumes an LCOV tracefile created by your own test job; it n
 
 The producer must test the exact candidate commit, record its full commit ID with the report, include zero-hit files and lines, and emit an `SF` record for every selected changed source file, even when no lines ran. `DA` records define instrumented lines; changed comments and other uninstrumented lines are outside the denominator. The gate combines repeated suite records by path and line and considers a line covered if any suite hit it. It reports not applicable when no instrumented candidate lines changed. Deleted files are ignored; excluded changed files are listed. Missing reports, missing selected files, invalid paths or lines, unavailable revisions and a recorded revision mismatch yield incomplete (exit 2); a strict threshold failure yields exit 1. Source paths must be UTF-8 and repository-relative after removing the optional literal `--source-prefix` (include the trailing slash in the prefix). Ensure any generated sources, remapping, and instrumentation settings match the checked-out candidate; the revision field is producer evidence, not an attestation of test integrity.
 
+## One quality gate
+
+Use `gate` for a single exit code and JSON report covering configured complexity, duplication, architecture and changed-line coverage checks. It reads committed source from the two revisions, ignoring working tree edits. Both policies and the baseline come from the base. The report keeps the source findings and adds `gate.status`, `gate.source` and `gate.coverage`. Incomplete analysis takes precedence over blocking results. A coverage result of `not_applicable` leaves the source verdict in effect. The optional architecture engine must be available to the native CLI through `LINT_GATE_DEPCRUISE`. For package resolution, install dependencies in the candidate checkout’s root `node_modules` and keep other untracked files, including LCOV, outside the checkout. Only a checkout at the exact candidate with no other changes supplies dependencies. Otherwise the engine uses committed files only. The signed container does not include Node.
+
+```sh
+lint-gate gate --root . --base "$BASE_SHA" --candidate "$CANDIDATE_SHA" \
+  --evidence-revision "$(cat coverage.revision)" --lcov lcov.info
+```
+
+For the thin reusable workflow, upload `lcov.info` and `coverage.revision` at the root of one artifact from the test job. Write the tested merge SHA with `git rev-parse HEAD > coverage.revision`. In the example consumer workflow, keep the exact release SHA and add `needs: tests` to the lint job. Include these inputs under its `with` block.
+
+```yaml
+comment: true
+coverage-artifact: test-coverage
+```
+
+Use `coverage-prefix` for absolute LCOV paths. The artifact stays outside the checkout and is mounted read-only. Missing artifacts or required files fail the job. The installer requires both policies on the base before enabling this input. The workflow invokes `gate --github` with the current PR base and a clean merge checkout. It writes one combined outcome, a report path, a summary and missed-line annotations. The optional `--comment` updates the workflow comment. The independent GitHub App scanner remains source-only.
+
+## Standalone coverage
+
 For a local run, fetch both full commits and run:
 
 ```sh
