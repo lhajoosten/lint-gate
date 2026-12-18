@@ -502,6 +502,7 @@ fn compare(
     mut settings: Settings,
     explain: bool,
     base_root: Option<&Path>,
+    architecture_root: Option<&Path>,
     comparison: &mut comparison::Comparison,
     report: &mut Report,
 ) -> Result<(), Diagnostic> {
@@ -545,7 +546,11 @@ fn compare(
         comparison.unavailable("base_root_unavailable");
     }
     candidate.add_findings(&policy, &baseline, report);
-    architecture::append(&settings.input.root, &policy, report);
+    architecture::append(
+        architecture_root.unwrap_or(&settings.input.root),
+        &policy,
+        report,
+    );
     if policy.architecture.is_some() {
         comparison.status = "unavailable";
         comparison.unchanged = None;
@@ -720,6 +725,7 @@ fn comparison_output(args: CompareArgs) -> io::Result<u8> {
         settings,
         explain,
         base_root.as_deref(),
+        None,
         &mut comparison,
         &mut report,
     ) {

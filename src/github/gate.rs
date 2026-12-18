@@ -59,13 +59,45 @@ fn validate_pr(input: &CoverageInput) -> Result<()> {
     if optional("GITHUB_EVENT_NAME").as_deref() != Some("pull_request")
         || optional("LINT_GATE_PR_BASE").as_ref() != Some(&input.base)
         || optional("GITHUB_SHA").as_ref() != Some(&input.candidate)
-        || repository::candidate_revision(&input.root).as_ref() != Some(&input.candidate)
+        || (repository::candidate_revision(&input.root).as_ref() != Some(&input.candidate)
+            && dependency_checkout(input).is_none())
     {
         return Err(
             "gate requires the current PR base and a clean checkout of the PR merge SHA".into(),
         );
     }
     Ok(())
+}
+
+// Resolve installed packages only against the exact, clean candidate. Keep tree-sitter
+// scans on committed blobs, so packages never become extra source findings.
+fn dependency_checkout(input: &CoverageInput) -> Option<&Path> {
+    let packages = input.root.join("node_modules");
+    if !packages.is_dir() || packages.is_symlink() {
+        return None;
+    }
+    let head = repository::output(&input.root, &["rev-parse", "--verify", "HEAD"]).ok()?;
+    if !head.status.success() || head.stdout.strip_suffix(b"\n") != Some(input.candidate.as_bytes())
+    {
+        return None;
+    }
+    let status = repository::output(
+        &input.root,
+        &[
+            "status",
+            "--porcelain=v1",
+            "-z",
+            "--untracked-files=normal",
+            "--ignored=matching",
+        ],
+    )
+    .ok()?;
+    let clean = status.stdout.split(|byte| *byte == 0).all(|entry| {
+        entry.is_empty()
+            || entry.starts_with(b"!! node_modules/")
+            || entry.starts_with(b"?? node_modules/")
+    });
+    (status.status.success() && clean).then_some(input.root.as_path())
 }
 
 fn source(input: &CoverageInput) -> Result<Report> {
@@ -84,7 +116,14 @@ fn source(input: &CoverageInput) -> Result<Report> {
     };
     let mut report = Report::new();
     let mut comparison = Comparison::new(Some(input.base.clone()), Some(input.candidate.clone()));
-    if let Err(error) = compare(settings, true, Some(&base), &mut comparison, &mut report) {
+    if let Err(error) = compare(
+        settings,
+        true,
+        Some(&base),
+        dependency_checkout(input),
+        &mut comparison,
+        &mut report,
+    ) {
         comparison.unavailable("candidate_analysis_failed");
         report.diagnostics.push(error);
     }

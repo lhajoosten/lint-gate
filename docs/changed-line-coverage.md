@@ -12,7 +12,7 @@ The producer must test the exact candidate commit, record its full commit ID wit
 
 ## One quality gate
 
-Use `gate` for a single exit code and JSON report covering configured complexity, duplication, architecture and changed-line coverage checks. It reads committed source from the two revisions, ignoring working tree edits. Both policies and the baseline come from the base. The report keeps the source findings and adds `gate.status`, `gate.source` and `gate.coverage`. Incomplete analysis takes precedence over blocking results. A coverage result of `not_applicable` leaves the source verdict in effect. The optional architecture engine must be available to the native CLI through `LINT_GATE_DEPCRUISE`. The signed container does not include Node.
+Use `gate` for a single exit code and JSON report covering configured complexity, duplication, architecture and changed-line coverage checks. It reads committed source from the two revisions, ignoring working tree edits. Both policies and the baseline come from the base. The report keeps the source findings and adds `gate.status`, `gate.source` and `gate.coverage`. Incomplete analysis takes precedence over blocking results. A coverage result of `not_applicable` leaves the source verdict in effect. The optional architecture engine must be available to the native CLI through `LINT_GATE_DEPCRUISE`. For package resolution, install dependencies in the candidate checkout’s root `node_modules` and keep other untracked files, including LCOV, outside the checkout. Only a checkout at the exact candidate with no other changes supplies dependencies. Otherwise the engine uses committed files only. The signed container does not include Node.
 
 ```sh
 lint-gate gate --root . --base "$BASE_SHA" --candidate "$CANDIDATE_SHA" \
