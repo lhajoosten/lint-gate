@@ -23,6 +23,7 @@ struct Frame {
 pub struct AnalysisOptions {
     pub duplication_budget: Option<(usize, usize)>,
     pub cyclomatic_enabled: bool,
+    pub explain: bool,
     pub cognitive_enabled: bool,
     pub finally_enabled: bool,
     pub empty_handler_enabled: bool,
@@ -188,8 +189,13 @@ impl<'source, 'tree> WalkState<'source, 'tree> {
             return 0;
         };
         if self.options.cyclomatic_enabled {
-            self.result.callables[frame.cyclomatic_index].score +=
-                u64::from(decision_points(self.language, node));
+            if let Some(decision) = self.language.decision(node) {
+                let metric = &mut self.result.callables[frame.cyclomatic_index];
+                metric.score += 1;
+                if self.options.explain {
+                    record_decision(metric, decision, node);
+                }
+            }
         }
         let Some(index) = frame.cognitive_index else {
             return 0;
@@ -263,18 +269,29 @@ impl<'source, 'tree> WalkState<'source, 'tree> {
     }
 }
 
-fn decision_points(language: Language, node: Node<'_>) -> u32 {
-    match language.decision(node) {
-        Some(
-            Decision::Branch
-            | Decision::Loop
-            | Decision::ShortCircuit
-            | Decision::Guard
-            | Decision::ConditionalExit
-            | Decision::OptionalAccess
-            | Decision::DefaultValue,
-        ) => 1,
-        None => 0,
+fn record_decision(metric: &mut Callable, decision: Decision, node: Node<'_>) {
+    let construct = match decision {
+        Decision::Branch => "branch",
+        Decision::Loop => "loop",
+        Decision::ShortCircuit => "short circuit",
+        Decision::Guard => "guard",
+        Decision::ConditionalExit => "conditional exit",
+        Decision::OptionalAccess => "optional access",
+        Decision::DefaultValue => "default value",
+    };
+    if let Some(group) = metric
+        .contributions
+        .iter_mut()
+        .find(|item| item.construct == construct)
+    {
+        group.points += 1;
+    } else {
+        metric.contributions.push(crate::model::Contribution {
+            construct,
+            points: 1,
+            nesting: 0,
+            range: node.range().into(),
+        });
     }
 }
 
@@ -464,6 +481,7 @@ mod python_cognitive_tests {
             AnalysisOptions {
                 duplication_budget: None,
                 cyclomatic_enabled: false,
+                explain: false,
                 cognitive_enabled: true,
                 finally_enabled: false,
                 empty_handler_enabled: false,

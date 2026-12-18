@@ -16,11 +16,25 @@ pub struct Scan {
     pub analysis: Analysis,
 }
 
-pub fn scan_with_paths(root: &Path, policy: &Policy) -> Scan {
-    scan(root, &[], policy, true)
+#[derive(Clone, Copy, Default)]
+pub struct Capture {
+    pub paths: bool,
+    pub explain: bool,
 }
 
-pub fn scan(root: &Path, paths: &[PathBuf], policy: &Policy, capture_paths: bool) -> Scan {
+pub fn scan_with_paths(root: &Path, policy: &Policy) -> Scan {
+    scan(
+        root,
+        &[],
+        policy,
+        Capture {
+            paths: true,
+            explain: false,
+        },
+    )
+}
+
+pub fn scan(root: &Path, paths: &[PathBuf], policy: &Policy, capture: Capture) -> Scan {
     let mut scan = Scan::default();
     let root = match root.canonicalize() {
         Ok(root) if root.is_dir() => root,
@@ -41,7 +55,7 @@ pub fn scan(root: &Path, paths: &[PathBuf], policy: &Policy, capture_paths: bool
         return scan;
     }
 
-    scan_files(&root, files, policy, capture_paths, &mut scan);
+    scan_files(&root, files, policy, capture, &mut scan);
     if scan.files_scanned == 0
         && scan.analysis.diagnostics.is_empty()
         && !(policy.allow_empty && paths.is_empty())
@@ -88,7 +102,7 @@ fn scan_files(
     root: &Path,
     files: BTreeSet<PathBuf>,
     policy: &Policy,
-    capture_paths: bool,
+    capture: Capture,
     scan: &mut Scan,
 ) {
     let mut duplication_budget = policy
@@ -96,10 +110,10 @@ fn scan_files(
         .filter(|_| policy.active(Rule::SourceDuplication))
         .map(|_| (duplication::MAX_TOKENS, duplication::MAX_TOKEN_BYTES));
     for path in files {
-        match scan_file(root, &path, policy, duplication_budget) {
+        match scan_file(root, &path, policy, duplication_budget, capture.explain) {
             Ok(Some(result)) => {
                 scan.files_scanned += 1;
-                capture_path(&mut scan.selected_paths, root, &path, capture_paths);
+                capture_path(&mut scan.selected_paths, root, &path, capture.paths);
                 scan.analysis.callables.extend(result.callables);
                 scan.analysis.finally_exits.extend(result.finally_exits);
                 scan.analysis.empty_handlers.extend(result.empty_handlers);
@@ -210,6 +224,7 @@ fn scan_file(
     full_path: &Path,
     policy: &Policy,
     duplication_budget: Option<(usize, usize)>,
+    explain: bool,
 ) -> Result<Option<Analysis>, Diagnostic> {
     let path = full_path
         .strip_prefix(root)
@@ -240,6 +255,7 @@ fn scan_file(
         source,
         AnalysisOptions {
             duplication_budget: budget,
+            explain,
             cyclomatic_enabled: policy.active_for(language, Rule::CyclomaticComplexity),
             cognitive_enabled: policy.active_for(language, Rule::CognitiveComplexity),
             finally_enabled: policy.active_for(language, Rule::FinallyExit),

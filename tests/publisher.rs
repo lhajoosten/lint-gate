@@ -768,6 +768,33 @@ fn conversation_publishes_empty_handler_and_rejects_malformed_evidence() {
 }
 
 #[test]
+fn app_explains_blockers_and_warnings() {
+    let fixture = PublicationFixture::new();
+    fixture.blocking(true);
+    let mut blocker = finding("flow", 2, "blocking");
+    blocker["contributions"] = json!([{"construct":"branch","points":2,"nesting":0,
+        "range":{"start":{"line":3,"column":1},"end":{"line":4,"column":5}}}]);
+    let mut warning = blocker.clone();
+    warning["rule"] = json!("cognitive-complexity");
+    warning["status"] = json!("reported");
+    warning["severity"] = json!("warn");
+    warning["contributions"][0]["construct"] = json!("if");
+    warning["contributions"][0]["nesting"] = json!(1);
+    fixture.deliver(&[blocker, warning], &["flow.ts"]);
+    let state = fixture.mock.state.lock().unwrap();
+    let body = state.reviews[0]["body"].as_str().unwrap();
+    assert!(
+        body.contains("+2 branch") && body.contains("Extract"),
+        "{body}"
+    );
+    let summary = state.issue["body"].as_str().unwrap();
+    assert!(
+        summary.contains("+2 if at line 3") && summary.contains("guard clause"),
+        "{summary}"
+    );
+}
+
+#[test]
 fn stale_comparison_cannot_claim_fixes() {
     let fixture = PublicationFixture::new();
     let result = fixture.publish(2, &[], true, &[], |cmd| {
@@ -1238,6 +1265,8 @@ fn workflow_comment_updates_only_its_own_current_summary_and_preserves_gate() {
     assert!(
         body.contains("file.rs")
             && body.contains("1 blocking")
+            && body.contains("+1 branch at line 1")
+            && body.contains("Extract")
             && body.contains(
                 "0 introduced · 0 worsened · 0 improved · 0 fixed · 0 removed · 1 unchanged"
             ),

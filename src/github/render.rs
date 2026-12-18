@@ -113,23 +113,45 @@ fn complexity_message(callable: &Callable, severity: &str, limit: &str, status: 
         "{} has {severity} {rule} {} (limit {limit}, {status})",
         callable.name, callable.score
     );
-    let mut contributions: Vec<_> = callable.contributions.iter().collect();
-    contributions.sort_by_key(|part| std::cmp::Reverse(part.points));
-    if !contributions.is_empty() {
-        let details = contributions
-            .iter()
-            .take(3)
-            .map(|part| {
-                format!(
-                    "+{} {} at line {}",
-                    part.points, part.construct, part.range.start.line
-                )
-            })
-            .collect::<Vec<_>>()
-            .join(", ");
-        write!(text, ". Largest contributions: {details}").unwrap();
-    }
+    let parts = callable
+        .contributions
+        .iter()
+        .map(|c| (c.construct, c.points, c.nesting, c.range.start.line));
+    text.push_str(&explanation(&label(callable.rule), parts));
     text
+}
+
+pub(super) fn explanation<'a>(
+    rule: &str,
+    parts: impl Iterator<Item = (&'a str, u32, u32, usize)>,
+) -> String {
+    let mut parts: Vec<_> = parts.collect();
+    parts.sort_by_key(|(_, points, _, line)| (std::cmp::Reverse(*points), *line));
+    let Some(&(top, _, depth, _)) = parts.first() else {
+        return String::new();
+    };
+    let tip = match (rule, top, depth) {
+        ("cognitive-complexity", _, 1..) => "Try a guard clause to flatten nested control flow",
+        (_, "short circuit" | "&&" | "||" | "??" | "and" | "or", _) => {
+            "Extract a compound condition into a named predicate"
+        }
+        (_, "loop" | "while" | "for", _) => "Extract the loop body into a helper",
+        (_, "optional access" | "default value", _) => "Normalize optional inputs at the boundary",
+        _ => "Extract a branch into a focused helper",
+    };
+    let details = parts
+        .iter()
+        .take(3)
+        .map(|(name, points, nesting, line)| {
+            let mut detail = format!("+{points} {name} at line {line}");
+            if *nesting > 0 {
+                write!(detail, " (nesting adds {nesting})").unwrap();
+            }
+            detail
+        })
+        .collect::<Vec<_>>()
+        .join(", ");
+    format!(". Largest contributions: {details}. {tip}")
 }
 
 fn architecture_message<'a>(

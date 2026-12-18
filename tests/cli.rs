@@ -880,3 +880,46 @@ fn python_cognitive_opt_in_threshold_severity_and_baseline() {
     assert_eq!(report["findings"][0]["status"], "blocking");
     assert_eq!(report["findings"][0]["score"], 6);
 }
+
+#[test]
+fn explanations_group_decisions_without_changing_scores() {
+    let tools = common::without_python();
+    let tree = tempfile::tempdir().unwrap();
+    let root = tree.path();
+    fs::write(
+        root.join(".lint-action.json"),
+        r#"{"mode":"strict","limits":{"rust":1,"python":1,"typescript":1,"tsx":1}}"#,
+    )
+    .unwrap();
+    for (name, source) in [
+        ("f.rs", "fn f(x:bool){ if x && x {} if x {} }"),
+        ("f.py", "def f(x):\n if x and x: pass\n if x: pass\n"),
+        ("f.ts", "function f(x:boolean){ if(x && x){} if(x){} }"),
+        ("f.tsx", "function f(x:boolean){ if(x && x){} if(x){} }"),
+    ] {
+        fs::write(root.join(name), source).unwrap();
+    }
+    let scan = |args: &[&str]| {
+        let result = common::command(&tools)
+            .arg("scan")
+            .arg("--root")
+            .arg(root)
+            .args(args)
+            .output()
+            .unwrap();
+        assert_eq!(result.status.code(), Some(1), "{result:?}");
+        serde_json::from_slice::<Value>(&result.stdout).unwrap()
+    };
+    let mut explained = scan(&["--explain"]);
+    let items = explained["findings"].as_array_mut().unwrap();
+    assert_eq!(items.len(), 4);
+    for f in items {
+        assert_eq!(f["score"], 4);
+        let groups = f.as_object_mut().unwrap().remove("contributions").unwrap();
+        assert_eq!(groups[0]["construct"], "branch");
+        assert_eq!(groups[0]["points"], 2);
+        assert_eq!(groups[1]["construct"], "short circuit");
+        assert_eq!(groups[1]["points"], 1);
+    }
+    assert_eq!(explained, scan(&[]));
+}
