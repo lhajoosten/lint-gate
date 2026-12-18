@@ -2,6 +2,7 @@ mod api;
 pub mod app_report;
 mod comment;
 pub mod evidence;
+pub mod gate;
 pub mod publisher;
 mod render;
 mod repository;

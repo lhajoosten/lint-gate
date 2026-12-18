@@ -235,7 +235,7 @@ cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked --release
 ```
 
-Changed-line test coverage is an optional, separate gate using a consumer-produced LCOV tracefile. See [changed-line coverage](docs/changed-line-coverage.md) for the trusted policy, producer contract, CLI, Action, and reproducible fixture.
+Use `lint-gate gate` to combine configured source checks and changed-line test coverage into one verdict. The thin workflow accepts an optional `coverage-artifact` from the same run. Standalone source and coverage checks remain available. See [changed-line coverage](docs/changed-line-coverage.md) for the trusted policy, producer contract, CLI, Action, and reproducible fixture.
 
 HTTP error responses and shared adapter behavior can also be validated from consumer-produced test evidence. See [consumer contract checks](docs/contract-checks.md) for their policies, CLI, and reproducible fixture.
 

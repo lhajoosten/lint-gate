@@ -10,6 +10,7 @@ git init -q
 mkdir .lint-gate
 echo '{"mode":"strict","limits":{"rust":1}}' > .lint-gate/policy.json
 echo 'fn f() {}' > file.rs
+echo '{"mode":"strict","minimum":100,"include":["*.rs"]}' > .lint-gate-coverage.json
 git add .
 git -c user.name=Fixture -c user.email=test@example.com commit --no-gpg-sign -qm base
 base=$(git rev-parse HEAD)
@@ -24,3 +25,11 @@ status=0
 output=$("${run[@]}" github-scan) || status=$?
 test "$status" = 1
 grep -qF 'file=file.rs' <<< "$output"
+
+candidate=$(git rev-parse HEAD)
+printf 'SF:file.rs\nDA:1,0\nend_of_record\n' > lcov.info
+status=0
+output=$("${run[@]}" gate --base "$base" --candidate "$candidate" \
+  --evidence-revision "$candidate" --lcov lcov.info) || status=$?
+test "$status" = 1
+jq -e '.gate.status == "blocking" and .gate.source == "blocking" and .gate.coverage.missed[0].line == 1' <<< "$output"

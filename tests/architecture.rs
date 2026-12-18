@@ -193,9 +193,40 @@ fn github_pull_request_uses_the_base_rules() {
     );
     let (_, trusted) = scan(root.path(), engine.to_str().unwrap(), "strict", "error");
     assert_eq!(trusted["findings"][0]["status"], "blocking");
+    file(
+        root.path(),
+        ".lint-gate-coverage.json",
+        r#"{"mode":"strict","minimum":100,"include":["src/**/*.ts"]}"#,
+    );
     git(root.path(), &["add", "."]);
     git(root.path(), &["commit", "-qm", "fixture"]);
     let base = git(root.path(), &["rev-parse", "HEAD"]);
+    let trace = runner.path().join("trace.lcov");
+    fs::write(&trace, "").unwrap();
+    let gate = Command::new(env!("CARGO_BIN_EXE_lint-gate"))
+        .args(["gate", "--root"])
+        .arg(root.path())
+        .args([
+            "--base",
+            &base,
+            "--candidate",
+            &base,
+            "--evidence-revision",
+            &base,
+            "--lcov",
+        ])
+        .arg(&trace)
+        .env("LINT_GATE_DEPCRUISE", &engine)
+        .output()
+        .unwrap();
+    assert_eq!(gate.status.code(), Some(1), "{gate:?}");
+    let result: Value = serde_json::from_slice(&gate.stdout).unwrap();
+    assert_eq!(result["gate"]["coverage"]["status"], "not_applicable");
+    assert_eq!(result["gate"]["source"], "blocking");
+    assert_eq!(
+        result["findings"][0]["rule"],
+        "dependency-cruiser/provider-boundary"
+    );
     file(
         root.path(),
         ".lint-gate/policy.json",

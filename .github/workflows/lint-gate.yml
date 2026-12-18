@@ -2,6 +2,14 @@ name: Lint Gate
 on:
   workflow_call:
     inputs:
+      coverage-artifact:
+        description: Optional artifact from this run containing lcov.info and coverage.revision
+        type: string
+        default: ''
+      coverage-prefix:
+        description: Literal prefix to strip from LCOV source paths
+        type: string
+        default: ''
       comment:
         description: Maintain a summary on same-repository PRs using the caller's token
         type: boolean
@@ -48,14 +56,26 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
+      - name: Download changed-line coverage evidence
+        if: inputs.coverage-artifact != ''
+        uses: actions/download-artifact@fa0a91b85d4f404e444e00e005971372dc801d16 # v4.3.0
+        with:
+          name: ${{ inputs.coverage-artifact }}
+          path: ${{ runner.temp }}/lint-gate-coverage
       - name: Scan with the base policy
         env:
           IMAGE: ${{ steps.image.outputs.ref }}
+          COVERAGE_ARTIFACT: ${{ inputs.coverage-artifact }}
+          COVERAGE_PREFIX: ${{ inputs.coverage-prefix }}
           GITHUB_TOKEN: ${{ inputs.comment && github.event.pull_request.head.repo.id == github.event.repository.id && github.token || '' }}
         run: |
           run=(docker run --rm --read-only --tmpfs /tmp --user "$(id -u):$(id -g)"
             -v "$GITHUB_WORKSPACE:/workspace:ro")
           policy=$(git ls-tree "$LINT_GATE_PR_BASE" -- .lint-gate/policy.json .lint-action.json)
+          if [[ -z "$policy" && -n "$COVERAGE_ARTIFACT" ]]; then
+            echo '::error::Install the source and coverage policies on the base branch before enabling coverage.'
+            exit 1
+          fi
           if [[ -z "$policy" ]]; then
             # The installation PR cannot establish its own enforcement policy.
             candidate=$(git ls-tree HEAD -- .lint-gate/policy.json .lint-action.json)
@@ -67,7 +87,18 @@ jobs:
             echo 'Initial policy validated. Scanning starts after the policy reaches the base branch.' >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          args=()
+          args=(github-scan)
+          if [[ -n "$COVERAGE_ARTIFACT" ]]; then
+            evidence="$RUNNER_TEMP/lint-gate-coverage"
+            revision="$evidence/coverage.revision"
+            [[ -f "$revision" && ! -L "$revision" && $(stat -c %s "$revision") -le 42 ]]
+            [[ -f "$evidence/lcov.info" && ! -L "$evidence/lcov.info" ]]
+            sha=$(cat "$revision")
+            [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+            run+=(-v "$evidence:/coverage:ro")
+            args=(gate --github --base "$LINT_GATE_PR_BASE" --candidate "$GITHUB_SHA"
+              --lcov /coverage/lcov.info --evidence-revision "$sha" "--source-prefix=$COVERAGE_PREFIX")
+          fi
           if [[ -n "$GITHUB_TOKEN" ]]; then
             run+=(-e GITHUB_TOKEN)
             args+=(--comment)
@@ -77,4 +108,4 @@ jobs:
           "${run[@]}" -v "$GITHUB_STEP_SUMMARY:/summary" -e GITHUB_STEP_SUMMARY=/summary \
             -e GITHUB_EVENT_NAME -e LINT_GATE_PR_BASE -e GITHUB_REPOSITORY -e GITHUB_REPOSITORY_ID \
             -e GITHUB_SHA -e GITHUB_REF -e GITHUB_RUN_ID -e GITHUB_RUN_ATTEMPT \
-            -e GITHUB_SERVER_URL -e GITHUB_API_URL "$IMAGE" github-scan "${args[@]}"
+            -e GITHUB_SERVER_URL -e GITHUB_API_URL "$IMAGE" "${args[@]}"

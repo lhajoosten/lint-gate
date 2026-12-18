@@ -569,6 +569,15 @@ pub(super) fn comment(report: &Report, details: &str) -> String {
         "## Lint Gate · {outcome}\n\n{blocking} blocking · {reported} reported · {baselined} baselined · {} files scanned\n",
         report.files_scanned
     );
+    if let Some(gate) = &report.gate {
+        let coverage = &gate.coverage;
+        write!(
+            body,
+            "\nSource **{}** · Changed-line coverage **{}** ({} of {} covered)\n",
+            gate.source, coverage.status, coverage.covered, coverage.total
+        )
+        .unwrap();
+    }
     if let Some(comparison) = &report.comparison {
         let line = comparison
             .unchanged
