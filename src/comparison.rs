@@ -22,7 +22,7 @@ pub struct Comparison {
     pub(crate) changes: Vec<Change>,
 }
 
-#[derive(Clone, Copy, Ord, PartialOrd, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Ord, PartialOrd, Eq, PartialEq, Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum Category {
     New,

@@ -54,15 +54,14 @@ pub fn rescan(analyzer: &Path) -> Result<u8> {
 fn run_verified_scan(analyzer: &Path, candidate: &Path) -> Result<u8> {
     let runner = env_path("RUNNER_TEMP")?;
     let policy = tempfile::tempdir_in(&runner)?;
-    repository::copy_policy(candidate, &revision("VERIFIED_BASE")?, policy.path())?;
-    // This is the CLI built from the verified scanner revision. Its stable scan command
-    // also works with provider releases that predate the Rust GitHub integration.
+    let base = revision("VERIFIED_BASE")?;
+    repository::copy_policy(candidate, &base, policy.path())?;
+    let mut command = verified_command(analyzer, candidate, policy.path(), &base)?;
     let report = tempfile::Builder::new()
         .prefix("lint-gate-report-")
         .suffix(".json")
         .tempfile_in(&runner)?;
-    let status = Command::new(analyzer)
-        .arg("scan")
+    let status = command
         .arg("--root")
         .arg(candidate)
         .arg("--config")
@@ -74,6 +73,40 @@ fn run_verified_scan(analyzer: &Path, candidate: &Path) -> Result<u8> {
         _ => return Err("verified scanner exited unexpectedly".into()),
     };
     save_scan_report(report, status)
+}
+
+fn verified_command(
+    analyzer: &Path,
+    candidate: &Path,
+    policy: &Path,
+    base: &str,
+) -> Result<Command> {
+    let base_root = policy.join("base");
+    let mut command = Command::new(analyzer);
+    // Older pinned scanners only support scan. Never retry a failed comparison as a pass.
+    if Command::new(analyzer)
+        .args(["compare", "--help"])
+        .output()?
+        .status
+        .success()
+    {
+        if let Err(error) = repository::materialize_base(candidate, Some(base), &base_root) {
+            eprintln!("lint-gate: base unavailable for comparison: {error}");
+            command.arg("scan");
+            return Ok(command);
+        }
+        command
+            .arg("compare")
+            .arg("--base-root")
+            .arg(base_root)
+            .arg("--base-revision")
+            .arg(base)
+            .arg("--candidate-revision")
+            .arg(revision("VERIFIED_REVISION")?);
+    } else {
+        command.arg("scan");
+    }
+    Ok(command)
 }
 
 fn save_scan_report(mut report: tempfile::NamedTempFile, status: i32) -> Result<u8> {

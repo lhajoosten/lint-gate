@@ -3,7 +3,7 @@ use super::{
     scan_outcome, source_matches, target_head, verified_run,
 };
 use crate::github::api::{Error, GitHub, Result};
-use crate::github::{append, env_path, evidence, optional};
+use crate::github::{append, env_path, evidence, optional, render};
 use regex::Regex;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -183,7 +183,26 @@ fn publish() -> Result<String> {
         &verify_current,
         &manifest,
         findings,
+        comparison_line(&report["comparison"], &manifest),
     )
+}
+
+fn comparison_line(value: &Value, manifest: &evidence::Manifest) -> Option<String> {
+    if value["status"] != "complete"
+        || !matches!(value["format_version"].as_u64(), Some(1 | 2))
+        || value["base_revision"] != manifest.base
+        || value["candidate_revision"] != manifest.revision
+    {
+        return None;
+    }
+    let unchanged = usize::try_from(value["unchanged"].as_u64()?).ok()?;
+    let changes = value["changes"]
+        .as_array()?
+        .iter()
+        .map(|change| serde_json::from_value(change["category"].clone()))
+        .collect::<serde_json::Result<Vec<_>>>()
+        .ok()?;
+    Some(render::counts(unchanged, changes.into_iter()))
 }
 
 fn publish_evidence(
@@ -193,6 +212,7 @@ fn publish_evidence(
     verify_current: &dyn Fn() -> Result<()>,
     manifest: &evidence::Manifest,
     findings: &[Value],
+    comparison: Option<String>,
 ) -> Result<String> {
     let writes = GitHub::new(base_url, &config.repository, required("APP_TOKEN")?);
     let slug = optional("APP_SLUG");
@@ -207,6 +227,7 @@ fn publish_evidence(
         target,
         verify: verify_current,
         paths: &manifest.compatible_paths,
+        comparison,
         app_id: app_id()?,
         actor,
         allow_resolution_attempt: optional("ALLOW_CONTENTS_WRITE_FOR_RESOLUTION").as_deref()
@@ -443,6 +464,7 @@ fn thread_error(operation: &str, actor: &str, error: Error) -> Error {
 }
 
 struct Publication<'a> {
+    comparison: Option<String>,
     writes: &'a GitHub,
     repository: &'a str,
     repository_url: &'a str,
@@ -802,6 +824,7 @@ impl Publication<'_> {
         let text = summary_body(
             order_marker,
             &self.target.details_url,
+            self.comparison.as_deref().unwrap_or(render::UNAVAILABLE),
             summary,
             manual,
             &format!(
@@ -983,6 +1006,7 @@ fn finding_detail(finding: &Value) -> String {
 fn summary_body(
     marker: &str,
     details: &str,
+    comparison: &str,
     items: &[(&str, &Value)],
     manual: &[u64],
     pull_url: &str,
@@ -991,6 +1015,7 @@ fn summary_body(
         marker.to_owned(),
         SUMMARY_MARKER.to_owned(),
         "## Lint Gate findings".to_owned(),
+        comparison.to_owned(),
         format!("[Open the verified scan]({details})"),
     ];
     for (heading, finding) in items.iter().take(MAX_SUMMARY) {
