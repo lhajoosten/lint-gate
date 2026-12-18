@@ -4,36 +4,66 @@
   "publishImage": false,
   "repository": "lhajoosten/lint-gate",
   "branch": "main",
-  "baseline": "a6ed2e568f88827eabe591d5811a9e0c986880d2",
-  "source": "cec8078da41fe0e386cbadc0d6e6d759f35337a2",
-  "previousVersion": "0.6.0",
+  "baseline": "c1ac77aa01bd4438389a7c6d7057b151a5e27cad",
+  "source": "30fc5d0f0c51eb4cf72ff705c2a155c4ed3039d4",
+  "previousVersion": "0.7.0",
   "changes": [
     {
-      "number": 102,
-      "title": "feat(ci): run the signed release image in a reusable PR workflow",
+      "number": 105,
+      "title": "ci(consumer): pin the reusable Lint Gate caller to v0.7.0",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 103,
-      "title": "chore(ci): pin Rolling Release workflows to v1.0.0",
+      "number": 107,
+      "title": "docs(github): verify App resolution against the mutation result",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 109,
+      "title": "ci(lint): pin the scanner and App publisher to signed v0.7.0",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 110,
+      "title": "docs(ci): document signed scanner and App publisher upgrades",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 112,
+      "title": "feat(github): show finding comparisons in PR comments",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 114,
+      "title": "feat(feedback): explain complexity scores in PR findings",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 116,
+      "title": "feat(baseline): suggest reductions for improved PR findings",
       "author": "lhajoosten",
       "requiredAction": null
     }
   ],
-  "version": "0.7.0",
+  "version": "0.8.0",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "e2ae9c89b1f59731c29e6dd223a2cc89ad1527e0f83a925b350958e44b607f62"
+      "sha256": "0b812e50e986c3b7c7582f1e8f26497d03cfb8eb04bd128d43fb5bf4a378460a"
     },
     {
       "path": "Cargo.lock",
-      "sha256": "6d1635ec75284454db60a2da1108c321922ee735feeae2d96075b6f27b16f1eb"
+      "sha256": "d1fa4c2b5cfc5b36800fe6c412dc2d0e7182a5df7112612c3c3e5fbba42892e0"
     },
     {
       "path": "Cargo.toml",
-      "sha256": "309ec9abdd5552ed33adf73cbb41c504aa5d36fa535704f48a931039a3f251fb"
+      "sha256": "892aa2784ca1cd74624bdb53accf29f9d1a86a338909131efa635288ed786f23"
     }
   ]
 }
