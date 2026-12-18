@@ -388,6 +388,7 @@ fn comparison_summary(
         return summary;
     };
 
+    baseline_note(&mut summary, comparison.baseline_advice.as_ref());
     writeln!(summary, "Unchanged findings: **{unchanged}**").unwrap();
     let url = optional("GITHUB_SERVER_URL")
         .zip(optional("GITHUB_REPOSITORY"))
@@ -525,6 +526,20 @@ pub fn report(report: &Report, code: u8, relative: &Path, base_error: Option<&st
 
 pub(super) const UNAVAILABLE: &str = "Finding comparison unavailable.";
 
+pub(super) fn baseline_note(body: &mut String, advice: Option<&crate::comparison::BaselineAdvice>) {
+    let Some(advice) = advice else { return };
+    let (remove, lower) = (advice.remove, advice.lower);
+    let note = match (remove, lower) {
+        (0, 0) => return,
+        (0, 1) => "Lower 1 accepted score".to_owned(),
+        (0, _) => format!("Lower {lower} accepted scores"),
+        (1, 0) => "Remove 1 baseline exception".to_owned(),
+        (_, 0) => format!("Remove {remove} baseline exceptions"),
+        _ => format!("Remove {remove} and lower {lower} baseline entries"),
+    };
+    write!(body, "\n\n**Baseline suggestion** · {note}. Review the patch with \x60lint-gate baseline-review --root .\x60 using the trusted policy and baseline.\n").unwrap();
+}
+
 pub(super) fn counts(unchanged: usize, changes: impl Iterator<Item = Category>) -> String {
     let [mut new, mut worsened, mut improved, mut fixed, mut removed] = [0usize; 5];
     for change in changes {
@@ -558,7 +573,9 @@ pub(super) fn comment(report: &Report, details: &str) -> String {
         let line = comparison
             .unchanged
             .map(|n| counts(n, comparison.changes.iter().map(|c| c.category)));
-        write!(body, "\n{}\n", line.as_deref().unwrap_or(UNAVAILABLE)).unwrap();
+        write!(body, "\n{}", line.as_deref().unwrap_or(UNAVAILABLE)).unwrap();
+        baseline_note(&mut body, comparison.baseline_advice.as_ref());
+        body.push('\n');
     }
     let items = [Status::Blocking, Status::Reported]
         .into_iter()

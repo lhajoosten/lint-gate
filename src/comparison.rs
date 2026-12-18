@@ -20,6 +20,14 @@ pub struct Comparison {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) unchanged: Option<usize>,
     pub(crate) changes: Vec<Change>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) baseline_advice: Option<BaselineAdvice>,
+}
+
+#[derive(Default, Serialize, serde::Deserialize)]
+pub(crate) struct BaselineAdvice {
+    pub remove: usize,
+    pub lower: usize,
 }
 
 #[derive(Clone, Copy, Ord, PartialOrd, Eq, PartialEq, Serialize, serde::Deserialize)]
@@ -132,6 +140,32 @@ impl Comparison {
             base_diagnostics: Vec::new(),
             unchanged: None,
             changes: Vec::new(),
+            baseline_advice: None,
+        }
+    }
+
+    pub fn suggest_reductions(&mut self, report: &crate::Report) {
+        if self.status != "complete"
+            || report.mode != Some(crate::Mode::Baseline)
+            || report.status() != 0
+        {
+            return;
+        }
+        let mut advice = BaselineAdvice::default();
+        for change in &self.changes {
+            if !matches!(change.match_status, MatchStatus::Matched)
+                || change.previous.as_ref().and_then(|item| item.status) != Some(Status::Baselined)
+            {
+                continue;
+            }
+            match change.category {
+                Category::Improved => advice.lower += 1,
+                Category::Fixed => advice.remove += 1,
+                _ => {}
+            }
+        }
+        if advice.lower + advice.remove > 0 {
+            self.baseline_advice = Some(advice);
         }
     }
 

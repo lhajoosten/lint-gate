@@ -531,6 +531,8 @@ fn compare(
         comparison.unchanged = None;
         comparison.changes.clear();
         comparison.unavailable("architecture_comparison_unavailable");
+    } else if explain {
+        comparison.suggest_reductions(report);
     }
     Ok(())
 }
@@ -668,7 +670,7 @@ fn scan_output(
 
 #[derive(Args)]
 struct CompareArgs {
-    /// Include cyclomatic decision totals grouped by construct.
+    /// Include cyclomatic decision totals and suggested baseline reductions.
     #[arg(long)]
     explain: bool,
     #[command(flatten)]
