@@ -713,6 +713,10 @@ mod unix {
                 .unwrap(),
         );
         assert_eq!(read(&report)["mode"], "baseline");
+        let comparison = &read(&report)["comparison"];
+        assert_eq!(comparison["status"], "complete");
+        assert_eq!(comparison["base_revision"], fixture.revision);
+        assert_eq!(comparison["candidate_revision"], revision);
         assert!(outputs.contains("outcome=1"));
 
         let output = common::command(&fixture.tools)

@@ -501,6 +501,24 @@ pub fn report(report: &Report, code: u8, relative: &Path, base_error: Option<&st
     append("GITHUB_STEP_SUMMARY", &summary)
 }
 
+pub(super) const UNAVAILABLE: &str = "Finding comparison unavailable.";
+
+pub(super) fn counts(unchanged: usize, changes: impl Iterator<Item = Category>) -> String {
+    let [mut new, mut worsened, mut improved, mut fixed, mut removed] = [0usize; 5];
+    for change in changes {
+        match change {
+            Category::New => new += 1,
+            Category::Worsened => worsened += 1,
+            Category::Improved => improved += 1,
+            Category::Fixed => fixed += 1,
+            Category::Removed => removed += 1,
+        }
+    }
+    format!(
+        "**Compared with base** · {new} introduced · {worsened} worsened · {improved} improved · {fixed} fixed · {removed} removed · {unchanged} unchanged"
+    )
+}
+
 pub(super) fn comment(report: &Report, details: &str) -> String {
     let outcome = ["Passed", "Blocked", "Analysis failed"][usize::from(report.status())];
     let [blocking, reported, baselined] = STATUSES.map(|status| {
@@ -514,6 +532,12 @@ pub(super) fn comment(report: &Report, details: &str) -> String {
         "## Lint Gate · {outcome}\n\n{blocking} blocking · {reported} reported · {baselined} baselined · {} files scanned\n",
         report.files_scanned
     );
+    if let Some(comparison) = &report.comparison {
+        let line = comparison
+            .unchanged
+            .map(|n| counts(n, comparison.changes.iter().map(|c| c.category)));
+        write!(body, "\n{}\n", line.as_deref().unwrap_or(UNAVAILABLE)).unwrap();
+    }
     let items = [Status::Blocking, Status::Reported]
         .into_iter()
         .flat_map(|status| {

@@ -635,7 +635,11 @@ impl PublicationFixture {
         fs::write(
             &report,
             json!({"format_version": version, "scoring_version": 1,
-            "files_scanned": 1, "diagnostics": [], "findings": findings})
+            "files_scanned": 1, "diagnostics": [], "findings": findings,
+            "comparison": {"format_version": 1, "status": "complete",
+            "base_revision": values["base"], "candidate_revision": values["revision"],
+            "unchanged": 4, "changes": [{"category":"new"}, {"category":"worsened"},
+            {"category":"improved"}, {"category":"removed"}, {"category":"fixed"}]}})
             .to_string(),
         )
         .unwrap();
@@ -764,6 +768,27 @@ fn conversation_publishes_empty_handler_and_rejects_malformed_evidence() {
 }
 
 #[test]
+fn stale_comparison_cannot_claim_fixes() {
+    let fixture = PublicationFixture::new();
+    let result = fixture.publish(2, &[], true, &[], |cmd| {
+        let path = cmd
+            .get_envs()
+            .find(|(k, _)| *k == "FINDINGS_REPORT")
+            .unwrap()
+            .1
+            .unwrap();
+        let mut report: Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
+        report["comparison"]["base_revision"] = json!("stale");
+        fs::write(path, report.to_string()).unwrap();
+    });
+    assert!(result.status.success(), "{result:?}");
+    let state = fixture.mock.state.lock().unwrap();
+    let body = state.issue["body"].as_str().unwrap();
+    assert!(body.contains("Finding comparison unavailable."));
+    assert!(!body.contains("1 fixed"));
+}
+
+#[test]
 fn conversation_keeps_existing_thread_identity_and_fixes_resolve_only_app_threads() {
     let fixture = PublicationFixture::new();
     fixture.blocking(true);
@@ -788,6 +813,9 @@ fn conversation_keeps_existing_thread_identity_and_fixes_resolve_only_app_thread
         let summary = state.issue["body"].as_str().unwrap();
         assert!(summary.contains(" · score `3`, limit `1`"), "{summary}");
         assert!(summary.contains(r"\u0040everyone \u003cdetails> \u0060warning\u0060"));
+        assert!(summary.contains(
+            "1 introduced · 1 worsened · 1 improved · 1 fixed · 1 removed · 4 unchanged"
+        ));
         assert!(!summary.contains("existing debt"));
         state
             .reviews
@@ -1208,7 +1236,11 @@ fn workflow_comment_updates_only_its_own_current_summary_and_preserves_gate() {
     scan();
     let body = state().issue["body"].as_str().unwrap().to_owned();
     assert!(
-        body.contains("file.rs") && body.contains("1 blocking"),
+        body.contains("file.rs")
+            && body.contains("1 blocking")
+            && body.contains(
+                "0 introduced · 0 worsened · 0 improved · 0 fixed · 0 removed · 1 unchanged"
+            ),
         "{body}"
     );
     scan();
