@@ -4,36 +4,78 @@
   "publishImage": false,
   "repository": "lhajoosten/lint-gate",
   "branch": "main",
-  "baseline": "a6ed2e568f88827eabe591d5811a9e0c986880d2",
-  "source": "cec8078da41fe0e386cbadc0d6e6d759f35337a2",
-  "previousVersion": "0.6.0",
+  "baseline": "c1ac77aa01bd4438389a7c6d7057b151a5e27cad",
+  "source": "43789604d7a1cdd0876c4189a0bfe342bd0069d4",
+  "previousVersion": "0.7.0",
   "changes": [
     {
-      "number": 102,
-      "title": "feat(ci): run the signed release image in a reusable PR workflow",
+      "number": 105,
+      "title": "ci(consumer): pin the reusable Lint Gate caller to v0.7.0",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 103,
-      "title": "chore(ci): pin Rolling Release workflows to v1.0.0",
+      "number": 107,
+      "title": "docs(github): verify App resolution against the mutation result",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 109,
+      "title": "ci(lint): pin the scanner and App publisher to signed v0.7.0",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 110,
+      "title": "docs(ci): document signed scanner and App publisher upgrades",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 112,
+      "title": "feat(github): show finding comparisons in PR comments",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 114,
+      "title": "feat(feedback): explain complexity scores in PR findings",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 116,
+      "title": "feat(baseline): suggest reductions for improved PR findings",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 118,
+      "title": "feat(gate): combine source checks and changed-line coverage",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 121,
+      "title": "feat(rules): check nesting depth and parameter counts",
       "author": "lhajoosten",
       "requiredAction": null
     }
   ],
-  "version": "0.7.0",
+  "version": "0.8.0",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "e2ae9c89b1f59731c29e6dd223a2cc89ad1527e0f83a925b350958e44b607f62"
+      "sha256": "7317b3ca5cbacea1d8529cc29f9e1f64ce96e8f0ebff5ee74f0b69bc8ff5b257"
     },
     {
       "path": "Cargo.lock",
-      "sha256": "6d1635ec75284454db60a2da1108c321922ee735feeae2d96075b6f27b16f1eb"
+      "sha256": "d1fa4c2b5cfc5b36800fe6c412dc2d0e7182a5df7112612c3c3e5fbba42892e0"
     },
     {
       "path": "Cargo.toml",
-      "sha256": "309ec9abdd5552ed33adf73cbb41c504aa5d36fa535704f48a931039a3f251fb"
+      "sha256": "892aa2784ca1cd74624bdb53accf29f9d1a86a338909131efa635288ed786f23"
     }
   ]
 }

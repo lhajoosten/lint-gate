@@ -2,6 +2,28 @@
 
 <!-- release-log:pending:v1 sha256:62e6a04c819cc7ae795011be4b388124f6df6f4b358ea5d2b73abef9f14c1341 -->
 
+## v0.8.0
+
+### ✨ Features
+
+- show finding comparisons in PR comments ([#112](https://github.com/lhajoosten/lint-gate/pull/112)) by [@lhajoosten](https://github.com/lhajoosten)
+- explain complexity scores in PR findings ([#114](https://github.com/lhajoosten/lint-gate/pull/114)) by [@lhajoosten](https://github.com/lhajoosten)
+- suggest reductions for improved PR findings ([#116](https://github.com/lhajoosten/lint-gate/pull/116)) by [@lhajoosten](https://github.com/lhajoosten)
+- combine source checks and changed-line coverage ([#118](https://github.com/lhajoosten/lint-gate/pull/118)) by [@lhajoosten](https://github.com/lhajoosten)
+- check nesting depth and parameter counts ([#121](https://github.com/lhajoosten/lint-gate/pull/121)) by [@lhajoosten](https://github.com/lhajoosten)
+
+### 📚 Documentation
+
+- verify App resolution against the mutation result ([#107](https://github.com/lhajoosten/lint-gate/pull/107)) by [@lhajoosten](https://github.com/lhajoosten)
+- document signed scanner and App publisher upgrades ([#110](https://github.com/lhajoosten/lint-gate/pull/110)) by [@lhajoosten](https://github.com/lhajoosten)
+
+### 🔧 Internal maintenance
+
+- pin the reusable Lint Gate caller to v0.7.0 ([#105](https://github.com/lhajoosten/lint-gate/pull/105)) by [@lhajoosten](https://github.com/lhajoosten)
+- pin the scanner and App publisher to signed v0.7.0 ([#109](https://github.com/lhajoosten/lint-gate/pull/109)) by [@lhajoosten](https://github.com/lhajoosten)
+
+[Full changelog v0.7.0...v0.8.0](https://github.com/lhajoosten/lint-gate/compare/v0.7.0...v0.8.0)
+
 ## v0.7.0
 
 ### ✨ Features
