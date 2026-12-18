@@ -59,6 +59,8 @@ Create `.lint-gate/policy.json` at the source root. Lint Gate falls back to the 
 
 Optionally set `"callable_line_limits": {"rust": 50, "typescript": 50, "tsx": 50, "python": 50}` to report long callable bodies; this map independently selects languages and has no default. See the [counting contract](docs/rules/callable-lines.md) before choosing limits.
 
+Two more optional maps set maximum control-flow depth and parameter count. For example, `"nesting_limits": {"rust": 3, "python": 3}` and `"parameter_limits": {"typescript": 5, "tsx": 5}` enable those checks only for the listed languages. Use `nesting-depth` and `parameter-count` in `severities`. See [nesting and parameters](docs/rules/callable-lines.md#nesting-and-parameters) for the counting rules.
+
 Both complexity rules default to a limit of **12**. Omitting `limits` enables cyclomatic complexity in all supported languages. If supplied, `limits` selects the enabled languages and gives their cyclomatic limits. Cognitive complexity runs for enabled TypeScript and TSX. Set `cognitive_limits` to override either cognitive limit independently. To enable Python cognitive complexity, set `cognitive_limits.python` alongside `limits.python`; omitting it leaves Python cognitive analysis disabled.
 
 Set `severities` to override enforcement per stable rule ID. `pass` disables the rule, `warn` reports findings without blocking or using baseline exceptions, and `error` follows the configured mode. Missing entries retain the existing mode behavior, and severity does not enable a rule that is otherwise inactive.

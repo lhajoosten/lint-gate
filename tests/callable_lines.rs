@@ -285,3 +285,136 @@ fn rust_attributes_do_not_change_callable_range_or_body_lines() {
     assert_eq!(inner["range"]["start"], json!({"line":6, "column":5}));
     assert_eq!(inner["score"], 2);
 }
+
+#[test]
+fn nesting_and_parameter_limits_are_independent_across_languages() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let limits = |n| json!({"rust":n,"typescript":n,"tsx":n,"python":n});
+    let config = |depth, count| {
+        fs::write(root.join(".lint-action.json"),json!({
+        "mode":"strict","limits":{},"nesting_limits":limits(depth),"parameter_limits":limits(count),
+        "severities":{"parameter-count":"warn"}
+    }).to_string()).unwrap()
+    };
+    for (file, src) in [
+        (
+            "f.rs",
+            "impl X { fn deep(&self, x: bool, /* arg */ (a,b): (i32,i32)) { if x { loop { break; } } } }",
+        ),
+        (
+            "f.ts",
+            "function deep(this: X, {a,b}: X, y = 1, ...rest: number[]) { if(a){ while(b) break; } }",
+        ),
+        (
+            "f.tsx",
+            "const deep = (x: boolean, y?: string, z = 2) => x ? <p>{y ? y : z}</p> : null;",
+        ),
+        (
+            "f.py",
+            "def deep(self, /, a=1, *, b: int=2):\n if a:\n  for x in b: pass\n",
+        ),
+    ] {
+        fs::write(root.join(file), src).unwrap();
+    }
+    config(1, 2);
+    let (code, report) = run(root, &["scan"]);
+    assert_eq!(code, 1, "{report}");
+    let findings = report["findings"].as_array().unwrap();
+    assert_eq!(findings.len(), 8, "{report}");
+    for pair in findings.chunks_exact(2) {
+        assert_eq!(pair[0]["rule"], "nesting-depth");
+        assert_eq!(pair[0]["score"], 2, "{pair:?}");
+        assert_eq!(pair[1]["rule"], "parameter-count");
+        assert_eq!(pair[1]["score"], 3, "{pair:?}");
+        assert_eq!(pair[1]["status"], "reported");
+    }
+    config(2, 2);
+    assert_eq!(run(root, &["scan"]).0, 0);
+    config(2, 3);
+    assert_eq!(run(root, &["scan"]).1["findings"], json!([]));
+    config(0, 2);
+    assert_eq!(run(root, &["validate"]).0, 2);
+    config(2, 0);
+    assert_eq!(run(root, &["validate"]).0, 2);
+}
+
+#[test]
+fn nested_functions_reset_depth_and_else_if_is_flat() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::write(root.join(".lint-action.json"),r#"{"mode":"strict","limits":{},"nesting_limits":{"rust":1,"typescript":1,"python":1},"parameter_limits":{"rust":1,"python":1}}"#).unwrap();
+    fs::write(
+        root.join("f.rs"),
+        "fn f(x:bool){ if x { let run = |a,b| if a { b } else { false }; } else if x {} }",
+    )
+    .unwrap();
+    fs::write(root.join("f.ts"),"function outer(){if(a){function inner(){if(b){while(c) work();}}} else if (b) { work(); }}").unwrap();
+    fs::write(
+        root.join("f.py"),
+        "callback = lambda *args, **kwargs: args\n",
+    )
+    .unwrap();
+    let (_, report) = run(root, &["scan"]);
+    let findings = report["findings"].as_array().unwrap();
+    assert_eq!(findings.len(), 3, "{report}");
+    for item in findings {
+        assert_eq!(item["score"], 2, "{item}");
+        if item["rule"] == "nesting-depth" {
+            assert_eq!(item["name"], "inner");
+        } else {
+            assert_eq!(item["rule"], "parameter-count");
+        }
+    }
+}
+
+#[test]
+fn callable_limits_participate_in_baselines_and_comparisons() {
+    let dir = tempfile::tempdir().unwrap();
+    let base = dir.path();
+    let other = tempfile::tempdir().unwrap();
+    fs::write(base.join(".lint-action.json"), r#"{"mode":"baseline","limits":{},"nesting_limits":{"python":1},"parameter_limits":{"python":1}}"#).unwrap();
+    fs::write(
+        base.join("f.py"),
+        "def f(a,b):\n return [x for y in a for x in y]\n",
+    )
+    .unwrap();
+    let (code, baseline) = run(base, &["baseline"]);
+    assert_eq!(code, 0);
+    assert_eq!(baseline["entries"].as_array().unwrap().len(), 2);
+    fs::write(
+        base.join(".lint-action-baseline.json"),
+        baseline.to_string(),
+    )
+    .unwrap();
+    let (code, initial) = run(base, &["scan"]);
+    assert_eq!(code, 0);
+    assert!(
+        initial["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|f| f["status"] == "baselined")
+    );
+    fs::write(
+        other.path().join("f.py"),
+        "def f(a,b,c):\n return [x for x in a]\n",
+    )
+    .unwrap();
+    let (code, report) = run(
+        other.path(),
+        &["compare", "--base-root", base.to_str().unwrap()],
+    );
+    assert_eq!(code, 1, "{report}");
+    let changes = report["comparison"]["changes"].as_array().unwrap();
+    assert!(
+        changes
+            .iter()
+            .any(|c| c["category"] == "fixed" && c["rule"] == "nesting-depth")
+    );
+    assert!(
+        changes
+            .iter()
+            .any(|c| c["category"] == "worsened" && c["rule"] == "parameter-count")
+    );
+}

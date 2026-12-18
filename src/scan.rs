@@ -232,10 +232,7 @@ fn scan_file(
     let Some(language) = Language::from_path(path) else {
         return Ok(None);
     };
-    let active_for_language = Rule::ALL
-        .into_iter()
-        .any(|rule| policy.active_for(language, rule));
-    if !active_for_language || !policy.selects(language) || !policy.includes(path) {
+    if !policy.selects(language) || !policy.includes(path) {
         return Ok(None);
     }
     let error = |kind, message| path_error(kind, path, message);
@@ -259,6 +256,8 @@ fn scan_file(
             cyclomatic_enabled: policy.active_for(language, Rule::CyclomaticComplexity),
             cognitive_enabled: policy.active_for(language, Rule::CognitiveComplexity),
             finally_enabled: policy.active_for(language, Rule::FinallyExit),
+            nesting_enabled: policy.active_for(language, Rule::NestingDepth),
+            parameters_enabled: policy.active_for(language, Rule::ParameterCount),
             callable_lines_enabled: policy.active_for(language, Rule::CallableLines),
             empty_handler_enabled: policy.active_for(language, Rule::EmptyHandler),
         },

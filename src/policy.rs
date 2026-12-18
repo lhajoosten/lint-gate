@@ -64,6 +64,10 @@ struct Config {
     #[serde(default)]
     callable_line_limits: BTreeMap<Language, u32>,
     #[serde(default)]
+    nesting_limits: BTreeMap<Language, u32>,
+    #[serde(default)]
+    parameter_limits: BTreeMap<Language, u32>,
+    #[serde(default)]
     duplication: Option<DuplicationConfig>,
     #[serde(default)]
     finally_exit: bool,
@@ -99,6 +103,8 @@ pub struct Policy {
     limits: BTreeMap<Language, u32>,
     cognitive_limits: BTreeMap<Language, u32>,
     callable_line_limits: BTreeMap<Language, u32>,
+    nesting_limits: BTreeMap<Language, u32>,
+    parameter_limits: BTreeMap<Language, u32>,
     include: GlobSet,
     exclude: GlobSet,
 }
@@ -123,6 +129,8 @@ impl Policy {
             limits: config.limits,
             cognitive_limits: config.cognitive_limits,
             callable_line_limits: config.callable_line_limits,
+            nesting_limits: config.nesting_limits,
+            parameter_limits: config.parameter_limits,
             include: compile_globs(&config.include).map_err(invalid)?,
             exclude: compile_globs(&config.exclude).map_err(invalid)?,
         })
@@ -144,24 +152,17 @@ impl Policy {
     }
 
     pub fn any_active(&self) -> bool {
-        (self.active(Rule::CallableLines) && !self.callable_line_limits.is_empty())
-            || (self.active(Rule::CyclomaticComplexity) && !self.limits.is_empty())
-            || (self.active(Rule::CognitiveComplexity)
-                && self
-                    .limits
-                    .keys()
-                    .any(|language| self.limit(*language, Rule::CognitiveComplexity).is_some()))
-            || (self.active(Rule::SourceDuplication) && self.duplication_minimum.is_some())
-            || (self.active(Rule::FinallyExit) && self.finally_exit)
-            || (self.active(Rule::EmptyHandler) && self.empty_handler)
+        LANGUAGES.into_iter().any(|language| self.selects(language))
     }
 
     pub fn active_for(&self, language: Language, rule: Rule) -> bool {
         self.active(rule)
             && match rule {
-                Rule::CyclomaticComplexity => self.limits.contains_key(&language),
-                Rule::CallableLines => self.callable_line_limits.contains_key(&language),
-                Rule::CognitiveComplexity => self.limit(language, rule).is_some(),
+                Rule::CyclomaticComplexity
+                | Rule::CallableLines
+                | Rule::CognitiveComplexity
+                | Rule::ParameterCount
+                | Rule::NestingDepth => self.limit(language, rule).is_some(),
                 Rule::FinallyExit => self.finally_exit && rule.supports(language),
                 Rule::EmptyHandler => self.empty_handler && rule.supports(language),
                 Rule::SourceDuplication => {
@@ -172,6 +173,8 @@ impl Policy {
 
     pub fn limit(&self, language: Language, rule: Rule) -> Option<u32> {
         match rule {
+            Rule::NestingDepth => self.nesting_limits.get(&language).copied(),
+            Rule::ParameterCount => self.parameter_limits.get(&language).copied(),
             Rule::CallableLines => self.callable_line_limits.get(&language).copied(),
             Rule::CyclomaticComplexity => self.limits.get(&language).copied(),
             Rule::CognitiveComplexity
@@ -197,11 +200,9 @@ impl Policy {
     }
 
     pub fn selects(&self, language: Language) -> bool {
-        self.limits.contains_key(&language)
-            || self.callable_line_limits.contains_key(&language)
-            || (self.finally_exit && Rule::FinallyExit.supports(language))
-            || (self.empty_handler && Rule::EmptyHandler.supports(language))
-            || (self.duplication_minimum.is_some() && Rule::SourceDuplication.supports(language))
+        Rule::ALL
+            .into_iter()
+            .any(|rule| self.active_for(language, rule))
     }
 
     pub fn includes(&self, path: &Path) -> bool {
@@ -225,22 +226,7 @@ fn validate_config(config: &Config, duplication_minimum: Option<u32>) -> Result<
     if duplication_minimum == Some(0) {
         return Err("duplication.minimum_tokens must be positive".into());
     }
-    if (config.limits.is_empty()
-        && config.callable_line_limits.is_empty()
-        && duplication_minimum.is_none()
-        && !config.finally_exit
-        && !config.empty_handler)
-        || config.limits.values().any(|&limit| limit == 0)
-    {
-        return Err("limits must enable at least one language and be positive".into());
-    }
-    if config
-        .callable_line_limits
-        .values()
-        .any(|&limit| limit == 0)
-    {
-        return Err("callable_line_limits must be positive".into());
-    }
+    validate_callable_limits(config, duplication_minimum)?;
     if config.cognitive_limits.iter().any(|(&language, &limit)| {
         limit == 0
             || !Rule::CognitiveComplexity.supports(language)
@@ -256,16 +242,46 @@ fn validate_config(config: &Config, duplication_minimum: Option<u32>) -> Result<
     Ok(())
 }
 
+fn validate_callable_limits(
+    config: &Config,
+    duplication_minimum: Option<u32>,
+) -> Result<(), String> {
+    if (config.limits.is_empty()
+        && config.callable_line_limits.is_empty()
+        && config.nesting_limits.is_empty()
+        && config.parameter_limits.is_empty()
+        && duplication_minimum.is_none()
+        && !config.finally_exit
+        && !config.empty_handler)
+        || config.limits.values().any(|&limit| limit == 0)
+    {
+        return Err("limits must enable at least one language and be positive".into());
+    }
+
+    for (name, limits) in [
+        ("callable_line_limits", &config.callable_line_limits),
+        ("nesting_limits", &config.nesting_limits),
+        ("parameter_limits", &config.parameter_limits),
+    ] {
+        if limits.values().any(|limit| *limit == 0) {
+            return Err(format!("{name} must be positive"));
+        }
+    }
+    Ok(())
+}
+
+const LANGUAGES: [Language; 4] = [
+    Language::Rust,
+    Language::Typescript,
+    Language::Tsx,
+    Language::Python,
+];
+
 fn default_limits() -> BTreeMap<Language, u32> {
-    [
-        Language::Rust,
-        Language::Typescript,
-        Language::Tsx,
-        Language::Python,
-    ]
-    .into_iter()
-    .map(|language| (language, DEFAULT_LIMIT))
-    .collect()
+    LANGUAGES
+        .into_iter()
+        .map(|language| (language, DEFAULT_LIMIT))
+        .collect()
 }
 
 fn all_paths() -> Vec<String> {

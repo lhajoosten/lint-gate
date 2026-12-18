@@ -111,9 +111,8 @@ fn outcome(policy: &Policy, item: Option<&Finding>, reference: &Finding) -> &'st
 }
 
 fn covered(policy: &Policy, path: &Path, rule: Rule) -> bool {
-    Language::from_path(path).is_some_and(|language| {
-        policy.includes(path) && policy.selects(language) && policy.active_for(language, rule)
-    })
+    Language::from_path(path)
+        .is_some_and(|language| policy.includes(path) && policy.active_for(language, rule))
 }
 
 fn finding_covered(policy: &Policy, finding: &Finding) -> bool {

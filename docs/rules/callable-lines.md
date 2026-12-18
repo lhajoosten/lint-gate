@@ -20,6 +20,23 @@ Blank lines within literals are excluded. Closing delimiters of literals count a
 
 This is a size signal, not a substitute for complexity or design review. Declarative TSX and multiline data literals can score highly without difficult control flow. Start with report-only, review examples in each language, and choose limits for the repository before enabling enforcement.
 
+## Nesting and parameters
+
+Both rules use the same callable boundaries, paths, severity levels, baselines and comparisons as `callable-lines`. Each map accepts positive integer limits for Rust, Python, TypeScript and TSX. Equality passes. Omitted languages stay disabled. Set `limits` to an empty object to enable just these checks.
+
+```json
+{
+  "mode": "strict",
+  "limits": {},
+  "nesting_limits": {"rust": 3, "typescript": 3, "tsx": 3, "python": 3},
+  "parameter_limits": {"rust": 5, "typescript": 5, "tsx": 5, "python": 5},
+  "severities": {"parameter-count": "warn"}
+}
+```
+
+- `nesting-depth` measures the maximum number of enclosing control-flow constructs inside the body. An outer loop containing an `if` has depth two. Conditionals including ternaries, loops, switch or match expressions and try statements each add one level. Arms and handlers share the enclosing level. Each Python comprehension contributes one level per `for` clause. A flat `else if` or `elif` chain stays at one level. Plain blocks and boolean operators add nothing. Nested functions and closures start their own measurement.
+- `parameter-count` counts declared top-level parameters. A destructured argument, rest argument, defaulted argument or explicit receiver such as Rust `&self` or Python `self` counts once. TypeScript’s type-only `this`, Python’s bare `*` and `/` separators, attributes and comments do not count.
+
 ## Report-only rehearsal
 
 The mixed-language Action fixture used a two-line limit for each language. It reported the three-line routines in Rust, TypeScript and Python and the four-line TSX view. The Action exited successfully. In a real workflow, a routine with many sequential stages like the Rust example can benefit from extracting a named step. The TSX view is declarative markup, so its report alone gives little reason to split it.
