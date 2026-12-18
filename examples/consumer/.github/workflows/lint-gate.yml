@@ -7,6 +7,6 @@ permissions:
 
 jobs:
   lint:
-    uses: lhajoosten/lint-gate/.github/workflows/lint-gate.yml@c1ac77aa01bd4438389a7c6d7057b151a5e27cad # v0.7.0
+    uses: lhajoosten/lint-gate/.github/workflows/lint-gate.yml@9d31705b5de3a2829b42fd2be9bda4894845a9e3 # v0.8.0
     with:
       comment: true
