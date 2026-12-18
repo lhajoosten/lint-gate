@@ -183,11 +183,12 @@ fn publish() -> Result<String> {
         &verify_current,
         &manifest,
         findings,
-        comparison_line(&report["comparison"], &manifest),
+        comparison_line(&report, &manifest, target.outcome() == Outcome::Passed),
     )
 }
 
-fn comparison_line(value: &Value, manifest: &evidence::Manifest) -> Option<String> {
+fn comparison_line(report: &Value, manifest: &evidence::Manifest, passed: bool) -> Option<String> {
+    let value = &report["comparison"];
     if value["status"] != "complete"
         || !matches!(value["format_version"].as_u64(), Some(1 | 2))
         || value["base_revision"] != manifest.base
@@ -202,7 +203,12 @@ fn comparison_line(value: &Value, manifest: &evidence::Manifest) -> Option<Strin
         .map(|change| serde_json::from_value(change["category"].clone()))
         .collect::<serde_json::Result<Vec<_>>>()
         .ok()?;
-    Some(render::counts(unchanged, changes.into_iter()))
+    let mut line = render::counts(unchanged, changes.into_iter());
+    if passed && report["mode"] == "baseline" {
+        let advice = serde_json::from_value(value["baseline_advice"].clone()).ok();
+        render::baseline_note(&mut line, advice.as_ref());
+    }
+    Some(line)
 }
 
 fn publish_evidence(

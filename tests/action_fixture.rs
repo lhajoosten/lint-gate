@@ -680,6 +680,36 @@ mod unix {
         );
     }
 
+    fn baseline_reduction_advice() {
+        let fixture = Fixture::new();
+        let repo = fixture.workspace.join("action-fixture-pass");
+        let baseline = repo.join(BASELINE);
+        let before = fs::read(&baseline).unwrap();
+        let mut command = fixture.command(&fixture.workspace, "action-fixture-pass");
+        let (_, clean, _) = fixture.run(&mut command, 0);
+        assert!(!clean.contains("baseline-review"));
+        fs::write(repo.join("legacy.ts"), "export const old = () => 1;").unwrap();
+        commit(&repo, "Fix the accepted finding");
+        let (_, summary, report) = fixture.run(&mut command, 0);
+        assert!(
+            summary.contains("Remove 1") && summary.contains("lint-gate baseline-review"),
+            "{summary}"
+        );
+        assert_eq!(
+            read(&report.unwrap())["comparison"]["baseline_advice"],
+            json!({"remove":1,"lower":0})
+        );
+        assert_eq!(fs::read(&baseline).unwrap(), before);
+        fs::write(
+            repo.join("regression.ts"),
+            "function bad() { if (x) return; }",
+        )
+        .unwrap();
+        commit(&repo, "Introduce a blocker");
+        let (_, blocked, _) = fixture.run(&mut command, 1);
+        assert!(!blocked.contains("baseline-review"));
+    }
+
     fn stage_verified_scan_evidence() {
         let fixture = Fixture::new();
         let candidate = fixture.workspace.join("action-fixture-fail");
@@ -851,6 +881,7 @@ mod unix {
                 finally_exit_annotations();
                 empty_handler_annotations();
                 exact_event_base_and_synthetic_merge();
+                baseline_reduction_advice();
                 stage_verified_scan_evidence();
             }
             [mode, workspace] if mode == "build" => {

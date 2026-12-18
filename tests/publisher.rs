@@ -795,6 +795,30 @@ fn app_explains_blockers_and_warnings() {
 }
 
 #[test]
+fn app_suggests_baseline_review_after_an_improvement() {
+    let fixture = PublicationFixture::new();
+    let result = fixture.publish(2, &[], true, &[], |cmd| {
+        let path = cmd
+            .get_envs()
+            .find(|(k, _)| *k == "FINDINGS_REPORT")
+            .unwrap()
+            .1
+            .unwrap();
+        let mut report: Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
+        report["mode"] = json!("baseline");
+        report["comparison"]["baseline_advice"] = json!({"remove":0,"lower":1});
+        fs::write(path, report.to_string()).unwrap();
+    });
+    assert!(result.status.success(), "{result:?}");
+    let state = fixture.mock.state.lock().unwrap();
+    let body = state.issue["body"].as_str().unwrap();
+    assert!(
+        body.contains("Lower 1") && body.contains("lint-gate baseline-review"),
+        "{body}"
+    );
+}
+
+#[test]
 fn stale_comparison_cannot_claim_fixes() {
     let fixture = PublicationFixture::new();
     let result = fixture.publish(2, &[], true, &[], |cmd| {
