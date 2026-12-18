@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "dependencies": {
-    "dependency-cruiser": "17.3.8",
+    "dependency-cruiser": "17.4.3",
     "typescript": "5.9.3"
   }
 }
