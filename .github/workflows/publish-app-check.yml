@@ -183,6 +183,12 @@ jobs:
           PROVIDER_REPOSITORY: ${{ steps.verify.outputs.scanner_repository }}
           PROVIDER_SHA: ${{ steps.verify.outputs.scanner_sha }}
         run: bash ../publisher-tool/scripts/install-runtime.sh "$RUNNER_TEMP/lint-gate-build"
+      - name: Install architecture engine when the trusted base policy requires it
+        if: steps.verify.outputs.ready == 'true' && steps.verify.outputs.scan_complete == 'true'
+        working-directory: scanner-tool
+        env:
+          VERIFIED_BASE: ${{ steps.verify.outputs.base }}
+        run: bash ../publisher-tool/scripts/install-conversation-architecture.sh ../candidate "$VERIFIED_BASE"
       - name: Independently scan the verified PR merge tree
         id: rescan
         if: steps.verify.outputs.ready == 'true' && steps.verify.outputs.scan_complete == 'true'
