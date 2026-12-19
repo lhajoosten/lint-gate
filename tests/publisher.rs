@@ -768,6 +768,127 @@ fn conversation_publishes_empty_handler_and_rejects_malformed_evidence() {
 }
 
 #[test]
+fn conversation_publishes_architecture_v4_file_threads_and_rejects_invalid_evidence() {
+    let fixture = PublicationFixture::new();
+    fixture.blocking(true);
+    let blocker = json!({
+        "rule": "dependency-cruiser/provider-boundary",
+        "path": "flow.ts",
+        "target": "sdk/internal.ts",
+        "severity": "error",
+        "status": "blocking",
+    });
+    assert!(
+        !fixture
+            .publish(
+                3,
+                std::slice::from_ref(&blocker),
+                true,
+                &["flow.ts"],
+                |_| {}
+            )
+            .status
+            .success()
+    );
+    let mut bad_target = blocker.clone();
+    bad_target["target"] = json!("");
+    assert!(
+        !fixture
+            .publish(4, &[bad_target], true, &["flow.ts"], |_| {})
+            .status
+            .success()
+    );
+    let mut bad_score = blocker.clone();
+    bad_score["score"] = json!(1);
+    assert!(
+        !fixture
+            .publish(4, &[bad_score], true, &["flow.ts"], |_| {})
+            .status
+            .success()
+    );
+    let mut bad_path = blocker.clone();
+    bad_path["path"] = json!("../flow.ts");
+    assert!(
+        !fixture
+            .publish(4, &[bad_path], true, &["flow.ts"], |_| {})
+            .status
+            .success()
+    );
+
+    let cycle_blocker = json!({
+        "rule": "dependency-cruiser/no-cycles",
+        "path": "flow.ts",
+        "target": "other.ts",
+        "cycle": ["flow.ts", "other.ts", "flow.ts"],
+        "severity": "error",
+        "status": "blocking",
+    });
+    let warning = json!({
+        "rule": "dependency-cruiser/warn-boundary",
+        "path": "unchanged.ts",
+        "target": "legacy.ts",
+        "severity": "warn",
+        "status": "reported",
+    });
+    let valid = fixture.publish(
+        4,
+        &[blocker.clone(), cycle_blocker, warning],
+        true,
+        &["flow.ts"],
+        |_| {},
+    );
+    assert!(valid.status.success(), "{valid:?}");
+    let state = fixture.mock.state.lock().unwrap();
+    assert_eq!(state.reviews.len(), 2);
+    assert_eq!(state.reviews[0]["subject_type"], "file");
+    assert!(state.reviews[0].get("line").is_none());
+    let first = state.reviews[0]["body"].as_str().unwrap();
+    assert!(first.contains("dependency-cruiser/provider-boundary"));
+    assert!(first.contains("target `\"sdk/internal.ts\"`"));
+    assert!(!first.contains("null") && !first.contains("score") && !first.contains("``"));
+    let second = state.reviews[1]["body"].as_str().unwrap();
+    assert!(second.contains("cycle `\"flow.ts\"` -> `\"other.ts\"` -> `\"flow.ts\"`"));
+    let summary = state.issue["body"].as_str().unwrap();
+    assert!(summary.contains("dependency-cruiser/warn-boundary"));
+    assert!(summary.contains("target `\"legacy.ts\"`"));
+    assert!(!summary.contains("null") && !summary.contains("``"));
+}
+
+#[test]
+fn conversation_accepts_v4_with_unscored_rules_and_summarizes_unanchored_architecture() {
+    let fixture = PublicationFixture::new();
+    fixture.blocking(true);
+    let arch = json!({
+        "rule": "dependency-cruiser/provider-boundary",
+        "path": "unchanged.ts",
+        "target": "sdk/internal.ts",
+        "severity": "error",
+        "status": "blocking",
+    });
+    let mut finally_blocker = finding("flow", 2, "blocking");
+    finally_blocker["rule"] = json!("finally-exit");
+    finally_blocker["range"]["end"] = json!({"line": 2, "column": 7});
+    finally_blocker["transfer"] = json!("return");
+    finally_blocker["message"] = json!("return exits finally");
+    finally_blocker.as_object_mut().unwrap().remove("score");
+    finally_blocker.as_object_mut().unwrap().remove("limit");
+    let valid = fixture.publish(4, &[arch, finally_blocker], true, &["flow.ts"], |_| {});
+    assert!(valid.status.success(), "{valid:?}");
+    let state = fixture.mock.state.lock().unwrap();
+    assert_eq!(state.reviews.len(), 1);
+    assert!(
+        state.reviews[0]["body"]
+            .as_str()
+            .unwrap()
+            .contains("return exits finally")
+    );
+    let summary = state.issue["body"].as_str().unwrap();
+    assert!(summary.contains("Unanchored blocking error"));
+    assert!(summary.contains("dependency-cruiser/provider-boundary"));
+    assert!(summary.contains("target `\"sdk/internal.ts\"`"));
+}
+
+#[test]
 fn app_explains_blockers_and_warnings() {
     let fixture = PublicationFixture::new();
     fixture.blocking(true);

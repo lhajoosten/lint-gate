@@ -366,6 +366,9 @@ fn identity(finding: &Value) -> String {
         json!({"rule": finding["rule"], "path": finding["path"], "language": finding["language"],
             "scope": finding["scope"], "name": finding["name"], "range": finding["range"],
             "transfer": finding["transfer"]})
+    } else if evidence::is_architecture(finding) {
+        json!({"rule": finding["rule"], "path": finding["path"], "target": finding["target"],
+            "cycle": finding.get("cycle").unwrap_or(&json!([]))})
     } else {
         json!({"rule": finding["rule"], "path": finding["path"], "language": finding["language"],
             "scope": finding["scope"], "name": finding["name"]})
@@ -988,10 +991,17 @@ fn thread_body(
         .line
         .map_or_else(String::new, |line| format!(":{line}"));
     let detail = finding_detail(finding);
+    let subject = if evidence::is_architecture(finding) {
+        code(&finding["rule"])
+    } else {
+        format!(
+            "{} {}",
+            code(&finding["rule"]),
+            code(&json!(finding["name"].as_str().unwrap_or_default()))
+        )
+    };
     format!(
-        "{marker}\n<!-- lint-gate-finding:{identity} -->\n**Lint Gate blocking finding**\n\nRule {} {} ({}) at {}{line}{detail}.\n\n[Open the verified scan]({details})",
-        code(&finding["rule"]),
-        code(&json!(finding["name"].as_str().unwrap_or_default())),
+        "{marker}\n<!-- lint-gate-finding:{identity} -->\n**Lint Gate blocking finding**\n\nRule {subject} ({}) at {}{line}{detail}.\n\n[Open the verified scan]({details})",
         code(&json!(finding["severity"].as_str().unwrap_or("error"))),
         code(&json!(anchor.path))
     )
@@ -1031,7 +1041,19 @@ fn explanation(finding: &Value) -> String {
 }
 
 fn finding_detail(finding: &Value) -> String {
-    if finding["rule"] == "macro-control-flow" {
+    if evidence::is_architecture(finding) {
+        let target = code(&finding["target"]);
+        match finding["cycle"]
+            .as_array()
+            .filter(|items| !items.is_empty())
+        {
+            Some(cycle) => format!(
+                "; target {target}; cycle {}",
+                cycle.iter().map(code).collect::<Vec<_>>().join(" -> ")
+            ),
+            None => format!("; target {target}"),
+        }
+    } else if finding["rule"] == "macro-control-flow" {
         format!(
             "; {} ({})",
             code(&finding["message"]),
@@ -1045,6 +1067,43 @@ fn finding_detail(finding: &Value) -> String {
             code(&finding["score"]),
             code(&finding["limit"]),
             explanation(finding)
+        )
+    }
+}
+
+fn summary_item(heading: &str, finding: &Value) -> String {
+    let location = evidence::locations(finding)
+        .iter()
+        .filter_map(|item| item["path"].as_str())
+        .collect::<Vec<_>>()
+        .join(", ");
+    let location = if location.is_empty() {
+        "location unavailable"
+    } else {
+        &location
+    };
+    let severity = finding["severity"]
+        .as_str()
+        .unwrap_or(if finding["status"] == "blocking" {
+            "error"
+        } else {
+            "warn"
+        });
+    let detail = finding_detail(finding).replacen("; ", " · ", 1);
+    if evidence::is_architecture(finding) {
+        format!(
+            "- **{heading}** · {} · {} · {}{detail}",
+            code(&finding["rule"]),
+            code(&json!(severity)),
+            code(&json!(location))
+        )
+    } else {
+        format!(
+            "- **{heading}** · {} · {} · {} · {}{detail}",
+            code(&finding["rule"]),
+            code(&json!(severity)),
+            code(&json!(finding["name"].as_str().unwrap_or_default())),
+            code(&json!(location))
         )
     }
 }
@@ -1065,31 +1124,7 @@ fn summary_body(
         format!("[Open the verified scan]({details})"),
     ];
     for (heading, finding) in items.iter().take(MAX_SUMMARY) {
-        let location = evidence::locations(finding)
-            .iter()
-            .filter_map(|item| item["path"].as_str())
-            .collect::<Vec<_>>()
-            .join(", ");
-        let location = if location.is_empty() {
-            "location unavailable"
-        } else {
-            &location
-        };
-        let severity = finding["severity"]
-            .as_str()
-            .unwrap_or(if finding["status"] == "blocking" {
-                "error"
-            } else {
-                "warn"
-            });
-        parts.push(format!(
-            "- **{heading}** · {} · {} · {} · {}{}",
-            code(&finding["rule"]),
-            code(&json!(severity)),
-            code(&json!(finding["name"].as_str().unwrap_or_default())),
-            code(&json!(location)),
-            finding_detail(finding).replacen("; ", " · ", 1)
-        ));
+        parts.push(summary_item(heading, finding));
     }
     if items.len() > MAX_SUMMARY {
         parts.push(format!(
