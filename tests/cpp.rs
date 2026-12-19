@@ -364,3 +364,182 @@ fn cpp_callable_lines_exclude_nested_lambda_bodies() {
     assert_eq!(findings[0]["score"], 3);
     assert_eq!(findings[1]["score"], 3);
 }
+
+#[test]
+fn lambda_capture_decisions_belong_to_enclosing_callable() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let source = r#"inline int run(bool a, bool b) {
+    if (b) {
+        auto callback = [value = a ? 1 : 0] { return value; };
+        return callback();
+    }
+    return 0;
+}
+"#;
+    fs::write(root.join("capture.hpp"), source).unwrap();
+    write_policy(
+        root,
+        json!({"mode":"strict", "limits":{"cpp":2}, "nesting_limits":{"cpp":1}}),
+    );
+    let (status, report) = run(root, &["scan", "--explain"]);
+    assert_eq!(status, 1, "{report}");
+    let findings = report["findings"].as_array().unwrap();
+    assert_eq!(findings.len(), 2, "{report}");
+    assert_eq!(findings[0]["rule"], "cyclomatic-complexity");
+    assert_eq!(findings[0]["score"], 3);
+    assert_eq!(findings[1]["rule"], "nesting-depth");
+    assert_eq!(findings[1]["score"], 2);
+    for finding in findings {
+        assert_eq!(finding["range"]["start"]["line"], 1);
+    }
+    write_policy(
+        root,
+        json!({"mode":"strict", "limits":{"cpp":3}, "nesting_limits":{"cpp":2}}),
+    );
+    assert_eq!(run(root, &["scan"]).0, 0);
+}
+
+#[test]
+fn lambda_captures_and_bodies_keep_separate_owners() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let source = r#"bool flag;
+auto global = [value = flag ? 1 : 0] { return value; };
+int outer(bool a, bool b) {
+    auto callback = [value = a ? 1 : 0](bool input) { return input ? value : 0; };
+    return callback(b);
+}
+int nested(bool a, bool b) {
+    auto outer = [callback = [value = a ? 1 : 0](bool input) { return input ? value : 0; }](bool input) {
+        if (input) return callback(input);
+        return 0;
+    };
+    return outer(b);
+}
+"#;
+    fs::write(root.join("captures.cpp"), source).unwrap();
+    write_policy(root, json!({"mode":"strict", "limits":{"cpp":1}}));
+    let (status, report) = run(root, &["scan"]);
+    assert_eq!(status, 1, "{report}");
+    let findings = report["findings"].as_array().unwrap();
+    let scores = findings
+        .iter()
+        .map(|f| {
+            (
+                f["range"]["start"]["line"].as_u64().unwrap(),
+                f["scope"].as_array().unwrap().len(),
+                f["score"].as_u64().unwrap(),
+            )
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        scores,
+        [(3, 1, 2), (4, 2, 2), (7, 1, 2), (8, 2, 2), (8, 2, 2)],
+        "{report}"
+    );
+}
+
+#[test]
+fn windows_member_calling_conventions_keep_definitions_and_declarations_distinct() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let source = r#"using DWORD = unsigned long;
+struct Decoder {
+    static DWORD __stdcall callback(int value);
+    int __stdcall process(int a, int b) { if (a) { if (b) return a; } return 0; }
+    virtual int __cdecl query(int value) = 0;
+    static int __fastcall fast(int a, int b) { return a ? b : 0; }
+    int __vectorcall vector_decl(int value);
+    int __vectorcall vector(int a, int b) const { return a ? b : 0; }
+    int __thiscall member(int a, int b) { return a ? b : 0; }
+    const char* text = "__stdcall";
+};
+"#;
+    fs::write(root.join("decoder.hpp"), source).unwrap();
+    write_policy(
+        root,
+        json!({"mode":"strict", "limits":{"cpp":1}, "nesting_limits":{"cpp":1}, "parameter_limits":{"cpp":1}}),
+    );
+    let (status, report) = run(root, &["scan"]);
+    assert_eq!(status, 1, "{report}");
+    assert_eq!(report["diagnostics"], json!([]));
+    let findings = report["findings"].as_array().unwrap();
+    let scores = findings
+        .iter()
+        .map(|f| {
+            (
+                f["range"]["start"]["line"].as_u64().unwrap(),
+                f["rule"].as_str().unwrap(),
+                f["score"].as_u64().unwrap(),
+            )
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        scores,
+        [
+            (4, "cyclomatic-complexity", 3),
+            (4, "nesting-depth", 2),
+            (4, "parameter-count", 2),
+            (6, "cyclomatic-complexity", 2),
+            (6, "parameter-count", 2),
+            (8, "cyclomatic-complexity", 2),
+            (8, "parameter-count", 2),
+            (9, "cyclomatic-complexity", 2),
+            (9, "parameter-count", 2)
+        ],
+        "{report}"
+    );
+    assert_eq!(findings[0]["range"]["start"]["column"], 5);
+    assert_eq!(
+        findings[0]["range"]["end"]["column"],
+        source.lines().nth(3).unwrap().len() + 1
+    );
+    assert_eq!(findings[0]["scope"][0]["name"], "Decoder");
+    write_policy(
+        root,
+        json!({"mode":"strict", "limits":{"cpp":3}, "nesting_limits":{"cpp":2}, "parameter_limits":{"cpp":2}}),
+    );
+    assert_eq!(run(root, &["scan"]).0, 0);
+    fs::write(
+        root.join("decoder.hpp"),
+        format!("{source}\nint broken( {{\n"),
+    )
+    .unwrap();
+    let (status, report) = run(root, &["scan"]);
+    assert_eq!(status, 2, "{report}");
+    assert!(
+        report["diagnostics"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|d| d["kind"] == "parse_error"
+                && d["range"]["start"]["line"].as_u64().unwrap() >= 12)
+    );
+}
+
+#[test]
+fn multiline_lambda_capture_lines_belong_to_enclosing_body() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let source = r#"inline int run(bool a) {
+    auto callback = [
+        value = a ? 1 : 0
+    ] {
+        return value;
+    };
+    return callback();
+}
+"#;
+    fs::write(root.join("capture.hpp"), source).unwrap();
+    write_policy(
+        root,
+        json!({"mode":"strict", "limits":{}, "callable_line_limits":{"cpp":4}}),
+    );
+    let (status, report) = run(root, &["scan"]);
+    assert_eq!(status, 1, "{report}");
+    let findings = report["findings"].as_array().unwrap();
+    assert_eq!(findings.len(), 1, "{report}");
+    assert_eq!(findings[0]["score"], 5);
+    assert_eq!(findings[0]["range"]["start"]["line"], 1);
+}

@@ -45,8 +45,8 @@ pub fn analyze(
     parser
         .set_language(&language.grammar())
         .map_err(|error| parser_error(&error.to_string()))?;
-    let tree = parser
-        .parse(source, None)
+    let tree = language
+        .parse(&mut parser, source)
         .ok_or_else(|| parser_error("Tree-sitter returned no syntax tree"))?;
     drop(parsing);
     let _analysis = crate::timing::span("scoring_and_token_collection");
@@ -69,6 +69,13 @@ pub fn analyze(
     }
 }
 
+struct WalkEntry {
+    entered_scope: bool,
+    is_callable: bool,
+    nested: u32,
+    suspended_callable: bool,
+}
+
 struct WalkState<'source, 'tree> {
     path: &'source str,
     language: Language,
@@ -79,7 +86,8 @@ struct WalkState<'source, 'tree> {
     duplicate_source: Option<duplication::Source>,
     scope: Vec<Scope>,
     active: Vec<Frame>,
-    entries: Vec<(bool, bool, u32)>,
+    suspended_callables: Vec<(Frame, Scope)>,
+    entries: Vec<WalkEntry>,
     ancestors: Vec<Node<'tree>>,
 }
 
@@ -104,6 +112,7 @@ impl<'source, 'tree> WalkState<'source, 'tree> {
             result: Analysis::default(),
             scope: Vec::new(),
             active: Vec::new(),
+            suspended_callables: Vec::new(),
             entries: Vec::new(),
             ancestors: Vec::new(),
         }
@@ -111,6 +120,9 @@ impl<'source, 'tree> WalkState<'source, 'tree> {
 
     fn enter(&mut self, node: Node<'tree>) {
         self.collect_parse_error(node);
+        // C++ init-captures are evaluated while constructing a lambda, in the
+        // surrounding callable. Resume the lambda's scope after its captures.
+        let suspended_callable = self.suspend_lambda_for_captures(node);
         let callable = self.language.callable(node, self.source);
         let is_callable = callable.is_some();
         let new_scope = callable.or_else(|| self.language.container(node, self.source));
@@ -121,8 +133,29 @@ impl<'source, 'tree> WalkState<'source, 'tree> {
         self.collect_control_flow(node);
         let nested = self.score_node(node, is_callable);
         self.collect_duplication(node);
-        self.entries.push((entered_scope, is_callable, nested));
+        self.entries.push(WalkEntry {
+            entered_scope,
+            is_callable,
+            nested,
+            suspended_callable,
+        });
         self.ancestors.push(node);
+    }
+
+    fn suspend_lambda_for_captures(&mut self, node: Node<'tree>) -> bool {
+        if self.language != Language::Cpp
+            || node.kind() != "lambda_capture_specifier"
+            || node
+                .parent()
+                .and_then(|parent| self.language.lambda_captures(parent))
+                != Some(node)
+        {
+            return false;
+        }
+        let frame = self.active.pop().expect("capture has a lambda frame");
+        let scope = self.scope.pop().expect("capture has a lambda scope");
+        self.suspended_callables.push((frame, scope));
+        true
     }
 
     fn collect_parse_error(&mut self, node: Node<'tree>) {
@@ -246,7 +279,12 @@ impl<'source, 'tree> WalkState<'source, 'tree> {
         if let Some(collector) = self.duplicate_source.as_mut() {
             collector.exit(node);
         }
-        let (entered_scope, is_callable, nested) = self.entries.pop().expect("cursor has an entry");
+        let WalkEntry {
+            entered_scope,
+            is_callable,
+            nested,
+            suspended_callable,
+        } = self.entries.pop().expect("cursor has an entry");
         self.ancestors.pop();
         if entered_scope {
             self.scope.pop();
@@ -259,6 +297,14 @@ impl<'source, 'tree> WalkState<'source, 'tree> {
                 .last_mut()
                 .expect("nesting is inside a callable")
                 .depth -= nested;
+        }
+        if suspended_callable {
+            let (frame, scope) = self
+                .suspended_callables
+                .pop()
+                .expect("capture suspended a lambda");
+            self.active.push(frame);
+            self.scope.push(scope);
         }
     }
 
@@ -398,6 +444,11 @@ fn nesting_depth(node: Node<'_>, language: Language, source: &str) -> u64 {
     let mut maximum = 0;
     while let Some((current, depth)) = stack.pop() {
         if starts_nested_callable(current, language, source) {
+            stack.extend(
+                language
+                    .lambda_captures(current)
+                    .map(|captures| (captures, depth)),
+            );
             continue;
         }
         let depth = depth + flow_levels(current);
@@ -453,6 +504,7 @@ fn callable_lines(node: Node<'_>, language: Language, source: &str) -> u64 {
     while let Some(current) = stack.pop() {
         if starts_nested_callable(current, language, source) {
             skip_callable_attributes(&mut stack, current, language);
+            stack.extend(language.lambda_captures(current));
             continue;
         }
         if matches!(current.kind(), "comment" | "line_comment" | "block_comment") {

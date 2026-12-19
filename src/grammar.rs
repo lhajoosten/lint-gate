@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use tree_sitter::{Language as Grammar, Node};
+use tree_sitter::{Language as Grammar, Node, Parser, Tree};
 
 mod cpp;
 
@@ -55,6 +55,14 @@ impl Language {
         }
     }
 
+    pub fn parse(self, parser: &mut Parser, source: &str) -> Option<Tree> {
+        if self == Self::Cpp {
+            cpp::parse(parser, source)
+        } else {
+            parser.parse(source, None)
+        }
+    }
+
     pub fn callable(self, node: Node<'_>, source: &str) -> Option<Scope> {
         if self == Self::Cpp {
             return cpp::callable(node, source);
@@ -98,6 +106,14 @@ impl Language {
             cpp::body(node)
         } else {
             node.child_by_field_name("body")
+        }
+    }
+
+    pub fn lambda_captures(self, node: Node<'_>) -> Option<Node<'_>> {
+        if self == Self::Cpp && node.kind() == "lambda_expression" {
+            node.child_by_field_name("captures")
+        } else {
+            None
         }
     }
 

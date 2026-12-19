@@ -1,5 +1,80 @@
 use super::{ANONYMOUS, Decision, Scope, binding, operator_is, scope};
-use tree_sitter::Node;
+use tree_sitter::{Node, Parser, Tree};
+
+// The pinned grammar recognizes Microsoft calling conventions on free functions
+// but can reject the same reserved keywords in member declarations. Retry only
+// these two observed declaration error shapes. Replacing the modifier with
+// spaces preserves all original source offsets and does not change control flow.
+pub(super) fn parse(parser: &mut Parser, source: &str) -> Option<Tree> {
+    let tree = parser.parse(source, None)?;
+    if let Some(normalized) = calling_convention_source(tree.root_node(), source) {
+        parser.parse(normalized, None)
+    } else {
+        Some(tree)
+    }
+}
+
+fn calling_convention_source(root: Node<'_>, source: &str) -> Option<Vec<u8>> {
+    let mut normalized = None;
+    let mut pending = vec![root];
+    while let Some(node) = pending.pop() {
+        if !node.has_error() {
+            continue;
+        }
+        if let Some(modifier) = misplaced_calling_modifier(node, source) {
+            let bytes = normalized.get_or_insert_with(|| source.as_bytes().to_vec());
+            bytes[modifier.byte_range()].fill(b' ');
+        }
+        pending.extend(node.named_children(&mut node.walk()));
+    }
+    normalized
+}
+
+fn misplaced_calling_modifier<'tree>(node: Node<'tree>, source: &str) -> Option<Node<'tree>> {
+    let modifier = match node.kind() {
+        "ERROR" => declaration_modifier(node)?,
+        "field_declaration" => split_declaration_modifier(node)?,
+        _ => return None,
+    };
+    matches!(
+        source.get(modifier.byte_range())?,
+        "__cdecl" | "__clrcall" | "__stdcall" | "__fastcall" | "__thiscall" | "__vectorcall"
+    )
+    .then_some(modifier)
+}
+
+fn declaration_modifier(error: Node<'_>) -> Option<Node<'_>> {
+    let declaration = error.parent()?;
+    let ty = declaration.child_by_field_name("type")?;
+    let declarator = declaration.child_by_field_name("declarator")?;
+    (matches!(
+        declaration.kind(),
+        "field_declaration" | "function_definition"
+    ) && ty.end_byte() <= error.start_byte()
+        && error.end_byte() <= declarator.start_byte()
+        && parameters(declaration).is_some())
+    .then_some(error)
+}
+
+// The grammar can also split a member at the calling convention token, leaving
+// a missing semicolon followed by a typeless function declaration or definition.
+fn split_declaration_modifier(declaration: Node<'_>) -> Option<Node<'_>> {
+    let modifier = declaration.child_by_field_name("declarator")?;
+    declaration.child_by_field_name("type")?;
+    let missing_semicolon = declaration
+        .children(&mut declaration.walk())
+        .any(|child| child.is_missing() && child.kind() == ";");
+    let mut next = declaration.next_named_sibling();
+    while next.is_some_and(|node| node.is_extra()) {
+        next = next?.next_named_sibling();
+    }
+    let continuation = next?;
+    (missing_semicolon
+        && matches!(continuation.kind(), "declaration" | "function_definition")
+        && continuation.child_by_field_name("type").is_none()
+        && parameters(continuation).is_some())
+    .then_some(modifier)
+}
 
 pub(super) fn callable(node: Node<'_>, source: &str) -> Option<Scope> {
     match node.kind() {
