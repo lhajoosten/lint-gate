@@ -78,6 +78,8 @@ struct Config {
     #[serde(default)]
     empty_handler: bool,
     #[serde(default)]
+    macro_control_flow: bool,
+    #[serde(default)]
     architecture: Option<crate::architecture::Config>,
     #[serde(default = "all_paths")]
     include: Vec<String>,
@@ -103,6 +105,7 @@ pub struct Policy {
     pub duplication_minimum: Option<u32>,
     pub finally_exit: bool,
     pub empty_handler: bool,
+    pub macro_control_flow: bool,
     pub architecture: Option<crate::architecture::Config>,
     limits: BTreeMap<Language, u32>,
     cognitive_limits: BTreeMap<Language, u32>,
@@ -131,6 +134,7 @@ impl Policy {
             duplication_minimum,
             finally_exit: config.finally_exit,
             empty_handler: config.empty_handler,
+            macro_control_flow: config.macro_control_flow,
             architecture: config.architecture,
             limits: config.limits,
             cognitive_limits: config.cognitive_limits,
@@ -145,14 +149,13 @@ impl Policy {
     }
 
     pub fn severity(&self, rule: Rule) -> Severity {
-        self.severities
-            .get(&rule)
-            .copied()
-            .unwrap_or(if rule == Rule::EmptyHandler {
+        self.severities.get(&rule).copied().unwrap_or(
+            if matches!(rule, Rule::EmptyHandler | Rule::MacroControlFlow) {
                 Severity::Warn
             } else {
                 Severity::Error
-            })
+            },
+        )
     }
 
     pub fn active(&self, rule: Rule) -> bool {
@@ -175,6 +178,7 @@ impl Policy {
                 | Rule::NestingDepth => self.limit(language, rule).is_some(),
                 Rule::FinallyExit => self.finally_exit && rule.supports(language),
                 Rule::EmptyHandler => self.empty_handler && rule.supports(language),
+                Rule::MacroControlFlow => self.macro_control_flow && rule.supports(language),
                 Rule::SourceDuplication => {
                     self.duplication_minimum.is_some() && rule.supports(language)
                 }
@@ -194,7 +198,10 @@ impl Policy {
                 self.conditional_expression_limits.get(&language).copied()
             }
             Rule::CognitiveComplexity => self.cognitive_limit(language),
-            Rule::SourceDuplication | Rule::FinallyExit | Rule::EmptyHandler => None,
+            Rule::SourceDuplication
+            | Rule::FinallyExit
+            | Rule::EmptyHandler
+            | Rule::MacroControlFlow => None,
         }
     }
 
@@ -278,7 +285,8 @@ fn validate_callable_limits(
     if (limits_empty
         && duplication_minimum.is_none()
         && !config.finally_exit
-        && !config.empty_handler)
+        && !config.empty_handler
+        && !config.macro_control_flow)
         || config.limits.values().any(|&limit| limit == 0)
     {
         return Err("limits must enable at least one language and be positive".into());
@@ -437,7 +445,10 @@ impl Baseline {
                 || !rule.supports(identity.language)
                 || matches!(
                     *rule,
-                    Rule::SourceDuplication | Rule::FinallyExit | Rule::EmptyHandler
+                    Rule::SourceDuplication
+                        | Rule::FinallyExit
+                        | Rule::EmptyHandler
+                        | Rule::MacroControlFlow
                 )
                 || *score == 0
             {

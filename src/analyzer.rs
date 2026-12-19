@@ -1,5 +1,7 @@
 use crate::grammar::{Decision, Language, Scope};
-use crate::model::{Callable, Diagnostic, EmptyHandler, ErrorKind, FinallyExit, Identity, Rule};
+use crate::model::{
+    Callable, Diagnostic, EmptyHandler, ErrorKind, FinallyExit, Identity, MacroControlFlow, Rule,
+};
 use crate::{cognitive, duplication};
 use std::collections::BTreeMap;
 use tree_sitter::{Node, Parser};
@@ -9,6 +11,7 @@ pub struct Analysis {
     pub callables: Vec<Callable>,
     pub finally_exits: Vec<FinallyExit>,
     pub empty_handlers: Vec<EmptyHandler>,
+    pub macro_control_flow: Vec<MacroControlFlow>,
     pub diagnostics: Vec<Diagnostic>,
     pub scope_counts: BTreeMap<Identity, usize>,
     pub duplication: Vec<duplication::Source>,
@@ -30,6 +33,7 @@ pub struct AnalysisOptions {
     pub cognitive_enabled: bool,
     pub finally_enabled: bool,
     pub empty_handler_enabled: bool,
+    pub macro_control_flow_enabled: bool,
     pub callable_lines_enabled: bool,
     pub nesting_enabled: bool,
     pub parameters_enabled: bool,
@@ -142,6 +146,16 @@ impl<'source, 'tree> WalkState<'source, 'tree> {
             self.enter_scope(node, new_scope, is_callable);
         }
         self.collect_control_flow(node);
+        if self.options.macro_control_flow_enabled {
+            self.result
+                .macro_control_flow
+                .extend(crate::macro_control_flow::detect(
+                    self.path,
+                    node,
+                    self.source,
+                    &mut self.result.scope_counts,
+                ));
+        }
         self.collect_condition(node);
         let nested = self.score_node(node, is_callable);
         self.collect_duplication(node);
@@ -401,6 +415,7 @@ impl<'source, 'tree> WalkState<'source, 'tree> {
             self.result.callables.clear();
             self.result.finally_exits.clear();
             self.result.empty_handlers.clear();
+            self.result.macro_control_flow.clear();
             self.result.scope_counts.clear();
         } else {
             self.result.duplication.extend(self.duplicate_source);
@@ -477,7 +492,8 @@ fn register_callable(
         Rule::SourceDuplication
         | Rule::FinallyExit
         | Rule::EmptyHandler
-        | Rule::ConditionalExpressionComplexity => false,
+        | Rule::ConditionalExpressionComplexity
+        | Rule::MacroControlFlow => false,
     }) {
         callables.push(Callable {
             rule,
@@ -718,6 +734,7 @@ mod python_cognitive_tests {
                 cognitive_enabled: true,
                 finally_enabled: false,
                 empty_handler_enabled: false,
+                macro_control_flow_enabled: false,
                 callable_lines_enabled: false,
                 nesting_enabled: false,
                 parameters_enabled: false,
