@@ -2,7 +2,7 @@
 
 <img width="2172" height="724" alt="image" src="https://github.com/user-attachments/assets/ce155939-1d71-4150-8afa-b5ba263b1e34" />
 
-A containerized Tree-sitter CLI and GitHub bot for cyclomatic complexity in Rust, TypeScript, TSX, and Python, opt-in callable body line limits in those languages, cognitive complexity in TypeScript, TSX, and opt-in Python, and opt-in source duplication in TypeScript and TSX. The CLI and Action use the same parser, scoring contract, and policy.
+A containerized Tree-sitter CLI and GitHub bot for cyclomatic complexity in Rust, TypeScript, TSX, Python and opt-in C++, callable body line, nesting depth and parameter limits in those languages, cognitive complexity in TypeScript, TSX, and opt-in Python, and opt-in source duplication in TypeScript and TSX. The CLI and Action use the same parser, scoring contract, and policy.
 
 ## Add Lint Gate to pull requests
 
@@ -61,7 +61,7 @@ Optionally set `"callable_line_limits": {"rust": 50, "typescript": 50, "tsx": 50
 
 Two more optional maps set maximum control-flow depth and parameter count. For example, `"nesting_limits": {"rust": 3, "python": 3}` and `"parameter_limits": {"typescript": 5, "tsx": 5}` enable those checks only for the listed languages. Use `nesting-depth` and `parameter-count` in `severities`. See [nesting and parameters](docs/rules/callable-lines.md#nesting-and-parameters) for the counting rules.
 
-Both complexity rules default to a limit of **12**. Omitting `limits` enables cyclomatic complexity in all supported languages. If supplied, `limits` selects the enabled languages and gives their cyclomatic limits. Cognitive complexity runs for enabled TypeScript and TSX. Set `cognitive_limits` to override either cognitive limit independently. To enable Python cognitive complexity, set `cognitive_limits.python` alongside `limits.python`; omitting it leaves Python cognitive analysis disabled.
+Both complexity rules default to a limit of **12**. Omitting `limits` enables cyclomatic complexity in Rust, TypeScript, TSX and Python. C++ is opt-in. If supplied, `limits` selects the enabled languages and gives their cyclomatic limits. Cognitive complexity runs for enabled TypeScript and TSX. Set `cognitive_limits` to override either cognitive limit independently. To enable Python cognitive complexity, set `cognitive_limits.python` alongside `limits.python`; omitting it leaves Python cognitive analysis disabled.
 
 Set `severities` to override enforcement per stable rule ID. `pass` disables the rule, `warn` reports findings without blocking or using baseline exceptions, and `error` follows the configured mode. Missing entries retain the existing mode behavior, and severity does not enable a rule that is otherwise inactive.
 
@@ -81,7 +81,7 @@ Set `severities` to override enforcement per stable rule ID. `pass` disables the
 }
 ```
 
-TypeScript uses limits 10 and 15 in this example. TSX uses 12 for both rules. Selectable extensions are `.rs`, `.ts`, `.mts`, `.cts`, `.tsx`, `.py`, and `.pyi`. Complexity limits must be positive integers, and a score equal to its complexity limit passes. `include` defaults to all paths and `exclude` defaults to empty. Globs are relative to the source root and use slash separators. Exclusions take precedence. The scanner prunes excluded directories and Git metadata, skips symlinks and unselected files it encounters, and reads up to 4 MiB per regular UTF-8 source file. A selection must include at least one source file.
+TypeScript uses limits 10 and 15 in this example. TSX uses 12 for both rules. Selectable extensions are `.rs`, `.ts`, `.mts`, `.cts`, `.tsx`, `.py`, and `.pyi`. Set `cpp` in a callable rule limit map to scan C++ sources (`.cpp`, `.cc`, `.cxx`, `.C`) and headers (`.hpp`, `.hh`, `.hxx`, `.h`). See the [C++ rule coverage and header selection](docs/rules/cpp.md) and [mixed-language policy](examples/mixed-language-policy.json). Complexity limits must be positive integers, and a score equal to its complexity limit passes. `include` defaults to all paths and `exclude` defaults to empty. Globs are relative to the source root and use slash separators. Exclusions take precedence. The scanner prunes excluded directories and Git metadata, skips symlinks and unselected files it encounters, and reads up to 4 MiB per regular UTF-8 source file. A selection must include at least one source file.
 
 Set `"allow_empty": true` in the repository policy to let whole-repository scans succeed with zero files selected. This lets the reusable workflow run on every pull request and push while the repository is waiting for its first source files. A clean empty scan has zero files and zero findings. Explicit path selections still require a matching source file, and invalid policy or source errors still fail.
 
