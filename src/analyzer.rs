@@ -15,7 +15,8 @@ pub struct Analysis {
 }
 
 struct Frame {
-    cyclomatic_index: usize,
+    cyclomatic_index: Option<usize>,
+    modified_index: Option<usize>,
     cognitive_index: Option<usize>,
     depth: u32,
 }
@@ -23,6 +24,7 @@ struct Frame {
 pub struct AnalysisOptions {
     pub duplication_budget: Option<(usize, usize)>,
     pub cyclomatic_enabled: bool,
+    pub modified_enabled: bool,
     pub explain: bool,
     pub cognitive_enabled: bool,
     pub finally_enabled: bool,
@@ -232,14 +234,21 @@ impl<'source, 'tree> WalkState<'source, 'tree> {
         let Some(frame) = self.active.last_mut() else {
             return 0;
         };
-        if self.options.cyclomatic_enabled {
-            if let Some(decision) = self.language.decision(node) {
-                let metric = &mut self.result.callables[frame.cyclomatic_index];
-                metric.score += 1;
-                if self.options.explain {
-                    record_decision(metric, decision, node);
-                }
-            }
+        if let Some(index) = frame.cyclomatic_index {
+            score_decision(
+                &mut self.result.callables[index],
+                self.language.decision(node),
+                node,
+                self.options.explain,
+            );
+        }
+        if let Some(index) = frame.modified_index {
+            score_decision(
+                &mut self.result.callables[index],
+                self.language.modified_decision(node),
+                node,
+                self.options.explain,
+            );
         }
         let Some(index) = frame.cognitive_index else {
             return 0;
@@ -326,6 +335,20 @@ impl<'source, 'tree> WalkState<'source, 'tree> {
     }
 }
 
+fn score_decision(
+    metric: &mut Callable,
+    decision: Option<Decision>,
+    node: Node<'_>,
+    explain: bool,
+) {
+    if let Some(decision) = decision {
+        metric.score += 1;
+        if explain {
+            record_decision(metric, decision, node);
+        }
+    }
+}
+
 fn record_decision(metric: &mut Callable, decision: Decision, node: Node<'_>) {
     let construct = match decision {
         Decision::Branch => "branch",
@@ -363,6 +386,7 @@ fn register_callable(
     let base = callables.len();
     for rule in [
         Rule::CyclomaticComplexity,
+        Rule::ModifiedCyclomaticComplexity,
         Rule::CognitiveComplexity,
         Rule::CallableLines,
         Rule::NestingDepth,
@@ -371,6 +395,7 @@ fn register_callable(
     .into_iter()
     .filter(|rule| match rule {
         Rule::CyclomaticComplexity => options.cyclomatic_enabled,
+        Rule::ModifiedCyclomaticComplexity => options.modified_enabled,
         Rule::CognitiveComplexity => cognitive,
         Rule::CallableLines => options.callable_lines_enabled,
         Rule::NestingDepth => options.nesting_enabled,
@@ -386,14 +411,22 @@ fn register_callable(
                 Rule::CallableLines => callable_lines(node, identity.language, source),
                 Rule::NestingDepth => nesting_depth(node, identity.language, source),
                 Rule::ParameterCount => identity.language.parameter_count(node, source),
-                _ => u64::from(rule == Rule::CyclomaticComplexity),
+                _ => u64::from(matches!(
+                    rule,
+                    Rule::CyclomaticComplexity | Rule::ModifiedCyclomaticComplexity
+                )),
             },
             contributions: Vec::new(),
         });
     }
     Frame {
-        cyclomatic_index: base + usize::from(!options.cyclomatic_enabled),
-        cognitive_index: cognitive.then_some(base + usize::from(options.cyclomatic_enabled)),
+        cyclomatic_index: options.cyclomatic_enabled.then_some(base),
+        modified_index: options
+            .modified_enabled
+            .then_some(base + usize::from(options.cyclomatic_enabled)),
+        cognitive_index: cognitive.then_some(
+            base + usize::from(options.cyclomatic_enabled) + usize::from(options.modified_enabled),
+        ),
         depth: 0,
     }
 }
@@ -602,6 +635,7 @@ mod python_cognitive_tests {
             AnalysisOptions {
                 duplication_budget: None,
                 cyclomatic_enabled: false,
+                modified_enabled: false,
                 explain: false,
                 cognitive_enabled: true,
                 finally_enabled: false,

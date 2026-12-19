@@ -254,6 +254,7 @@ fn scan_file(
             duplication_budget: budget,
             explain,
             cyclomatic_enabled: policy.active_for(language, Rule::CyclomaticComplexity),
+            modified_enabled: policy.active_for(language, Rule::ModifiedCyclomaticComplexity),
             cognitive_enabled: policy.active_for(language, Rule::CognitiveComplexity),
             finally_enabled: policy.active_for(language, Rule::FinallyExit),
             nesting_enabled: policy.active_for(language, Rule::NestingDepth),

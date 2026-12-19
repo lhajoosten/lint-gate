@@ -489,7 +489,7 @@ mod unix {
     fn cpp_annotations() {
         let fixture = Fixture::new();
         let repo = fixture.workspace.join("action-fixture-pass");
-        let policy = json!({"mode":"strict", "limits":{"cpp":2}, "nesting_limits":{"cpp":1}, "parameter_limits":{"cpp":1}});
+        let policy = json!({"mode":"strict", "limits":{"cpp":2}, "modified_cyclomatic_limits":{"cpp":2}, "nesting_limits":{"cpp":1}, "parameter_limits":{"cpp":1}});
         fs::write(repo.join(CONFIG), policy.to_string()).unwrap();
         fs::write(
             repo.join("inline.hpp"),
@@ -520,17 +520,19 @@ mod unix {
         let local: Value = serde_json::from_slice(&cli.stdout).unwrap();
         assert_eq!(action["findings"], local["findings"]);
         let findings = action["findings"].as_array().unwrap();
-        assert_eq!(findings.len(), 3);
+        assert_eq!(findings.len(), 4);
         assert_eq!(findings[0]["rule"], "cyclomatic-complexity");
         assert_eq!(findings[0]["score"], 3);
         assert_eq!(findings[1]["rule"], "nesting-depth");
         assert_eq!(findings[1]["score"], 2);
         assert_eq!(findings[2]["rule"], "parameter-count");
         assert_eq!(findings[2]["score"], 2);
+        assert_eq!(findings[3]["rule"], "modified-cyclomatic-complexity");
+        assert_eq!(findings[3]["score"], 3);
         assert_eq!(action["comparison"]["status"], "complete");
         assert!(annotation.contains("::error title=lint-gate quality gate,file=action-fixture-pass/inline.hpp,line=3,col=5::"), "{annotation}");
         let normalized = fixture.normalize(&path);
-        assert_eq!(normalized["counts"]["blocking"], 3, "{normalized}");
+        assert_eq!(normalized["counts"]["blocking"], 4, "{normalized}");
     }
 
     fn empty_handler_annotations() {

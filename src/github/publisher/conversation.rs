@@ -998,7 +998,10 @@ fn thread_body(
 }
 
 fn explanation(finding: &Value) -> String {
-    let Some(rule @ ("cyclomatic-complexity" | "cognitive-complexity")) = finding["rule"].as_str()
+    let Some(
+        rule
+        @ ("cyclomatic-complexity" | "modified-cyclomatic-complexity" | "cognitive-complexity"),
+    ) = finding["rule"].as_str()
     else {
         return String::new();
     };
