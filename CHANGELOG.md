@@ -2,6 +2,17 @@
 
 <!-- release-log:pending:v1 sha256:62e6a04c819cc7ae795011be4b388124f6df6f4b358ea5d2b73abef9f14c1341 -->
 
+## v0.9.0
+
+### ✨ Features
+
+- support C++ source and header complexity ([#132](https://github.com/lhajoosten/lint-gate/pull/132)) by [@lhajoosten](https://github.com/lhajoosten)
+- add modified C++ cyclomatic complexity ([#137](https://github.com/lhajoosten/lint-gate/pull/137)) by [@lhajoosten](https://github.com/lhajoosten)
+- detect complex C++ conditional expressions ([#138](https://github.com/lhajoosten/lint-gate/pull/138)) by [@lhajoosten](https://github.com/lhajoosten)
+- report control flow hidden in C++ macros ([#139](https://github.com/lhajoosten/lint-gate/pull/139)) by [@lhajoosten](https://github.com/lhajoosten)
+
+[Full changelog v0.8.1...v0.9.0](https://github.com/lhajoosten/lint-gate/compare/v0.8.1...v0.9.0)
+
 ## v0.8.1
 
 ### 🐛 Fixes
