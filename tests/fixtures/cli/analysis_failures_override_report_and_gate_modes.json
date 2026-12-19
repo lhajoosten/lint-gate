@@ -44,7 +44,7 @@
         {
           "kind": "invalid_config",
           "path": "$TREE0/.lint-action.json",
-          "message": "unknown variant `javascript`, expected one of `rust`, `typescript`, `tsx`, `python` at line 1 column 47"
+          "message": "unknown variant `javascript`, expected one of `rust`, `typescript`, `tsx`, `python`, `cpp` at line 1 column 47"
         }
       ]
     },
