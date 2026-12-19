@@ -4,54 +4,36 @@
   "publishImage": false,
   "repository": "lhajoosten/lint-gate",
   "branch": "main",
-  "baseline": "9d31705b5de3a2829b42fd2be9bda4894845a9e3",
-  "source": "3e893205f767a75483b3e43fd6df95b18f879473",
-  "previousVersion": "0.8.0",
+  "baseline": "eec37d507c4d50d5b5a59e9168414bd93c4aa7d7",
+  "source": "f53cbfdab2946e182436d0a6b2a465b06bb7cf15",
+  "previousVersion": "0.8.1",
   "changes": [
     {
-      "number": 123,
-      "title": "ci(lint): pin the scanner and App publisher to v0.8.0",
+      "number": 132,
+      "title": "feat(scanner): support C++ source and header complexity",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 125,
-      "title": "ci(consumer): pin the reusable Lint Gate caller to v0.8.0",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 126,
-      "title": "ci(release): upgrade Rolling Release to v1.1.0",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 128,
-      "title": "chore(ci): pin upkeep v0.11.0",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 129,
-      "title": "fix(publisher): rescan architecture and enable maintenance defaults",
+      "number": 137,
+      "title": "feat(scanner): add modified C++ cyclomatic complexity",
       "author": "lhajoosten",
       "requiredAction": null
     }
   ],
-  "version": "0.8.1",
+  "version": "0.9.0",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "cd7165b845b952cde8578f952e453130f7f7c885925df2b9a4027c016677b719"
+      "sha256": "8fc2777d338d7054efe8c14f8b5897a91dd393c8e8f7e6bbce3d40922ce6ecc7"
     },
     {
       "path": "Cargo.lock",
-      "sha256": "a377c1f58b1d3421d209b6063fa0b6fe23d99fca324bb28abe52df4d943afea1"
+      "sha256": "c8ddc215df8ca021797b11098becb5f62e1ab5b774d281d2374d40b9732bb892"
     },
     {
       "path": "Cargo.toml",
-      "sha256": "3df76ffedf44e95ad12cb7ece106270558e103906cd77970928882c39dd0fa5e"
+      "sha256": "67ba793b6a40e664b594b302fcf7b652508652e344642f5d10c5a9a0dee327bf"
     }
   ]
 }
