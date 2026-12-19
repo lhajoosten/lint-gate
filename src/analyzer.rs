@@ -153,6 +153,7 @@ impl<'source, 'tree> WalkState<'source, 'tree> {
                     self.path,
                     node,
                     self.source,
+                    &mut self.result.scope_counts,
                 ));
         }
         self.collect_condition(node);

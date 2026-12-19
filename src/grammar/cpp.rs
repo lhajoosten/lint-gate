@@ -6,39 +6,98 @@ use tree_sitter::{Node, Parser, Tree};
 // grammar can also split a macro replacement at a block comment. Retry only
 // recognized error shapes, replacing tokens with spaces at their original offsets.
 pub(super) fn parse(parser: &mut Parser, source: &str) -> Option<Tree> {
-    let tree = parser.parse(source, None)?;
-    if let Some(normalized) = recovery_source(tree.root_node(), source) {
-        parser.parse(normalized, None)
-    } else {
-        Some(tree)
+    let mut tree = parser.parse(source, None)?;
+    let mut normalized = None;
+    // A malformed macro parse can hide the next definition. Reparse only when
+    // recovery masks new bytes, then look for any newly exposed definitions.
+    while let Some(next) = recovery_source(
+        tree.root_node(),
+        source,
+        normalized.as_deref().unwrap_or(source.as_bytes()),
+    ) {
+        tree = parser.parse(&next, None)?;
+        normalized = Some(next);
     }
+    Some(tree)
 }
 
-fn recovery_source(root: Node<'_>, source: &str) -> Option<Vec<u8>> {
-    let mut normalized = None;
+fn recovery_source(root: Node<'_>, source: &str, parsed: &[u8]) -> Option<Vec<u8>> {
+    let mut ranges = Vec::new();
     let mut pending = vec![root];
     while let Some(node) = pending.pop() {
-        if !node.has_error() {
-            continue;
+        if let Some(modifier) = misplaced_calling_modifier(node, source) {
+            ranges.push((modifier.byte_range(), false));
         }
-        let ranges = misplaced_calling_modifier(node, source)
-            .map(|modifier| modifier.byte_range())
-            .into_iter()
-            .chain(split_macro_replacements(node, source));
-        for range in ranges {
-            let bytes = normalized.get_or_insert_with(|| source.as_bytes().to_vec());
-            for byte in &mut bytes[range] {
-                if !matches!(*byte, b'\n' | b'\r') {
-                    *byte = b' ';
-                }
-            }
-        }
+        ranges.extend(
+            split_macro_replacements(node, source)
+                .into_iter()
+                .map(|range| (range, true)),
+        );
         pending.extend(node.named_children(&mut node.walk()));
+    }
+    // The parser may interpret text inside a split raw string as another macro
+    // or a declaration. Mask the outer replacement once, not its contents again.
+    ranges.sort_by_key(|(range, _)| (range.start, std::cmp::Reverse(range.end)));
+    let mut normalized = None;
+    let mut end = 0;
+    for (range, macro_replacement) in ranges {
+        if range.start >= end {
+            end = range.end;
+            mask_range(&mut normalized, parsed, range, macro_replacement);
+        }
     }
     normalized
 }
 
+fn mask_range(
+    normalized: &mut Option<Vec<u8>>,
+    parsed: &[u8],
+    range: std::ops::Range<usize>,
+    macro_replacement: bool,
+) {
+    let original = &parsed[range.clone()];
+    let mut masked: Vec<_> = original
+        .iter()
+        .map(|&byte| {
+            if matches!(byte, b'\n' | b'\r') {
+                byte
+            } else {
+                b' '
+            }
+        })
+        .collect();
+    if macro_replacement {
+        place_macro_token(&mut masked);
+    }
+    if masked != original {
+        normalized.get_or_insert_with(|| parsed.to_vec())[range].copy_from_slice(&masked);
+    }
+}
+
+// A nonempty placeholder prevents the grammar from consuming a later directive
+// as the value of an empty macro. Keep a space after the macro name and preserve
+// the physical line offsets.
+fn place_macro_token(masked: &mut [u8]) {
+    for line in masked.split_inclusive_mut(|&byte| byte == b'\n') {
+        match line.iter().rposition(|&byte| byte == b' ') {
+            Some(last) if last > 0 => {
+                line[1] = b'0';
+                return;
+            }
+            Some(0) if line.ends_with(b"\n") => line[0] = b'\\',
+            Some(0) => {
+                line[0] = b'0';
+                return;
+            }
+            _ => {}
+        }
+    }
+}
+
 fn misplaced_calling_modifier<'tree>(node: Node<'tree>, source: &str) -> Option<Node<'tree>> {
+    if !node.has_error() {
+        return None;
+    }
     let modifier = match node.kind() {
         "ERROR" => declaration_modifier(node)?,
         "field_declaration" => split_declaration_modifier(node)?,
@@ -90,9 +149,11 @@ fn split_declaration_modifier(declaration: Node<'_>) -> Option<Node<'_>> {
 fn split_macro_replacements(node: Node<'_>, source: &str) -> Vec<std::ops::Range<usize>> {
     if matches!(node.kind(), "preproc_def" | "preproc_function_def") {
         return macro_replacement_range(node, source)
-            .filter(|_| {
-                node.named_children(&mut node.walk())
-                    .any(|child| block_comment(child, source))
+            .filter(|range| {
+                range.end > node.end_byte()
+                    || node
+                        .named_children(&mut node.walk())
+                        .any(|child| block_comment(child, source))
             })
             .into_iter()
             .collect();
@@ -105,9 +166,12 @@ fn split_macro_replacements(node: Node<'_>, source: &str) -> Vec<std::ops::Range
     children
         .split(|child| child.kind() == "#define")
         .skip(1)
-        .filter(|definition| definition.iter().any(|child| block_comment(*child, source)))
-        .filter_map(|definition| error_macro_header(definition, source))
-        .filter_map(|header| replacement_after(header, source))
+        .filter_map(|definition| {
+            let range = replacement_after(error_macro_header(definition, source)?, source)?;
+            (source[range.clone()].contains('\n')
+                || definition.iter().any(|child| block_comment(*child, source)))
+            .then_some(range)
+        })
         .collect()
 }
 
@@ -147,15 +211,8 @@ fn replacement_after(header: Node<'_>, source: &str) -> Option<std::ops::Range<u
         return None;
     }
     let start = header.end_byte();
-    let mut end = start;
-    while let Some(newline) = source[end..].find('\n') {
-        end += newline;
-        if !source[..end].trim_end_matches('\r').ends_with('\\') {
-            return Some(start..end);
-        }
-        end += 1;
-    }
-    Some(start..source.len())
+    let length = crate::macro_control_flow::replacement_end(&source[start..])?;
+    Some(start..start + length)
 }
 
 pub(super) fn macro_replacement<'a>(node: Node<'_>, source: &'a str) -> Option<&'a str> {

@@ -443,12 +443,15 @@ impl Comparison {
             }
         }
         let mut unchanged = 0;
-        for [previous, current] in items.into_values() {
-            if previous.len() == 1 && current.len() == 1 {
+        for (identity, [previous, current]) in items {
+            let ambiguous = sides
+                .iter()
+                .any(|tree| tree.scope_counts.get(identity).copied().unwrap_or_default() > 1);
+            if !ambiguous && previous.len() == 1 && current.len() == 1 {
                 unchanged += 1;
                 continue;
             }
-            let match_status = if previous.len() > 1 || current.len() > 1 {
+            let match_status = if ambiguous {
                 MatchStatus::Ambiguous
             } else {
                 MatchStatus::Unmatched

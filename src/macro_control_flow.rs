@@ -1,26 +1,34 @@
 //! Detect explicit control flow in the unexpanded replacement list of a C++ macro.
 use crate::grammar::{Language, Scope};
 use crate::model::{Identity, MacroControlFlow, Rule};
+use std::collections::BTreeMap;
 use tree_sitter::Node;
 
-pub fn detect(path: &str, node: Node<'_>, source: &str) -> Option<MacroControlFlow> {
+pub fn detect(
+    path: &str,
+    node: Node<'_>,
+    source: &str,
+    scope_counts: &mut BTreeMap<Identity, usize>,
+) -> Option<MacroControlFlow> {
     if !matches!(node.kind(), "preproc_def" | "preproc_function_def") {
         return None;
     }
     let name = node.child_by_field_name("name")?;
-    let replacement = Language::Cpp.macro_replacement(node, source)?;
-    let construct = hidden_construct(replacement)?;
     let text = source.get(name.byte_range())?.to_owned();
+    let identity = Identity {
+        path: path.to_owned(),
+        language: Language::Cpp,
+        scope: vec![Scope {
+            kind: "macro".into(),
+            name: text.clone(),
+        }],
+    };
+    *scope_counts.entry(identity.clone()).or_default() += 1;
+    let replacement = Language::Cpp.macro_replacement(node, source)?;
+    let construct = scan_replacement(replacement)?.construct?;
     Some(MacroControlFlow {
         rule: Rule::MacroControlFlow,
-        identity: Identity {
-            path: path.to_owned(),
-            language: Language::Cpp,
-            scope: vec![Scope {
-                kind: "macro".into(),
-                name: text.clone(),
-            }],
-        },
+        identity,
         name: text,
         range: name.range().into(),
         construct,
@@ -28,24 +36,96 @@ pub fn detect(path: &str, node: Node<'_>, source: &str) -> Option<MacroControlFl
     })
 }
 
-fn hidden_construct(replacement: &str) -> Option<&'static str> {
-    // C++ removes escaped newlines before recognizing preprocessing tokens.
-    let spliced = replacement.replace("\\\r\n", "").replace("\\\n", "");
-    let mut remaining = spliced.as_str();
+struct Replacement {
+    end: usize,
+    construct: Option<&'static str>,
+}
+
+pub(crate) fn replacement_end(source: &str) -> Option<usize> {
+    Some(scan_replacement(source)?.end)
+}
+
+// Track physical offsets while reading logical preprocessing characters. Only
+// a newline outside a comment or literal ends the directive.
+fn scan_replacement(source: &str) -> Option<Replacement> {
+    let mut cursor = Cursor { remaining: source };
+    let mut construct = None;
     loop {
-        remaining = remaining.trim_start();
-        if remaining.is_empty() {
-            return None;
+        cursor.skip_splices();
+        match cursor.peek() {
+            None | Some('\n') => break,
+            Some(character) if character.is_whitespace() => {
+                cursor.next();
+            }
+            Some(_) => {
+                if !skip_non_code(&mut cursor)? {
+                    let token = cursor.token();
+                    construct = construct.or_else(|| control_token(&token));
+                }
+            }
         }
-        if let Some(after) = skip_non_code(remaining) {
-            remaining = after;
-            continue;
+    }
+    Some(Replacement {
+        end: source.len() - cursor.remaining.len(),
+        construct,
+    })
+}
+
+#[derive(Clone, Copy)]
+struct Cursor<'a> {
+    remaining: &'a str,
+}
+
+impl Cursor<'_> {
+    fn skip_splices(&mut self) {
+        while let Some(tail) = self
+            .remaining
+            .strip_prefix("\\\r\n")
+            .or_else(|| self.remaining.strip_prefix("\\\n"))
+        {
+            self.remaining = tail;
         }
-        let (token, after) = next_token(remaining);
-        if let Some(construct) = control_token(token) {
-            return Some(construct);
+    }
+
+    fn next(&mut self) -> Option<char> {
+        self.skip_splices();
+        let character = self.remaining.chars().next()?;
+        self.remaining = &self.remaining[character.len_utf8()..];
+        Some(character)
+    }
+
+    fn peek(self) -> Option<char> {
+        let mut cursor = self;
+        cursor.next()
+    }
+
+    fn eat(&mut self, token: &str) -> bool {
+        let mut cursor = *self;
+        if token
+            .chars()
+            .all(|character| cursor.next() == Some(character))
+        {
+            *self = cursor;
+            true
+        } else {
+            false
         }
-        remaining = after;
+    }
+
+    fn token(&mut self) -> String {
+        let first = self.next().expect("nonempty replacement");
+        let mut token = String::from(first);
+        if identifier_char(first) {
+            let numeric = first.is_ascii_digit();
+            while let Some(character) = self
+                .peek()
+                .filter(|c| identifier_char(*c) || numeric && matches!(c, '\'' | '.'))
+            {
+                token.push(character);
+                self.next();
+            }
+        }
+        token
     }
 }
 
@@ -74,25 +154,41 @@ fn control_token(token: &str) -> Option<&'static str> {
     .find(|construct| *construct == token)
 }
 
-fn skip_non_code(text: &str) -> Option<&str> {
-    if let Some(comment) = text.strip_prefix("//") {
-        return Some(comment.split_once('\n').map_or("", |(_, tail)| tail));
+// None means a recognized token was not terminated, so parser recovery must
+// not mask the incomplete definition.
+fn skip_non_code(cursor: &mut Cursor<'_>) -> Option<bool> {
+    if cursor.eat("//") {
+        while cursor.peek().is_some_and(|c| c != '\n') {
+            cursor.next();
+        }
+        return Some(true);
     }
-    if let Some(comment) = text.strip_prefix("/*") {
-        return Some(comment.split_once("*/").map_or("", |(_, tail)| tail));
+    if cursor.eat("/*") {
+        while !cursor.eat("*/") {
+            cursor.next()?;
+        }
+        return Some(true);
     }
-    if let Some(tail) = raw_literal(text) {
-        return Some(tail);
+    if raw_literal(cursor)? {
+        return Some(true);
     }
-    let quote = text.chars().next()?;
-    matches!(quote, '\'' | '"').then(|| quoted_literal(text, quote))
+    let quote = cursor.peek()?;
+    if matches!(quote, '\'' | '"') {
+        quoted_literal(cursor, quote)?;
+        return Some(true);
+    }
+    Some(false)
 }
 
-fn raw_literal(text: &str) -> Option<&str> {
-    let rest = ["R\"", "u8R\"", "uR\"", "UR\"", "LR\""]
+fn raw_literal(cursor: &mut Cursor<'_>) -> Option<bool> {
+    if !["R\"", "u8R\"", "uR\"", "UR\"", "LR\""]
         .into_iter()
-        .find_map(|prefix| text.strip_prefix(prefix))?;
-    let (delimiter, content) = rest.split_once('(')?;
+        .any(|prefix| cursor.eat(prefix))
+    {
+        return Some(false);
+    }
+    // Phase-two newline splicing is reverted inside raw string literals.
+    let (delimiter, content) = cursor.remaining.split_once('(')?;
     if delimiter.len() > 16
         || delimiter
             .chars()
@@ -101,33 +197,22 @@ fn raw_literal(text: &str) -> Option<&str> {
         return None;
     }
     let terminator = format!("){delimiter}\"");
-    Some(content.split_once(&terminator).map_or("", |(_, tail)| tail))
+    cursor.remaining = content.split_once(&terminator)?.1;
+    Some(true)
 }
 
-fn quoted_literal(text: &str, quote: char) -> &str {
-    let mut escaped = false;
-    for (offset, character) in text.char_indices().skip(1) {
-        if escaped {
-            escaped = false;
-        } else if character == '\\' {
-            escaped = true;
-        } else if character == quote {
-            return &text[offset + character.len_utf8()..];
+fn quoted_literal(cursor: &mut Cursor<'_>, quote: char) -> Option<()> {
+    cursor.next();
+    loop {
+        match cursor.next()? {
+            character if character == quote => return Some(()),
+            '\\' => {
+                cursor.next()?;
+            }
+            '\n' => return None,
+            _ => {}
         }
     }
-    ""
-}
-
-fn next_token(text: &str) -> (&str, &str) {
-    let first = text.chars().next().expect("nonempty replacement");
-    let numeric = first.is_ascii_digit();
-    let end = if identifier_char(first) {
-        text.find(|c| !(identifier_char(c) || numeric && matches!(c, '\'' | '.')))
-            .unwrap_or(text.len())
-    } else {
-        first.len_utf8()
-    };
-    text.split_at(end)
 }
 
 fn identifier_char(c: char) -> bool {
