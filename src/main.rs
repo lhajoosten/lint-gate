@@ -10,6 +10,7 @@ mod empty_handler;
 mod finally;
 mod github;
 mod grammar;
+mod macro_control_flow;
 mod model;
 mod policy;
 mod preview;
@@ -22,8 +23,8 @@ use crate::baseline_review::review_baseline;
 use crate::duplication::{Duplication, Match, Pair};
 use crate::grammar::ANONYMOUS;
 use crate::model::{
-    Callable, Diagnostic, EmptyHandler, ErrorKind, FinallyExit, Identity, Position, Rule,
-    SCORING_VERSION,
+    Callable, Diagnostic, EmptyHandler, ErrorKind, FinallyExit, Identity, MacroControlFlow,
+    Position, Rule, SCORING_VERSION,
 };
 use crate::policy::{Baseline, BaselineScores, Mode, Policy, Severity};
 use clap::{Args, Parser, Subcommand, ValueEnum};
@@ -234,6 +235,7 @@ enum Detail {
     Duplication(Duplication),
     FinallyExit(FinallyExit),
     EmptyHandler(EmptyHandler),
+    MacroControlFlow(MacroControlFlow),
     Architecture(architecture::Finding),
 }
 
@@ -243,6 +245,7 @@ impl Detail {
             Self::Complexity(item) => (&item.identity.path, item.range.start, item.rule),
             Self::FinallyExit(item) => (&item.identity.path, item.range.start, item.rule),
             Self::EmptyHandler(item) => (&item.identity.path, item.range.start, item.rule),
+            Self::MacroControlFlow(item) => (&item.identity.path, item.range.start, item.rule),
             Self::Duplication(item) => (
                 &item.occurrences[0].path,
                 item.occurrences[0].range.start,
@@ -300,7 +303,7 @@ impl Report {
 
     fn set_policy(&mut self, policy: &Policy) {
         self.mode = Some(policy.mode);
-        if policy.finally_exit || policy.empty_handler {
+        if policy.finally_exit || policy.empty_handler || policy.macro_control_flow {
             self.format_version = 3;
         }
         if policy.architecture.is_some() {
@@ -373,6 +376,7 @@ fn scan(
 struct ScoredTree<'a> {
     finally_exits: Vec<FinallyExit>,
     empty_handlers: Vec<EmptyHandler>,
+    macro_control_flow: Vec<MacroControlFlow>,
     callables: Vec<Callable>,
     scope_counts: &'a BTreeMap<Identity, usize>,
     matches: Vec<Match<'a>>,
@@ -390,6 +394,7 @@ impl<'a> ScoredTree<'a> {
         Self {
             finally_exits: std::mem::take(&mut analysis.finally_exits),
             empty_handlers: std::mem::take(&mut analysis.empty_handlers),
+            macro_control_flow: std::mem::take(&mut analysis.macro_control_flow),
             callables: std::mem::take(&mut analysis.callables),
             scope_counts: &analysis.scope_counts,
             matches,
@@ -445,6 +450,15 @@ impl<'a> ScoredTree<'a> {
                 limit: None,
                 severity,
                 status: unscored_status(policy, Rule::EmptyHandler),
+            }));
+        let severity = policy.severity(Rule::MacroControlFlow);
+        report
+            .findings
+            .extend(self.macro_control_flow.into_iter().map(|item| Finding {
+                detail: Detail::MacroControlFlow(item),
+                limit: None,
+                severity,
+                status: unscored_status(policy, Rule::MacroControlFlow),
             }));
         report
             .findings

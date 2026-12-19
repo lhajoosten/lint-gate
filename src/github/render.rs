@@ -200,6 +200,14 @@ impl<'a> From<&'a Finding> for Message<'a> {
                 );
                 (text, primary.path.as_str(), primary.range.start)
             }
+            Detail::MacroControlFlow(finding) => (
+                format!(
+                    "{severity} macro-control-flow: {} ({}, {}, {status})",
+                    finding.message, finding.name, finding.construct
+                ),
+                finding.identity.path.as_str(),
+                finding.range.start,
+            ),
             Detail::EmptyHandler(finding) => (
                 format!("{severity} empty-handler: {} ({status})", finding.message),
                 finding.identity.path.as_str(),
@@ -310,6 +318,28 @@ fn change_summary(change: &Change, comparison: &Comparison, url: Option<&str>) -
     line
 }
 
+fn message_location_summary(
+    identity: &crate::model::Identity,
+    name: &str,
+    range: Range,
+    message: &str,
+    revision: Option<&str>,
+    url: Option<&str>,
+) -> String {
+    let path = &identity.path;
+    format!(
+        "{} — {}",
+        source_link(
+            path,
+            range,
+            &format!("{name} at {}", occurrence(path, range)),
+            revision,
+            url
+        ),
+        summary_text(message)
+    )
+}
+
 fn location_summary(location: &Location, revision: Option<&str>, url: Option<&str>) -> String {
     match location {
         Location::Callable {
@@ -339,20 +369,14 @@ fn location_summary(location: &Location, revision: Option<&str>, url: Option<&st
             range,
             message,
             ..
-        } => {
-            let path = &identity.path;
-            format!(
-                "{} — {}",
-                source_link(
-                    path,
-                    *range,
-                    &format!("{name} at {}", occurrence(path, *range)),
-                    revision,
-                    url
-                ),
-                summary_text(message)
-            )
         }
+        | Location::MacroControlFlow {
+            identity,
+            name,
+            range,
+            message,
+            ..
+        } => message_location_summary(identity, name, *range, message, revision, url),
         Location::Duplication { occurrences } => occurrences
             .iter()
             .map(|part| {

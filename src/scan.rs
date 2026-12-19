@@ -117,6 +117,9 @@ fn scan_files(
                 scan.analysis.callables.extend(result.callables);
                 scan.analysis.finally_exits.extend(result.finally_exits);
                 scan.analysis.empty_handlers.extend(result.empty_handlers);
+                scan.analysis
+                    .macro_control_flow
+                    .extend(result.macro_control_flow);
                 scan.analysis.scope_counts.extend(result.scope_counts);
                 if result
                     .diagnostics
@@ -262,6 +265,7 @@ fn scan_file(
             parameters_enabled: policy.active_for(language, Rule::ParameterCount),
             callable_lines_enabled: policy.active_for(language, Rule::CallableLines),
             empty_handler_enabled: policy.active_for(language, Rule::EmptyHandler),
+            macro_control_flow_enabled: policy.active_for(language, Rule::MacroControlFlow),
         },
     )
     .map(Some)
