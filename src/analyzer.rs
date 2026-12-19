@@ -37,6 +37,7 @@ pub struct AnalysisOptions {
     pub callable_lines_enabled: bool,
     pub nesting_enabled: bool,
     pub parameters_enabled: bool,
+    pub boolean_parameters_enabled: bool,
 }
 
 pub fn analyze(
@@ -480,6 +481,7 @@ fn register_callable(
         Rule::CallableLines,
         Rule::NestingDepth,
         Rule::ParameterCount,
+        Rule::BooleanParameterCount,
     ]
     .into_iter()
     .filter(|rule| match rule {
@@ -489,6 +491,7 @@ fn register_callable(
         Rule::CallableLines => options.callable_lines_enabled,
         Rule::NestingDepth => options.nesting_enabled,
         Rule::ParameterCount => options.parameters_enabled,
+        Rule::BooleanParameterCount => options.boolean_parameters_enabled,
         Rule::SourceDuplication
         | Rule::FinallyExit
         | Rule::EmptyHandler
@@ -504,6 +507,9 @@ fn register_callable(
                 Rule::CallableLines => callable_lines(node, identity.language, source),
                 Rule::NestingDepth => nesting_depth(node, identity.language, source),
                 Rule::ParameterCount => identity.language.parameter_count(node, source),
+                Rule::BooleanParameterCount => {
+                    identity.language.boolean_parameter_count(node, source)
+                }
                 _ => u64::from(matches!(
                     rule,
                     Rule::CyclomaticComplexity | Rule::ModifiedCyclomaticComplexity
@@ -738,6 +744,7 @@ mod python_cognitive_tests {
                 callable_lines_enabled: false,
                 nesting_enabled: false,
                 parameters_enabled: false,
+                boolean_parameters_enabled: false,
             },
         )
         .unwrap();
