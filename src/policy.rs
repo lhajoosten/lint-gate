@@ -64,6 +64,8 @@ struct Config {
     #[serde(default)]
     modified_cyclomatic_limits: BTreeMap<Language, u32>,
     #[serde(default)]
+    conditional_expression_limits: BTreeMap<Language, u32>,
+    #[serde(default)]
     callable_line_limits: BTreeMap<Language, u32>,
     #[serde(default)]
     nesting_limits: BTreeMap<Language, u32>,
@@ -105,6 +107,7 @@ pub struct Policy {
     limits: BTreeMap<Language, u32>,
     cognitive_limits: BTreeMap<Language, u32>,
     modified_cyclomatic_limits: BTreeMap<Language, u32>,
+    conditional_expression_limits: BTreeMap<Language, u32>,
     callable_line_limits: BTreeMap<Language, u32>,
     nesting_limits: BTreeMap<Language, u32>,
     parameter_limits: BTreeMap<Language, u32>,
@@ -132,6 +135,7 @@ impl Policy {
             limits: config.limits,
             cognitive_limits: config.cognitive_limits,
             modified_cyclomatic_limits: config.modified_cyclomatic_limits,
+            conditional_expression_limits: config.conditional_expression_limits,
             callable_line_limits: config.callable_line_limits,
             nesting_limits: config.nesting_limits,
             parameter_limits: config.parameter_limits,
@@ -164,6 +168,7 @@ impl Policy {
             && match rule {
                 Rule::CyclomaticComplexity
                 | Rule::ModifiedCyclomaticComplexity
+                | Rule::ConditionalExpressionComplexity
                 | Rule::CallableLines
                 | Rule::CognitiveComplexity
                 | Rule::ParameterCount
@@ -184,6 +189,9 @@ impl Policy {
             Rule::CyclomaticComplexity => self.limits.get(&language).copied(),
             Rule::ModifiedCyclomaticComplexity => {
                 self.modified_cyclomatic_limits.get(&language).copied()
+            }
+            Rule::ConditionalExpressionComplexity => {
+                self.conditional_expression_limits.get(&language).copied()
             }
             Rule::CognitiveComplexity => self.cognitive_limit(language),
             Rule::SourceDuplication | Rule::FinallyExit | Rule::EmptyHandler => None,
@@ -234,6 +242,10 @@ fn validate_config(config: &Config, duplication_minimum: Option<u32>) -> Result<
         "modified_cyclomatic_limits",
         &config.modified_cyclomatic_limits,
     )?;
+    validate_cpp_limits(
+        "conditional_expression_limits",
+        &config.conditional_expression_limits,
+    )?;
     if config.cognitive_limits.iter().any(|(&language, &limit)| {
         limit == 0
             || !Rule::CognitiveComplexity.supports(language)
@@ -259,6 +271,7 @@ fn validate_callable_limits(
         &config.nesting_limits,
         &config.parameter_limits,
         &config.modified_cyclomatic_limits,
+        &config.conditional_expression_limits,
     ]
     .into_iter()
     .all(BTreeMap::is_empty);

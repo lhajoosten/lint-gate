@@ -125,6 +125,22 @@ impl Language {
         }
     }
 
+    pub fn conditional_scope(self, node: Node<'_>, source: &str) -> Option<Scope> {
+        if self == Self::Cpp {
+            cpp::conditional_scope(node, source)
+        } else {
+            None
+        }
+    }
+
+    pub fn conditional_decision(self, node: Node<'_>) -> Option<Decision> {
+        if self == Self::Cpp {
+            cpp::conditional_decision(node)
+        } else {
+            None
+        }
+    }
+
     pub fn modified_decision(self, node: Node<'_>) -> Option<Decision> {
         match (self, node.kind()) {
             (Self::Cpp, "switch_statement") => Some(Decision::Branch),
