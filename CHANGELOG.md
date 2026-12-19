@@ -2,6 +2,21 @@
 
 <!-- release-log:pending:v1 sha256:62e6a04c819cc7ae795011be4b388124f6df6f4b358ea5d2b73abef9f14c1341 -->
 
+## v0.8.1
+
+### 🐛 Fixes
+
+- rescan architecture and enable maintenance defaults ([#129](https://github.com/lhajoosten/lint-gate/pull/129)) by [@lhajoosten](https://github.com/lhajoosten)
+
+### 🔧 Internal maintenance
+
+- pin the scanner and App publisher to v0.8.0 ([#123](https://github.com/lhajoosten/lint-gate/pull/123)) by [@lhajoosten](https://github.com/lhajoosten)
+- pin the reusable Lint Gate caller to v0.8.0 ([#125](https://github.com/lhajoosten/lint-gate/pull/125)) by [@lhajoosten](https://github.com/lhajoosten)
+- upgrade Rolling Release to v1.1.0 ([#126](https://github.com/lhajoosten/lint-gate/pull/126)) by [@lhajoosten](https://github.com/lhajoosten)
+- pin upkeep v0.11.0 ([#128](https://github.com/lhajoosten/lint-gate/pull/128)) by [@lhajoosten](https://github.com/lhajoosten)
+
+[Full changelog v0.8.0...v0.8.1](https://github.com/lhajoosten/lint-gate/compare/v0.8.0...v0.8.1)
+
 ## v0.8.0
 
 ### ✨ Features

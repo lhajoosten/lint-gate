@@ -1,81 +1,57 @@
 {
   "schema": 1,
-  "producer": "8fd6dd3415abab17e325693770e640edfa1b2268",
+  "producer": "98d74f7baf4977d3275f63a4dea05804e6fe2d80",
   "publishImage": false,
   "repository": "lhajoosten/lint-gate",
   "branch": "main",
-  "baseline": "c1ac77aa01bd4438389a7c6d7057b151a5e27cad",
-  "source": "43789604d7a1cdd0876c4189a0bfe342bd0069d4",
-  "previousVersion": "0.7.0",
+  "baseline": "9d31705b5de3a2829b42fd2be9bda4894845a9e3",
+  "source": "3e893205f767a75483b3e43fd6df95b18f879473",
+  "previousVersion": "0.8.0",
   "changes": [
     {
-      "number": 105,
-      "title": "ci(consumer): pin the reusable Lint Gate caller to v0.7.0",
+      "number": 123,
+      "title": "ci(lint): pin the scanner and App publisher to v0.8.0",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 107,
-      "title": "docs(github): verify App resolution against the mutation result",
+      "number": 125,
+      "title": "ci(consumer): pin the reusable Lint Gate caller to v0.8.0",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 109,
-      "title": "ci(lint): pin the scanner and App publisher to signed v0.7.0",
+      "number": 126,
+      "title": "ci(release): upgrade Rolling Release to v1.1.0",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 110,
-      "title": "docs(ci): document signed scanner and App publisher upgrades",
+      "number": 128,
+      "title": "chore(ci): pin upkeep v0.11.0",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 112,
-      "title": "feat(github): show finding comparisons in PR comments",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 114,
-      "title": "feat(feedback): explain complexity scores in PR findings",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 116,
-      "title": "feat(baseline): suggest reductions for improved PR findings",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 118,
-      "title": "feat(gate): combine source checks and changed-line coverage",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 121,
-      "title": "feat(rules): check nesting depth and parameter counts",
+      "number": 129,
+      "title": "fix(publisher): rescan architecture and enable maintenance defaults",
       "author": "lhajoosten",
       "requiredAction": null
     }
   ],
-  "version": "0.8.0",
+  "version": "0.8.1",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "7317b3ca5cbacea1d8529cc29f9e1f64ce96e8f0ebff5ee74f0b69bc8ff5b257"
+      "sha256": "cd7165b845b952cde8578f952e453130f7f7c885925df2b9a4027c016677b719"
     },
     {
       "path": "Cargo.lock",
-      "sha256": "d1fa4c2b5cfc5b36800fe6c412dc2d0e7182a5df7112612c3c3e5fbba42892e0"
+      "sha256": "a377c1f58b1d3421d209b6063fa0b6fe23d99fca324bb28abe52df4d943afea1"
     },
     {
       "path": "Cargo.toml",
-      "sha256": "892aa2784ca1cd74624bdb53accf29f9d1a86a338909131efa635288ed786f23"
+      "sha256": "3df76ffedf44e95ad12cb7ece106270558e103906cd77970928882c39dd0fa5e"
     }
   ]
 }
