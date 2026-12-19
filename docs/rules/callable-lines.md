@@ -1,6 +1,6 @@
 # Callable body lines
 
-`callable-lines` is an opt-in, per-language count of physical code lines in each callable body. Set `callable_line_limits` independently of `limits`; omitted languages are disabled. Scores above the configured positive integer are findings; equality passes. The rule supports Rust, TypeScript, TSX and Python, and uses the existing severity, baseline and comparison behavior.
+`callable-lines` is an opt-in, per-language count of physical code lines in each callable body. Set `callable_line_limits` independently of `limits`; omitted languages are disabled. Scores above the configured positive integer are findings; equality passes. The rule supports Rust, TypeScript, TSX, Python and C++, and uses the existing severity, baseline and comparison behavior.
 
 The parser identifies the same callables and identities as complexity. Only body tokens count. Each physical line is counted once per callable when it contains a non-comment token other than `{` or `}`. This gives the following contract:
 
@@ -22,7 +22,7 @@ This is a size signal, not a substitute for complexity or design review. Declara
 
 ## Nesting and parameters
 
-Both rules use the same callable boundaries, paths, severity levels, baselines and comparisons as `callable-lines`. Each map accepts positive integer limits for Rust, Python, TypeScript and TSX. Equality passes. Omitted languages stay disabled. Set `limits` to an empty object to enable just these checks.
+Both rules use the same callable boundaries, paths, severity levels, baselines and comparisons as `callable-lines`. Each map accepts positive integer limits for Rust, Python, TypeScript, TSX and C++. See [C++ source checks](cpp.md) for declarator and header coverage. Equality passes. Omitted languages stay disabled. Set `limits` to an empty object to enable just these checks.
 
 ```json
 {

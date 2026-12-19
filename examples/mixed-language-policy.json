@@ -1,0 +1,13 @@
+{
+  "mode": "strict",
+  "include": ["src/**", "include/**", "scripts/**"],
+  "exclude": ["**/generated/**", "**/vendor/**"],
+  "limits": { "cpp": 12, "python": 12, "typescript": 12 },
+  "nesting_limits": { "cpp": 3, "python": 3, "typescript": 3 },
+  "parameter_limits": { "cpp": 5, "python": 5, "typescript": 5 },
+  "severities": {
+    "cyclomatic-complexity": "error",
+    "nesting-depth": "error",
+    "parameter-count": "error"
+  }
+}

@@ -270,16 +270,19 @@ fn validate_callable_limits(
     Ok(())
 }
 
-const LANGUAGES: [Language; 4] = [
+const LANGUAGES: [Language; 5] = [
     Language::Rust,
     Language::Typescript,
     Language::Tsx,
     Language::Python,
+    Language::Cpp,
 ];
 
 fn default_limits() -> BTreeMap<Language, u32> {
+    // Existing policies must explicitly opt in before selecting C++ headers.
     LANGUAGES
         .into_iter()
+        .filter(|&language| language != Language::Cpp)
         .map(|language| (language, DEFAULT_LIMIT))
         .collect()
 }

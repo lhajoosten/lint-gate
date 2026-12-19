@@ -486,6 +486,46 @@ mod unix {
         }
     }
 
+    fn cpp_annotations() {
+        let fixture = Fixture::new();
+        let repo = fixture.workspace.join("action-fixture-pass");
+        let policy = json!({"mode":"strict", "limits":{"cpp":1}, "nesting_limits":{"cpp":1}, "parameter_limits":{"cpp":1}});
+        fs::write(repo.join(CONFIG), policy.to_string()).unwrap();
+        fs::write(
+            repo.join("inline.hpp"),
+            "inline int f(int a) { return a; }\n",
+        )
+        .unwrap();
+        let revision = commit(&repo, "Enable C++ source checks");
+        let mut command = fixture.command(&fixture.workspace, "action-fixture-pass");
+        command.env("LINT_GATE_PR_BASE", &revision);
+        let (_, _, path) = fixture.run(&mut command, 0);
+        assert_eq!(read(&path.unwrap())["findings"], json!([]));
+
+        fs::write(
+            repo.join("inline.hpp"),
+            "inline int f(int a, int b) { if (a) { if (b) return 1; } return 0; }\n",
+        )
+        .unwrap();
+        commit(&repo, "Introduce C++ violations");
+        let (annotation, _, path) = fixture.run(&mut command, 1);
+        let path = path.unwrap();
+        let action = read(&path);
+        let cli = common::command(&fixture.tools)
+            .args(["scan", "--explain", "--root"])
+            .arg(&repo)
+            .output()
+            .unwrap();
+        assert_eq!(cli.status.code(), Some(1));
+        let local: Value = serde_json::from_slice(&cli.stdout).unwrap();
+        assert_eq!(action["findings"], local["findings"]);
+        assert_eq!(action["findings"].as_array().unwrap().len(), 3);
+        assert_eq!(action["comparison"]["status"], "complete");
+        assert!(annotation.contains("::error title=lint-gate quality gate,file=action-fixture-pass/inline.hpp,line=1,col=1::"), "{annotation}");
+        let normalized = fixture.normalize(&path);
+        assert_eq!(normalized["counts"]["blocking"], 3, "{normalized}");
+    }
+
     fn empty_handler_annotations() {
         let fixture = Fixture::new();
         let repo = fixture.workspace.join("action-fixture-pass");
@@ -879,6 +919,7 @@ mod unix {
                 trusted_policy_and_output();
                 external_nested_policy();
                 finally_exit_annotations();
+                cpp_annotations();
                 empty_handler_annotations();
                 exact_event_base_and_synthetic_merge();
                 baseline_reduction_advice();
