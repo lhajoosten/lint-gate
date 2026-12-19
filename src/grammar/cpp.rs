@@ -205,6 +205,35 @@ fn inner_declarator(node: Node<'_>) -> Option<Node<'_>> {
     }
 }
 
+pub(super) fn conditional_scope(node: Node<'_>, source: &str) -> Option<Scope> {
+    if conditional_decision(node).is_some() || is_condition(node) {
+        Some(scope("conditional-expression", &spelling(node, source)))
+    } else {
+        None
+    }
+}
+
+fn is_condition(node: Node<'_>) -> bool {
+    node.parent().is_some_and(|parent| {
+        matches!(
+            parent.kind(),
+            "if_statement"
+                | "while_statement"
+                | "do_statement"
+                | "for_statement"
+                | "switch_statement"
+        ) && parent.child_by_field_name("condition") == Some(node)
+    })
+}
+
+pub(super) fn conditional_decision(node: Node<'_>) -> Option<Decision> {
+    if node.kind() == "conditional_expression" {
+        Some(Decision::Branch)
+    } else {
+        decision(node).filter(|decision| matches!(decision, Decision::ShortCircuit))
+    }
+}
+
 pub(super) fn decision(node: Node<'_>) -> Option<Decision> {
     use Decision::*;
     match node.kind() {

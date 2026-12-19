@@ -25,6 +25,7 @@ pub struct AnalysisOptions {
     pub duplication_budget: Option<(usize, usize)>,
     pub cyclomatic_enabled: bool,
     pub modified_enabled: bool,
+    pub conditional_enabled: bool,
     pub explain: bool,
     pub cognitive_enabled: bool,
     pub finally_enabled: bool,
@@ -71,6 +72,12 @@ pub fn analyze(
     }
 }
 
+struct ConditionFrame<'tree> {
+    root: Node<'tree>,
+    owner_depth: usize,
+    index: usize,
+}
+
 struct WalkEntry {
     entered_scope: bool,
     is_callable: bool,
@@ -88,6 +95,7 @@ struct WalkState<'source, 'tree> {
     duplicate_source: Option<duplication::Source>,
     scope: Vec<Scope>,
     active: Vec<Frame>,
+    conditions: Vec<ConditionFrame<'tree>>,
     suspended_callables: Vec<(Frame, Scope)>,
     entries: Vec<WalkEntry>,
     ancestors: Vec<Node<'tree>>,
@@ -114,6 +122,7 @@ impl<'source, 'tree> WalkState<'source, 'tree> {
             result: Analysis::default(),
             scope: Vec::new(),
             active: Vec::new(),
+            conditions: Vec::new(),
             suspended_callables: Vec::new(),
             entries: Vec::new(),
             ancestors: Vec::new(),
@@ -133,6 +142,7 @@ impl<'source, 'tree> WalkState<'source, 'tree> {
             self.enter_scope(node, new_scope, is_callable);
         }
         self.collect_control_flow(node);
+        self.collect_condition(node);
         let nested = self.score_node(node, is_callable);
         self.collect_duplication(node);
         self.entries.push(WalkEntry {
@@ -230,6 +240,63 @@ impl<'source, 'tree> WalkState<'source, 'tree> {
         );
     }
 
+    fn collect_condition(&mut self, node: Node<'tree>) {
+        if !self.options.conditional_enabled {
+            return;
+        }
+        let owner_depth = self.active.len();
+        if self
+            .conditions
+            .last()
+            .is_none_or(|frame| frame.owner_depth != owner_depth)
+        {
+            if let Some(condition) = self.language.conditional_scope(node, self.source) {
+                self.start_condition(node, condition, owner_depth);
+            }
+        }
+        if let Some(frame) = self
+            .conditions
+            .last()
+            .filter(|frame| frame.owner_depth == owner_depth)
+        {
+            score_decision(
+                &mut self.result.callables[frame.index],
+                self.language.conditional_decision(node),
+                node,
+                self.options.explain,
+            );
+        }
+    }
+
+    fn start_condition(&mut self, node: Node<'tree>, condition: Scope, owner_depth: usize) {
+        let name = condition.name.clone();
+        let mut scope = self.scope.clone();
+        scope.push(condition);
+        let identity = Identity {
+            path: self.path.to_owned(),
+            language: self.language,
+            scope,
+        };
+        *self
+            .result
+            .scope_counts
+            .entry(identity.clone())
+            .or_default() += 1;
+        self.conditions.push(ConditionFrame {
+            root: node,
+            owner_depth,
+            index: self.result.callables.len(),
+        });
+        self.result.callables.push(Callable {
+            rule: Rule::ConditionalExpressionComplexity,
+            identity,
+            name,
+            range: node.range().into(),
+            score: 1,
+            contributions: Vec::new(),
+        });
+    }
+
     fn score_node(&mut self, node: Node<'tree>, is_callable: bool) -> u32 {
         let Some(frame) = self.active.last_mut() else {
             return 0;
@@ -285,6 +352,13 @@ impl<'source, 'tree> WalkState<'source, 'tree> {
     }
 
     fn exit(&mut self, node: Node<'tree>) {
+        if self
+            .conditions
+            .last()
+            .is_some_and(|frame| frame.root == node)
+        {
+            self.conditions.pop();
+        }
         if let Some(collector) = self.duplicate_source.as_mut() {
             collector.exit(node);
         }
@@ -400,7 +474,10 @@ fn register_callable(
         Rule::CallableLines => options.callable_lines_enabled,
         Rule::NestingDepth => options.nesting_enabled,
         Rule::ParameterCount => options.parameters_enabled,
-        Rule::SourceDuplication | Rule::FinallyExit | Rule::EmptyHandler => false,
+        Rule::SourceDuplication
+        | Rule::FinallyExit
+        | Rule::EmptyHandler
+        | Rule::ConditionalExpressionComplexity => false,
     }) {
         callables.push(Callable {
             rule,
@@ -636,6 +713,7 @@ mod python_cognitive_tests {
                 duplication_budget: None,
                 cyclomatic_enabled: false,
                 modified_enabled: false,
+                conditional_enabled: false,
                 explain: false,
                 cognitive_enabled: true,
                 finally_enabled: false,
