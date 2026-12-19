@@ -312,6 +312,42 @@ pub(super) fn parameter_count(node: Node<'_>, source: &str) -> u64 {
         .count() as u64
 }
 
+pub(super) fn boolean_parameter_count(node: Node<'_>, source: &str) -> u64 {
+    let Some(parameters) = parameters(node) else {
+        return 0;
+    };
+    parameters
+        .named_children(&mut parameters.walk())
+        .filter(|child| {
+            matches!(
+                child.kind(),
+                "parameter_declaration" | "optional_parameter_declaration"
+            )
+        })
+        .filter(|child| {
+            child
+                .child_by_field_name("type")
+                .is_some_and(|ty| &source[ty.byte_range()] == "bool")
+                && direct_value_declarator(child.child_by_field_name("declarator"))
+        })
+        .count() as u64
+}
+
+// A parenthesized or attributed identifier still denotes a scalar value;
+// pointers, references, arrays and function declarators do not.
+fn direct_value_declarator(mut declarator: Option<Node<'_>>) -> bool {
+    while let Some(node) = declarator {
+        match node.kind() {
+            "identifier" => return true,
+            "parenthesized_declarator" | "attributed_declarator" => {
+                declarator = inner_declarator(node);
+            }
+            _ => return false,
+        }
+    }
+    true
+}
+
 fn void_parameter(node: Node<'_>, source: &str) -> bool {
     node.kind() == "parameter_declaration"
         && node.child_by_field_name("declarator").is_none()

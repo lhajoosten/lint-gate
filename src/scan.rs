@@ -263,6 +263,7 @@ fn scan_file(
             finally_enabled: policy.active_for(language, Rule::FinallyExit),
             nesting_enabled: policy.active_for(language, Rule::NestingDepth),
             parameters_enabled: policy.active_for(language, Rule::ParameterCount),
+            boolean_parameters_enabled: policy.active_for(language, Rule::BooleanParameterCount),
             callable_lines_enabled: policy.active_for(language, Rule::CallableLines),
             empty_handler_enabled: policy.active_for(language, Rule::EmptyHandler),
             macro_control_flow_enabled: policy.active_for(language, Rule::MacroControlFlow),

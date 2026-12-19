@@ -125,6 +125,14 @@ impl Language {
         }
     }
 
+    pub fn boolean_parameter_count(self, node: Node<'_>, source: &str) -> u64 {
+        if self == Self::Cpp {
+            cpp::boolean_parameter_count(node, source)
+        } else {
+            0
+        }
+    }
+
     pub fn macro_replacement<'a>(self, node: Node<'_>, source: &'a str) -> Option<&'a str> {
         if self == Self::Cpp {
             cpp::macro_replacement(node, source)

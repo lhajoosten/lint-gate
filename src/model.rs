@@ -18,10 +18,11 @@ pub enum Rule {
     ModifiedCyclomaticComplexity,
     ConditionalExpressionComplexity,
     MacroControlFlow,
+    BooleanParameterCount,
 }
 
 impl Rule {
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
         Self::CyclomaticComplexity,
         Self::CognitiveComplexity,
         Self::CallableLines,
@@ -33,6 +34,7 @@ impl Rule {
         Self::ModifiedCyclomaticComplexity,
         Self::ConditionalExpressionComplexity,
         Self::MacroControlFlow,
+        Self::BooleanParameterCount,
     ];
 
     pub fn supports(self, language: Language) -> bool {
@@ -43,7 +45,8 @@ impl Rule {
             | Self::ParameterCount => true,
             Self::ModifiedCyclomaticComplexity
             | Self::ConditionalExpressionComplexity
-            | Self::MacroControlFlow => language == Language::Cpp,
+            | Self::MacroControlFlow
+            | Self::BooleanParameterCount => language == Language::Cpp,
             Self::FinallyExit | Self::EmptyHandler => matches!(
                 language,
                 Language::Typescript | Language::Tsx | Language::Python
