@@ -5,9 +5,9 @@ The optional publisher adds **Lint Gate (advisory)** under your App's identity. 
 ## Set up the App
 
 1. Create a GitHub App with repository **Checks: Read and write**. The existing advisory check needs only Checks write. To opt into PR conversations, also grant **Pull requests: Read and write**. The conversation writer uses this permission to post findings and update the PR summary. GitHub checks the writer’s ability to change thread resolution separately. An incoming webhook is unnecessary. Install the App on the repository that receives the pull requests.
-2. Set the repository Actions variable `LINT_GATE_APP_ID` to the numeric App ID and the Actions secret `LINT_GATE_PRIVATE_KEY` to the App's PEM private key.
+2. Set the `app-id` input in the caller to the numeric App ID and the repository Actions secret `LINT_GATE_PRIVATE_KEY` to the App's PEM private key.
 3. Pin the read-only scan caller to a reviewed full commit SHA and set `publish-report: true` to preserve the existing advisory check input. When conversation publishing is enabled, a separate trusted job independently rescans the verified merge tree; only that fresh scan evidence can drive review-thread or Conversation writes.
-4. Add the publisher caller below to the default branch and set `LINT_GATE_APP_PUBLISH` to `true`. The advisory check always runs independently with a Checks-only App token. Set `LINT_GATE_APP_CONVERSATIONS` to `true` to opt into the independent trusted rescan and PR conversations; that writer uses a separate App token with Pull requests write. Its workflow token remains read-only, within the caller's permission ceiling. The scan needs only read permissions and runs on fork PRs without App credentials.
+4. Add the publisher caller below to the default branch. The advisory check runs independently with a Checks-only App token and conversations are enabled by default. The conversation writer uses a separate App token with Pull requests write. Its workflow token remains read-only, within the caller's permission ceiling. The scan needs only read permissions and runs on fork PRs without App credentials.
 
 In the example, the scan caller is named **Source complexity** and lives at `.github/workflows/source-complexity.yml`. Its job ID is `complexity`, which results in the analysis job display name `complexity / complexity`. Use the actual workflow name, filename, and job display name if yours differ. Replace both commit SHA placeholders with the reviewed revisions, and use the same scanner SHA in the scan caller and publisher input.
 
@@ -28,9 +28,9 @@ jobs:
   advisory:
     uses: lhajoosten/lint-gate/.github/workflows/publish-app-check.yml@<publisher-sha>
     with:
-      enabled: ${{ vars.LINT_GATE_APP_PUBLISH == 'true' }}
-      publish-conversations: ${{ vars.LINT_GATE_APP_CONVERSATIONS == 'true' }}
-      app-id: ${{ vars.LINT_GATE_APP_ID }}
+      enabled: true
+      publish-conversations: true
+      app-id: '<numeric-app-id>'
       source-workflow: source-complexity.yml
       scanner-workflow: lhajoosten/lint-gate/.github/workflows/source-complexity.yml@<scanner-sha>
       analysis-job: complexity / complexity
@@ -38,13 +38,13 @@ jobs:
       app-private-key: ${{ secrets.LINT_GATE_PRIVATE_KEY }}
 ```
 
-Set `LINT_GATE_APP_PUBLISH` to `false` or remove it to pause publication. Leave `LINT_GATE_APP_CONVERSATIONS` unset to keep the existing Checks-only advisory behavior. For the pilot, require the native `complexity / complexity` analysis job in branch protection or a ruleset. The publisher does not alter repository protection settings.
+Set `enabled: false` in the trusted caller to pause publication. Set `publish-conversations: false` in the trusted caller to keep Checks-only advisory behavior. For the pilot, require the native `complexity / complexity` analysis job in branch protection or a ruleset. The publisher does not alter repository protection settings.
 
 ## Revision and failure behavior
 
 The scan uses GitHub's synthetic merge tree with policy from the event's base commit. The publisher verifies the source workflow and attempt, the job's recorded candidate, and the current PR's synthetic merge and its parents before creating a check on the PR head. It skips publication if a push, rebase, or base update makes the candidate impossible to associate. The Checks API can also decline to attach a check for a fork PR. Use the native Actions run for feedback in either case.
 
-The conversation publisher first verifies the completed source workflow, attempt, scanner revision, current PR head, base, and synthetic merge commit. A separate job then checks out that merge tree and runs the scanner from the exact verified scanner revision with policy from the trusted base commit. Candidate files are only read as scanner input; no candidate code is run. That read-only job uploads its scan result and source coordinate manifest to the writer job in the same workflow run. The App writer does not check out candidate source. It validates the current PR association before each write and tracks feedback order in its maintained Conversation comment. GitHub does not provide an atomic compare-and-swap across PR metadata and comment writes, so a PR update after the final read can still race with a mutation. A conversation publishing failure does not stop the separate advisory check. The source run's artifact is not used as evidence for conversations.
+The conversation publisher first verifies the completed source workflow, attempt, scanner revision, current PR head, base, and synthetic merge commit. A separate job then checks out that merge tree and runs the scanner from the exact verified scanner revision with policy from the trusted base commit. When that policy enables architecture checks, the job installs the locked architecture engine from the trusted scanner checkout before rescanning. Candidate files are only read as scanner input; no candidate code is run. That read-only job uploads its scan result and source coordinate manifest to the writer job in the same workflow run. The App writer does not check out candidate source. It validates the current PR association before each write and tracks feedback order in its maintained Conversation comment. GitHub does not provide an atomic compare-and-swap across PR metadata and comment writes, so a PR update after the final read can still race with a mutation. A conversation publishing failure does not stop the separate advisory check. The source run's artifact is not used as evidence for conversations.
 
 The maintained comment counts introduced, worsened, improved, fixed, removed and unchanged findings from the independent comparison against the verified base. Older scanners and incomplete comparisons show that the comparison is unavailable. Removed findings lack a matched candidate and are counted separately from confirmed fixes.
 
