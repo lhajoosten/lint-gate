@@ -2,6 +2,18 @@
 
 <!-- release-log:pending:v1 sha256:62e6a04c819cc7ae795011be4b388124f6df6f4b358ea5d2b73abef9f14c1341 -->
 
+## v0.9.2
+
+### 🐛 Fixes
+
+- support conversation publishing for architecture reports &#40;v4&#41; ([#146](https://github.com/lhajoosten/lint-gate/pull/146)) by [@lhajoosten](https://github.com/lhajoosten)
+
+### 🔧 Internal maintenance
+
+- recover Rolling Release from the v0.9.1 baseline ([#144](https://github.com/lhajoosten/lint-gate/pull/144)) by [@lhajoosten](https://github.com/lhajoosten)
+
+[Full changelog v0.9.1...v0.9.2](https://github.com/lhajoosten/lint-gate/compare/v0.9.1...v0.9.2)
+
 ## v0.9.1
 
 ### 🔧 Internal maintenance
