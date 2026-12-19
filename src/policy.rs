@@ -72,6 +72,8 @@ struct Config {
     #[serde(default)]
     parameter_limits: BTreeMap<Language, u32>,
     #[serde(default)]
+    boolean_parameter_limits: BTreeMap<Language, u32>,
+    #[serde(default)]
     duplication: Option<DuplicationConfig>,
     #[serde(default)]
     finally_exit: bool,
@@ -114,6 +116,7 @@ pub struct Policy {
     callable_line_limits: BTreeMap<Language, u32>,
     nesting_limits: BTreeMap<Language, u32>,
     parameter_limits: BTreeMap<Language, u32>,
+    boolean_parameter_limits: BTreeMap<Language, u32>,
     include: GlobSet,
     exclude: GlobSet,
 }
@@ -143,6 +146,7 @@ impl Policy {
             callable_line_limits: config.callable_line_limits,
             nesting_limits: config.nesting_limits,
             parameter_limits: config.parameter_limits,
+            boolean_parameter_limits: config.boolean_parameter_limits,
             include: compile_globs(&config.include).map_err(invalid)?,
             exclude: compile_globs(&config.exclude).map_err(invalid)?,
         })
@@ -150,7 +154,10 @@ impl Policy {
 
     pub fn severity(&self, rule: Rule) -> Severity {
         self.severities.get(&rule).copied().unwrap_or(
-            if matches!(rule, Rule::EmptyHandler | Rule::MacroControlFlow) {
+            if matches!(
+                rule,
+                Rule::EmptyHandler | Rule::MacroControlFlow | Rule::BooleanParameterCount
+            ) {
                 Severity::Warn
             } else {
                 Severity::Error
@@ -175,6 +182,7 @@ impl Policy {
                 | Rule::CallableLines
                 | Rule::CognitiveComplexity
                 | Rule::ParameterCount
+                | Rule::BooleanParameterCount
                 | Rule::NestingDepth => self.limit(language, rule).is_some(),
                 Rule::FinallyExit => self.finally_exit && rule.supports(language),
                 Rule::EmptyHandler => self.empty_handler && rule.supports(language),
@@ -189,6 +197,7 @@ impl Policy {
         match rule {
             Rule::NestingDepth => self.nesting_limits.get(&language).copied(),
             Rule::ParameterCount => self.parameter_limits.get(&language).copied(),
+            Rule::BooleanParameterCount => self.boolean_parameter_limits.get(&language).copied(),
             Rule::CallableLines => self.callable_line_limits.get(&language).copied(),
             Rule::CyclomaticComplexity => self.limits.get(&language).copied(),
             Rule::ModifiedCyclomaticComplexity => {
@@ -245,14 +254,19 @@ fn validate_config(config: &Config, duplication_minimum: Option<u32>) -> Result<
         return Err("duplication.minimum_tokens must be positive".into());
     }
     validate_callable_limits(config, duplication_minimum)?;
-    validate_cpp_limits(
-        "modified_cyclomatic_limits",
-        &config.modified_cyclomatic_limits,
-    )?;
-    validate_cpp_limits(
-        "conditional_expression_limits",
-        &config.conditional_expression_limits,
-    )?;
+    for (name, limits) in [
+        (
+            "modified_cyclomatic_limits",
+            &config.modified_cyclomatic_limits,
+        ),
+        (
+            "conditional_expression_limits",
+            &config.conditional_expression_limits,
+        ),
+        ("boolean_parameter_limits", &config.boolean_parameter_limits),
+    ] {
+        validate_cpp_limits(name, limits)?;
+    }
     if config.cognitive_limits.iter().any(|(&language, &limit)| {
         limit == 0
             || !Rule::CognitiveComplexity.supports(language)
@@ -279,6 +293,7 @@ fn validate_callable_limits(
         &config.parameter_limits,
         &config.modified_cyclomatic_limits,
         &config.conditional_expression_limits,
+        &config.boolean_parameter_limits,
     ]
     .into_iter()
     .all(BTreeMap::is_empty);

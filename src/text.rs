@@ -16,20 +16,12 @@ fn safe(value: &str) -> String {
     escaped
 }
 
-fn rule(rule: Rule) -> &'static str {
-    match rule {
-        Rule::CyclomaticComplexity => "cyclomatic-complexity",
-        Rule::ModifiedCyclomaticComplexity => "modified-cyclomatic-complexity",
-        Rule::ConditionalExpressionComplexity => "conditional-expression-complexity",
-        Rule::CognitiveComplexity => "cognitive-complexity",
-        Rule::CallableLines => "callable-lines",
-        Rule::NestingDepth => "nesting-depth",
-        Rule::ParameterCount => "parameter-count",
-        Rule::SourceDuplication => "source-duplication",
-        Rule::FinallyExit => "finally-exit",
-        Rule::EmptyHandler => "empty-handler",
-        Rule::MacroControlFlow => "macro-control-flow",
-    }
+fn rule(rule: Rule) -> String {
+    serde_json::to_value(rule)
+        .expect("rule serializes as a string")
+        .as_str()
+        .expect("rule name")
+        .to_owned()
 }
 
 pub fn write(mut out: impl Write, report: &Report) -> io::Result<()> {
