@@ -1031,7 +1031,13 @@ fn explanation(finding: &Value) -> String {
 }
 
 fn finding_detail(finding: &Value) -> String {
-    if finding["rule"] == "finally-exit" || finding["rule"] == "empty-handler" {
+    if finding["rule"] == "macro-control-flow" {
+        format!(
+            "; {} ({})",
+            code(&finding["message"]),
+            code(&finding["construct"])
+        )
+    } else if finding["rule"] == "finally-exit" || finding["rule"] == "empty-handler" {
         format!("; {}", code(&finding["message"]))
     } else {
         format!(

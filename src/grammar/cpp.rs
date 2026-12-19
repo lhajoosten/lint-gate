@@ -2,28 +2,36 @@ use super::{ANONYMOUS, Decision, Scope, binding, operator_is, scope};
 use tree_sitter::{Node, Parser, Tree};
 
 // The pinned grammar recognizes Microsoft calling conventions on free functions
-// but can reject the same reserved keywords in member declarations. Retry only
-// these two observed declaration error shapes. Replacing the modifier with
-// spaces preserves all original source offsets and does not change control flow.
+// but can reject the same reserved keywords in member declarations. The
+// grammar can also split a macro replacement at a block comment. Retry only
+// recognized error shapes, replacing tokens with spaces at their original offsets.
 pub(super) fn parse(parser: &mut Parser, source: &str) -> Option<Tree> {
     let tree = parser.parse(source, None)?;
-    if let Some(normalized) = calling_convention_source(tree.root_node(), source) {
+    if let Some(normalized) = recovery_source(tree.root_node(), source) {
         parser.parse(normalized, None)
     } else {
         Some(tree)
     }
 }
 
-fn calling_convention_source(root: Node<'_>, source: &str) -> Option<Vec<u8>> {
+fn recovery_source(root: Node<'_>, source: &str) -> Option<Vec<u8>> {
     let mut normalized = None;
     let mut pending = vec![root];
     while let Some(node) = pending.pop() {
         if !node.has_error() {
             continue;
         }
-        if let Some(modifier) = misplaced_calling_modifier(node, source) {
+        let ranges = misplaced_calling_modifier(node, source)
+            .map(|modifier| modifier.byte_range())
+            .into_iter()
+            .chain(split_macro_replacements(node, source));
+        for range in ranges {
             let bytes = normalized.get_or_insert_with(|| source.as_bytes().to_vec());
-            bytes[modifier.byte_range()].fill(b' ');
+            for byte in &mut bytes[range] {
+                if !matches!(*byte, b'\n' | b'\r') {
+                    *byte = b' ';
+                }
+            }
         }
         pending.extend(node.named_children(&mut node.walk()));
     }
@@ -74,6 +82,84 @@ fn split_declaration_modifier(declaration: Node<'_>) -> Option<Node<'_>> {
         && continuation.child_by_field_name("type").is_none()
         && parameters(continuation).is_some())
     .then_some(modifier)
+}
+
+// The grammar can terminate a preproc_arg early at a block comment. Its
+// replacement list is opaque to the C++ syntax scanner; retry these recognized
+// definitions with the replacement masked and keep the original text for analysis.
+fn split_macro_replacements(node: Node<'_>, source: &str) -> Vec<std::ops::Range<usize>> {
+    if matches!(node.kind(), "preproc_def" | "preproc_function_def") {
+        return macro_replacement_range(node, source)
+            .filter(|_| {
+                node.named_children(&mut node.walk())
+                    .any(|child| block_comment(child, source))
+            })
+            .into_iter()
+            .collect();
+    }
+    if !node.is_error() {
+        return Vec::new();
+    }
+    // Error recovery can group consecutive macro definitions in one ERROR node.
+    let children: Vec<_> = node.children(&mut node.walk()).collect();
+    children
+        .split(|child| child.kind() == "#define")
+        .skip(1)
+        .filter(|definition| definition.iter().any(|child| block_comment(*child, source)))
+        .filter_map(|definition| error_macro_header(definition, source))
+        .filter_map(|header| replacement_after(header, source))
+        .collect()
+}
+
+fn block_comment(node: Node<'_>, source: &str) -> bool {
+    node.kind() == "comment" && source[node.byte_range()].starts_with("/*")
+}
+
+fn error_macro_header<'tree>(definition: &[Node<'tree>], source: &str) -> Option<Node<'tree>> {
+    let mut children = definition.iter().copied().filter(|child| !child.is_extra());
+    let name = children
+        .next()
+        .filter(|child| child.kind() == "identifier")?;
+    if let Some(parameters) = children
+        .next()
+        .filter(|child| child.kind() == "preproc_params")
+    {
+        Some(parameters)
+    } else if source[name.end_byte()..].starts_with('(') {
+        None
+    } else {
+        Some(name)
+    }
+}
+
+fn macro_replacement_range(node: Node<'_>, source: &str) -> Option<std::ops::Range<usize>> {
+    if !matches!(node.kind(), "preproc_def" | "preproc_function_def") {
+        return None;
+    }
+    let header = node
+        .child_by_field_name("parameters")
+        .or_else(|| node.child_by_field_name("name"))?;
+    replacement_after(header, source)
+}
+
+fn replacement_after(header: Node<'_>, source: &str) -> Option<std::ops::Range<usize>> {
+    if header.has_error() {
+        return None;
+    }
+    let start = header.end_byte();
+    let mut end = start;
+    while let Some(newline) = source[end..].find('\n') {
+        end += newline;
+        if !source[..end].trim_end_matches('\r').ends_with('\\') {
+            return Some(start..end);
+        }
+        end += 1;
+    }
+    Some(start..source.len())
+}
+
+pub(super) fn macro_replacement<'a>(node: Node<'_>, source: &'a str) -> Option<&'a str> {
+    source.get(macro_replacement_range(node, source)?)
 }
 
 pub(super) fn callable(node: Node<'_>, source: &str) -> Option<Scope> {

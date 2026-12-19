@@ -174,6 +174,7 @@ fn valid_metrics(finding: &Value, version: u64) -> bool {
     let fields: &[&str] = match finding["rule"].as_str() {
         Some("empty-handler") => &["path", "language", "name", "cause", "body_shape", "message"],
         Some("finally-exit") => &["path", "language", "name", "transfer", "message"],
+        Some("macro-control-flow") => &["path", "language", "name", "construct", "message"],
         _ => return finding["score"].as_i64().is_some() && finding["limit"].as_i64().is_some(),
     };
     version == 3

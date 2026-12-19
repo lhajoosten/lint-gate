@@ -17,10 +17,11 @@ pub enum Rule {
     EmptyHandler,
     ModifiedCyclomaticComplexity,
     ConditionalExpressionComplexity,
+    MacroControlFlow,
 }
 
 impl Rule {
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::CyclomaticComplexity,
         Self::CognitiveComplexity,
         Self::CallableLines,
@@ -31,6 +32,7 @@ impl Rule {
         Self::EmptyHandler,
         Self::ModifiedCyclomaticComplexity,
         Self::ConditionalExpressionComplexity,
+        Self::MacroControlFlow,
     ];
 
     pub fn supports(self, language: Language) -> bool {
@@ -39,9 +41,9 @@ impl Rule {
             | Self::CallableLines
             | Self::NestingDepth
             | Self::ParameterCount => true,
-            Self::ModifiedCyclomaticComplexity | Self::ConditionalExpressionComplexity => {
-                language == Language::Cpp
-            }
+            Self::ModifiedCyclomaticComplexity
+            | Self::ConditionalExpressionComplexity
+            | Self::MacroControlFlow => language == Language::Cpp,
             Self::FinallyExit | Self::EmptyHandler => matches!(
                 language,
                 Language::Typescript | Language::Tsx | Language::Python
@@ -165,5 +167,16 @@ pub struct EmptyHandler {
     pub range: Range,
     pub cause: &'static str,
     pub body_shape: &'static str,
+    pub message: &'static str,
+}
+
+#[derive(Serialize)]
+pub struct MacroControlFlow {
+    pub rule: Rule,
+    #[serde(flatten)]
+    pub identity: Identity,
+    pub name: String,
+    pub range: Range,
+    pub construct: &'static str,
     pub message: &'static str,
 }

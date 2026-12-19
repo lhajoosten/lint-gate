@@ -125,6 +125,14 @@ impl Language {
         }
     }
 
+    pub fn macro_replacement<'a>(self, node: Node<'_>, source: &'a str) -> Option<&'a str> {
+        if self == Self::Cpp {
+            cpp::macro_replacement(node, source)
+        } else {
+            None
+        }
+    }
+
     pub fn conditional_scope(self, node: Node<'_>, source: &str) -> Option<Scope> {
         if self == Self::Cpp {
             cpp::conditional_scope(node, source)

@@ -46,6 +46,7 @@ struct Finding {
     message: Option<String>,
     transfer: Option<String>,
     cause: Option<String>,
+    construct: Option<String>,
     body_shape: Option<String>,
     target: Option<String>,
     #[serde(flatten)]
@@ -201,6 +202,11 @@ fn sample_metrics(item: &Finding) -> String {
         (rule, None) if rule.starts_with("dependency-cruiser/") => {
             format!(", target {}", item.target.as_deref().unwrap_or_default())
         }
+        ("macro-control-flow", None) => format!(
+            ", {}: {}",
+            item.construct.as_deref().unwrap_or_default(),
+            item.message.as_deref().unwrap_or_default()
+        ),
         ("empty-handler", None) => format!(
             ", {}, {}: {}",
             item.cause.as_deref().unwrap_or_default(),
@@ -233,23 +239,18 @@ fn valid_metrics(item: &Value, version: u64) -> bool {
     if let Some(valid) = architecture_metrics(item, version) {
         return valid;
     }
-    if item["rule"] == "empty-handler" {
-        return version >= 3
-            && item.get("score").is_none()
-            && item.get("limit").is_none()
-            && ["message", "cause", "body_shape"]
-                .iter()
-                .all(|key| item[*key].as_str().is_some_and(|v| !v.is_empty()));
-    }
-    if item["rule"] == "finally-exit" {
-        return version >= 3
-            && item.get("score").is_none()
-            && item.get("limit").is_none()
-            && ["message", "transfer"]
-                .iter()
-                .all(|key| item[*key].as_str().is_some_and(|value| !value.is_empty()));
-    }
-    item["score"].as_u64().is_some() && item["limit"].as_u64().is_some()
+    let fields: &[&str] = match item["rule"].as_str() {
+        Some("empty-handler") => &["message", "cause", "body_shape"],
+        Some("finally-exit") => &["message", "transfer"],
+        Some("macro-control-flow") => &["message", "construct"],
+        _ => return item["score"].as_u64().is_some() && item["limit"].as_u64().is_some(),
+    };
+    version >= 3
+        && item.get("score").is_none()
+        && item.get("limit").is_none()
+        && fields
+            .iter()
+            .all(|key| item[*key].as_str().is_some_and(|value| !value.is_empty()))
 }
 
 fn write_app_report(normalized: &AppReport) -> Result<()> {

@@ -70,6 +70,9 @@ fn key(finding: &Finding) -> FindingKey {
         Detail::Complexity(item) => (item.rule, vec![location(&item.identity.path, item.range)]),
         Detail::FinallyExit(item) => (item.rule, vec![location(&item.identity.path, item.range)]),
         Detail::EmptyHandler(item) => (item.rule, vec![location(&item.identity.path, item.range)]),
+        Detail::MacroControlFlow(item) => {
+            (item.rule, vec![location(&item.identity.path, item.range)])
+        }
         Detail::Architecture(item) => (
             Rule::SourceDuplication,
             vec![(
@@ -94,7 +97,10 @@ fn limit(policy: &Policy, finding: &Finding) -> Option<u32> {
     match &finding.detail {
         Detail::Complexity(item) => policy.limit(item.identity.language, item.rule),
         Detail::Duplication(_) => policy.duplication_minimum,
-        Detail::FinallyExit(_) | Detail::EmptyHandler(_) | Detail::Architecture(_) => None,
+        Detail::FinallyExit(_)
+        | Detail::EmptyHandler(_)
+        | Detail::MacroControlFlow(_)
+        | Detail::Architecture(_) => None,
     }
 }
 
@@ -120,6 +126,9 @@ fn finding_covered(policy: &Policy, finding: &Finding) -> bool {
         Detail::Complexity(item) => covered(policy, Path::new(&item.identity.path), item.rule),
         Detail::FinallyExit(item) => covered(policy, Path::new(&item.identity.path), item.rule),
         Detail::EmptyHandler(item) => covered(policy, Path::new(&item.identity.path), item.rule),
+        Detail::MacroControlFlow(item) => {
+            covered(policy, Path::new(&item.identity.path), item.rule)
+        }
         Detail::Architecture(_) => policy.architecture.is_some(),
         Detail::Duplication(item) => item
             .occurrences
