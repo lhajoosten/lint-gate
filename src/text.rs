@@ -19,6 +19,7 @@ fn safe(value: &str) -> String {
 fn rule(rule: Rule) -> &'static str {
     match rule {
         Rule::CyclomaticComplexity => "cyclomatic-complexity",
+        Rule::ModifiedCyclomaticComplexity => "modified-cyclomatic-complexity",
         Rule::CognitiveComplexity => "cognitive-complexity",
         Rule::CallableLines => "callable-lines",
         Rule::NestingDepth => "nesting-depth",

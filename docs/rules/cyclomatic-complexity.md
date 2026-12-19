@@ -11,6 +11,8 @@ Rule ID `cyclomatic-complexity`, scoring version 1. Every callable starts at **1
 
 Plain `else`, switch default, Python `try`/`else`/`finally`, and unconditional `return`, `break`, `continue`, `raise`, and `throw` add zero. Rust `?` and `let … else` represent conditional exits. Pattern alternatives, JSX tags, non-null assertions, and text in strings or comments add zero. The analyzer sees Rust macro token trees without expansion. It scores syntax only and performs no name resolution, reachability analysis, or TypeScript type checking.
 
+For switch-heavy C++ code, the opt-in [modified cyclomatic complexity](modified-cyclomatic-complexity.md) metric counts a switch rather than its individual case labels.
+
 ## Worked scores
 
 | Fixture | Callable | Calculation | Score |
