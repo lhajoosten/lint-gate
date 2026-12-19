@@ -15,10 +15,11 @@ pub enum Rule {
     SourceDuplication,
     FinallyExit,
     EmptyHandler,
+    ModifiedCyclomaticComplexity,
 }
 
 impl Rule {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::CyclomaticComplexity,
         Self::CognitiveComplexity,
         Self::CallableLines,
@@ -27,6 +28,7 @@ impl Rule {
         Self::SourceDuplication,
         Self::FinallyExit,
         Self::EmptyHandler,
+        Self::ModifiedCyclomaticComplexity,
     ];
 
     pub fn supports(self, language: Language) -> bool {
@@ -35,6 +37,7 @@ impl Rule {
             | Self::CallableLines
             | Self::NestingDepth
             | Self::ParameterCount => true,
+            Self::ModifiedCyclomaticComplexity => language == Language::Cpp,
             Self::FinallyExit | Self::EmptyHandler => matches!(
                 language,
                 Language::Typescript | Language::Tsx | Language::Python

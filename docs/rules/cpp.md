@@ -1,6 +1,6 @@
 # C++ source checks
 
-Use `cpp` in `limits`, `nesting_limits`, `parameter_limits` or `callable_line_limits` to enable the corresponding rule for C++. The [mixed-language example policy](../../examples/mixed-language-policy.json) enables the first three checks with strict enforcement. C++ is opt-in. The default policy continues to scan Rust, TypeScript, TSX and Python.
+Use `cpp` in `limits`, `modified_cyclomatic_limits`, `nesting_limits`, `parameter_limits` or `callable_line_limits` to enable the corresponding rule for C++. The [mixed-language example policy](../../examples/mixed-language-policy.json) enables the first three checks with strict enforcement. C++ is opt-in. The default policy continues to scan Rust, TypeScript, TSX and Python.
 
 The scanner recognizes `.cpp`, `.cc`, `.cxx`, `.C`, `.hpp`, `.hh`, `.hxx` and `.h`. When a C++ rule is active, selected `.h` files are parsed as C++ because the extension is shared by C and C++. Use policy exclusions to omit C-only headers or headers that require unsupported syntax. Extension matching is case-sensitive. `.c` and other unsupported extensions are skipped under the same file selection rules as other languages.
 
@@ -9,13 +9,14 @@ The scanner recognizes `.cpp`, `.cc`, `.cxx`, `.C`, `.hpp`, `.hh`, `.hxx` and `.
 | Rule | C++ behavior |
 | --- | --- |
 | `cyclomatic-complexity` | Starts at one for every callable. Adds one for each `if` (including `else if` and `if constexpr`), traditional or range-based `for`, `while`, `do`, non-default `case`, `catch`, Microsoft `__except`, ternary and short-circuit `&&`, `\|\|`, `and` or `or`. A logical fold expression contributes one point. |
+| `modified-cyclomatic-complexity` | Counts each switch as one decision and ignores its case labels. See the [modified rule](modified-cyclomatic-complexity.md). |
 | `nesting-depth` | Maximum number of enclosing control-flow constructs inside the body. `if`, loops, switch, try (including Microsoft `__try`) and ternaries add levels. A flat `else if` chain shares one level. |
 | `parameter-count` | Counts declared top-level parameters. Defaulted parameters, unnamed typed parameters, function pointers and template parameter packs each count once. Captures, template parameters, a lone `void` and a bare variadic `...` do not count. |
 | `callable-lines` | Counts physical code lines inside the callable's body using the [shared rule](callable-lines.md). |
 
 Function and method definitions, constructors, destructors, conversion and other overloaded operators, function templates and lambdas are callable boundaries. Declarations and defaulted or deleted members have no executable body and are excluded. Nested lambdas and local-class methods own their own bodies. Lambda capture initializers are evaluated when the lambda is created and contribute to the surrounding callable’s complexity, nesting depth and body line count. Cyclomatic scoring includes decisions in constructor initializer lists. Nesting and callable lines are measured from the body, including function-try-blocks. C++ cognitive complexity, duplication, empty-handler and finally-exit checks are unavailable.
 
-All four rules use the existing per-language positive limits, source locations, severity overrides, strict and baseline modes, and candidate-to-base comparison. Equality with a limit passes.
+These rules use the existing per-language positive limits, source locations, severity overrides, strict and baseline modes, and candidate-to-base comparison. Equality with a limit passes.
 
 ## Identity and preprocessing
 

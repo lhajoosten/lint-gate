@@ -125,6 +125,15 @@ impl Language {
         }
     }
 
+    pub fn modified_decision(self, node: Node<'_>) -> Option<Decision> {
+        match (self, node.kind()) {
+            (Self::Cpp, "switch_statement") => Some(Decision::Branch),
+            (Self::Cpp, "case_statement") => None,
+            (Self::Cpp, _) => self.decision(node),
+            _ => None,
+        }
+    }
+
     pub fn decision(self, node: Node<'_>) -> Option<Decision> {
         match self {
             Self::Rust => rust_decision(node),

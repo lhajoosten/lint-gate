@@ -62,6 +62,8 @@ struct Config {
     #[serde(default)]
     cognitive_limits: BTreeMap<Language, u32>,
     #[serde(default)]
+    modified_cyclomatic_limits: BTreeMap<Language, u32>,
+    #[serde(default)]
     callable_line_limits: BTreeMap<Language, u32>,
     #[serde(default)]
     nesting_limits: BTreeMap<Language, u32>,
@@ -102,6 +104,7 @@ pub struct Policy {
     pub architecture: Option<crate::architecture::Config>,
     limits: BTreeMap<Language, u32>,
     cognitive_limits: BTreeMap<Language, u32>,
+    modified_cyclomatic_limits: BTreeMap<Language, u32>,
     callable_line_limits: BTreeMap<Language, u32>,
     nesting_limits: BTreeMap<Language, u32>,
     parameter_limits: BTreeMap<Language, u32>,
@@ -128,6 +131,7 @@ impl Policy {
             architecture: config.architecture,
             limits: config.limits,
             cognitive_limits: config.cognitive_limits,
+            modified_cyclomatic_limits: config.modified_cyclomatic_limits,
             callable_line_limits: config.callable_line_limits,
             nesting_limits: config.nesting_limits,
             parameter_limits: config.parameter_limits,
@@ -159,6 +163,7 @@ impl Policy {
         self.active(rule)
             && match rule {
                 Rule::CyclomaticComplexity
+                | Rule::ModifiedCyclomaticComplexity
                 | Rule::CallableLines
                 | Rule::CognitiveComplexity
                 | Rule::ParameterCount
@@ -177,25 +182,23 @@ impl Policy {
             Rule::ParameterCount => self.parameter_limits.get(&language).copied(),
             Rule::CallableLines => self.callable_line_limits.get(&language).copied(),
             Rule::CyclomaticComplexity => self.limits.get(&language).copied(),
-            Rule::CognitiveComplexity
-                if language == Language::Python && self.limits.contains_key(&language) =>
-            {
-                self.cognitive_limits.get(&language).copied()
+            Rule::ModifiedCyclomaticComplexity => {
+                self.modified_cyclomatic_limits.get(&language).copied()
             }
-            Rule::CognitiveComplexity
-                if rule.supports(language) && self.limits.contains_key(&language) =>
-            {
-                Some(
-                    self.cognitive_limits
-                        .get(&language)
-                        .copied()
-                        .unwrap_or(DEFAULT_LIMIT),
-                )
-            }
-            Rule::CognitiveComplexity
-            | Rule::SourceDuplication
-            | Rule::FinallyExit
-            | Rule::EmptyHandler => None,
+            Rule::CognitiveComplexity => self.cognitive_limit(language),
+            Rule::SourceDuplication | Rule::FinallyExit | Rule::EmptyHandler => None,
+        }
+    }
+
+    fn cognitive_limit(&self, language: Language) -> Option<u32> {
+        if !Rule::CognitiveComplexity.supports(language) || !self.limits.contains_key(&language) {
+            return None;
+        }
+        let limit = self.cognitive_limits.get(&language).copied();
+        if language == Language::Python {
+            limit
+        } else {
+            Some(limit.unwrap_or(DEFAULT_LIMIT))
         }
     }
 
@@ -227,6 +230,10 @@ fn validate_config(config: &Config, duplication_minimum: Option<u32>) -> Result<
         return Err("duplication.minimum_tokens must be positive".into());
     }
     validate_callable_limits(config, duplication_minimum)?;
+    validate_cpp_limits(
+        "modified_cyclomatic_limits",
+        &config.modified_cyclomatic_limits,
+    )?;
     if config.cognitive_limits.iter().any(|(&language, &limit)| {
         limit == 0
             || !Rule::CognitiveComplexity.supports(language)
@@ -246,10 +253,16 @@ fn validate_callable_limits(
     config: &Config,
     duplication_minimum: Option<u32>,
 ) -> Result<(), String> {
-    if (config.limits.is_empty()
-        && config.callable_line_limits.is_empty()
-        && config.nesting_limits.is_empty()
-        && config.parameter_limits.is_empty()
+    let limits_empty = [
+        &config.limits,
+        &config.callable_line_limits,
+        &config.nesting_limits,
+        &config.parameter_limits,
+        &config.modified_cyclomatic_limits,
+    ]
+    .into_iter()
+    .all(BTreeMap::is_empty);
+    if (limits_empty
         && duplication_minimum.is_none()
         && !config.finally_exit
         && !config.empty_handler)
@@ -266,6 +279,16 @@ fn validate_callable_limits(
         if limits.values().any(|limit| *limit == 0) {
             return Err(format!("{name} must be positive"));
         }
+    }
+    Ok(())
+}
+
+fn validate_cpp_limits(name: &str, limits: &BTreeMap<Language, u32>) -> Result<(), String> {
+    if limits
+        .iter()
+        .any(|(language, limit)| *language != Language::Cpp || *limit == 0)
+    {
+        return Err(format!("{name} requires positive limits for C++ (cpp)"));
     }
     Ok(())
 }
