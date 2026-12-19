@@ -5,9 +5,9 @@ The optional publisher adds **Lint Gate (advisory)** under your App's identity. 
 ## Set up the App
 
 1. Create a GitHub App with repository **Checks: Read and write**. The existing advisory check needs only Checks write. To opt into PR conversations, also grant **Pull requests: Read and write**. The conversation writer uses this permission to post findings and update the PR summary. GitHub checks the writer’s ability to change thread resolution separately. An incoming webhook is unnecessary. Install the App on the repository that receives the pull requests.
-2. Set the repository Actions variable `LINT_GATE_APP_ID` to the numeric App ID and the Actions secret `LINT_GATE_PRIVATE_KEY` to the App's PEM private key.
+2. Set the `app-id` input in the caller to the numeric App ID and the repository Actions secret `LINT_GATE_PRIVATE_KEY` to the App's PEM private key.
 3. Pin the read-only scan caller to a reviewed full commit SHA and set `publish-report: true` to preserve the existing advisory check input. When conversation publishing is enabled, a separate trusted job independently rescans the verified merge tree; only that fresh scan evidence can drive review-thread or Conversation writes.
-4. Add the publisher caller below to the default branch. With an App ID configured, the advisory check runs independently with a Checks-only App token and conversations are enabled by default. The conversation writer uses a separate App token with Pull requests write. Its workflow token remains read-only, within the caller's permission ceiling. The scan needs only read permissions and runs on fork PRs without App credentials.
+4. Add the publisher caller below to the default branch. The advisory check runs independently with a Checks-only App token and conversations are enabled by default. The conversation writer uses a separate App token with Pull requests write. Its workflow token remains read-only, within the caller's permission ceiling. The scan needs only read permissions and runs on fork PRs without App credentials.
 
 In the example, the scan caller is named **Source complexity** and lives at `.github/workflows/source-complexity.yml`. Its job ID is `complexity`, which results in the analysis job display name `complexity / complexity`. Use the actual workflow name, filename, and job display name if yours differ. Replace both commit SHA placeholders with the reviewed revisions, and use the same scanner SHA in the scan caller and publisher input.
 
@@ -28,9 +28,9 @@ jobs:
   advisory:
     uses: lhajoosten/lint-gate/.github/workflows/publish-app-check.yml@<publisher-sha>
     with:
-      enabled: ${{ vars.LINT_GATE_APP_ID != '' && vars.LINT_GATE_APP_PUBLISH != 'false' }}
-      publish-conversations: ${{ vars.LINT_GATE_APP_CONVERSATIONS != 'false' }}
-      app-id: ${{ vars.LINT_GATE_APP_ID }}
+      enabled: true
+      publish-conversations: true
+      app-id: '<numeric-app-id>'
       source-workflow: source-complexity.yml
       scanner-workflow: lhajoosten/lint-gate/.github/workflows/source-complexity.yml@<scanner-sha>
       analysis-job: complexity / complexity
@@ -38,7 +38,7 @@ jobs:
       app-private-key: ${{ secrets.LINT_GATE_PRIVATE_KEY }}
 ```
 
-Set `LINT_GATE_APP_PUBLISH` to `false` to pause publication. Set `LINT_GATE_APP_CONVERSATIONS` to `false` to keep Checks-only advisory behavior. For the pilot, require the native `complexity / complexity` analysis job in branch protection or a ruleset. The publisher does not alter repository protection settings.
+Set `enabled: false` in the trusted caller to pause publication. Set `publish-conversations: false` in the trusted caller to keep Checks-only advisory behavior. For the pilot, require the native `complexity / complexity` analysis job in branch protection or a ruleset. The publisher does not alter repository protection settings.
 
 ## Revision and failure behavior
 
