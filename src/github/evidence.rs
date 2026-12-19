@@ -130,9 +130,15 @@ pub fn bounded_json(path: &Path) -> Result<(Value, Vec<u8>)> {
     Ok((serde_json::from_slice(&bytes)?, bytes))
 }
 
+pub fn is_architecture(finding: &Value) -> bool {
+    finding["rule"]
+        .as_str()
+        .is_some_and(|rule| rule.starts_with("dependency-cruiser/"))
+}
+
 pub fn findings(report: &Value) -> Option<&[Value]> {
     let version = report["format_version"].as_u64()?;
-    if !matches!(version, 1..=3)
+    if !matches!(version, 1..=4)
         || report["scoring_version"].as_i64().is_none()
         || report["files_scanned"].as_u64().is_none()
         || report["diagnostics"]
@@ -163,6 +169,7 @@ fn valid_finding(finding: &Value, version: u64) -> bool {
         Some("source-duplication") => finding["occurrences"]
             .as_array()
             .is_some_and(|items| items.len() == 2),
+        Some(_) if is_architecture(finding) => true,
         Some(_) => ["path", "range", "name", "scope", "language"]
             .iter()
             .all(|key| finding.get(key).is_some()),
@@ -170,14 +177,40 @@ fn valid_finding(finding: &Value, version: u64) -> bool {
     }
 }
 
+fn valid_architecture(finding: &Value, version: u64) -> bool {
+    version == 4
+        && finding["rule"]
+            .as_str()
+            .and_then(|rule| rule.strip_prefix("dependency-cruiser/"))
+            .is_some_and(|name| !name.is_empty())
+        && finding.get("score").is_none()
+        && finding.get("limit").is_none()
+        && ["path", "target"]
+            .iter()
+            .all(|key| finding[*key].as_str().is_some_and(|text| !text.is_empty()))
+        && finding["path"]
+            .as_str()
+            .is_some_and(|path| crate::policy::normal_relative_path(Path::new(path)))
+        && finding.get("cycle").is_none_or(|cycle| {
+            cycle.as_array().is_some_and(|items| {
+                items
+                    .iter()
+                    .all(|item| item.as_str().is_some_and(|text| !text.is_empty()))
+            })
+        })
+}
+
 fn valid_metrics(finding: &Value, version: u64) -> bool {
+    if is_architecture(finding) {
+        return valid_architecture(finding, version);
+    }
     let fields: &[&str] = match finding["rule"].as_str() {
         Some("empty-handler") => &["path", "language", "name", "cause", "body_shape", "message"],
         Some("finally-exit") => &["path", "language", "name", "transfer", "message"],
         Some("macro-control-flow") => &["path", "language", "name", "construct", "message"],
         _ => return finding["score"].as_i64().is_some() && finding["limit"].as_i64().is_some(),
     };
-    version == 3
+    version >= 3
         && finding.get("score").is_none()
         && finding.get("limit").is_none()
         && fields
