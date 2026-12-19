@@ -15,7 +15,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-    uses: lhajoosten/rolling-release/.github/workflows/pr-title.yml@98d74f7baf4977d3275f63a4dea05804e6fe2d80 # v1.1.0
+    uses: lhajoosten/rolling-release/.github/workflows/pr-title.yml@1319b2c6e9e7fc74cd2d63184635aef99546ddc7 # v1.2.0
     with:
       app-id: ${{ vars.RELEASE_APP_ID }}
     secrets:
