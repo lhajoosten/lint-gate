@@ -1071,6 +1071,43 @@ fn finding_detail(finding: &Value) -> String {
     }
 }
 
+fn summary_item(heading: &str, finding: &Value) -> String {
+    let location = evidence::locations(finding)
+        .iter()
+        .filter_map(|item| item["path"].as_str())
+        .collect::<Vec<_>>()
+        .join(", ");
+    let location = if location.is_empty() {
+        "location unavailable"
+    } else {
+        &location
+    };
+    let severity = finding["severity"]
+        .as_str()
+        .unwrap_or(if finding["status"] == "blocking" {
+            "error"
+        } else {
+            "warn"
+        });
+    let detail = finding_detail(finding).replacen("; ", " · ", 1);
+    if evidence::is_architecture(finding) {
+        format!(
+            "- **{heading}** · {} · {} · {}{detail}",
+            code(&finding["rule"]),
+            code(&json!(severity)),
+            code(&json!(location))
+        )
+    } else {
+        format!(
+            "- **{heading}** · {} · {} · {} · {}{detail}",
+            code(&finding["rule"]),
+            code(&json!(severity)),
+            code(&json!(finding["name"].as_str().unwrap_or_default())),
+            code(&json!(location))
+        )
+    }
+}
+
 fn summary_body(
     marker: &str,
     details: &str,
@@ -1087,40 +1124,7 @@ fn summary_body(
         format!("[Open the verified scan]({details})"),
     ];
     for (heading, finding) in items.iter().take(MAX_SUMMARY) {
-        let location = evidence::locations(finding)
-            .iter()
-            .filter_map(|item| item["path"].as_str())
-            .collect::<Vec<_>>()
-            .join(", ");
-        let location = if location.is_empty() {
-            "location unavailable"
-        } else {
-            &location
-        };
-        let severity = finding["severity"]
-            .as_str()
-            .unwrap_or(if finding["status"] == "blocking" {
-                "error"
-            } else {
-                "warn"
-            });
-        let detail = finding_detail(finding).replacen("; ", " · ", 1);
-        if evidence::is_architecture(finding) {
-            parts.push(format!(
-                "- **{heading}** · {} · {} · {}{detail}",
-                code(&finding["rule"]),
-                code(&json!(severity)),
-                code(&json!(location))
-            ));
-        } else {
-            parts.push(format!(
-                "- **{heading}** · {} · {} · {} · {}{detail}",
-                code(&finding["rule"]),
-                code(&json!(severity)),
-                code(&json!(finding["name"].as_str().unwrap_or_default())),
-                code(&json!(location))
-            ));
-        }
+        parts.push(summary_item(heading, finding));
     }
     if items.len() > MAX_SUMMARY {
         parts.push(format!(
