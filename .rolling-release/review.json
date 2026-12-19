@@ -1,57 +1,39 @@
 {
   "schema": 1,
-  "producer": "98d74f7baf4977d3275f63a4dea05804e6fe2d80",
+  "producer": "1319b2c6e9e7fc74cd2d63184635aef99546ddc7",
   "publishImage": false,
   "repository": "lhajoosten/lint-gate",
   "branch": "main",
-  "baseline": "eec37d507c4d50d5b5a59e9168414bd93c4aa7d7",
-  "source": "246d6b3f1781223765b7c4cfe9cf9dd38069de63",
-  "previousVersion": "0.8.1",
+  "baseline": "08f623156851b64e92a8525f121faab1f9def33c",
+  "source": "d06234d5b42558329cb573f6cbad354d0513dcdf",
+  "previousVersion": "0.9.1",
   "changes": [
     {
-      "number": 132,
-      "title": "feat(scanner): support C++ source and header complexity",
+      "number": 144,
+      "title": "ci(release): recover Rolling Release from the v0.9.1 baseline",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 137,
-      "title": "feat(scanner): add modified C++ cyclomatic complexity",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 138,
-      "title": "feat(scanner): detect complex C++ conditional expressions",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 139,
-      "title": "feat(scanner): report control flow hidden in C++ macros",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 140,
-      "title": "feat(scanner): report excessive C++ boolean parameters",
+      "number": 146,
+      "title": "fix(github): support conversation publishing for architecture reports (v4)",
       "author": "lhajoosten",
       "requiredAction": null
     }
   ],
-  "version": "0.9.0",
+  "version": "0.9.2",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "7898996ac1e6c7a721a8002cc3f2b1070b496e2409008e5667c0bfe7b7d6a47b"
+      "sha256": "efdb7c95808f109cf75cd3a428d67aeb8a018a2743766b21c4608302592dc138"
     },
     {
       "path": "Cargo.lock",
-      "sha256": "c8ddc215df8ca021797b11098becb5f62e1ab5b774d281d2374d40b9732bb892"
+      "sha256": "3147ef692f83da1e1e6904c3eecbec1c49e6a5f38d92330b942aec9425ad6467"
     },
     {
       "path": "Cargo.toml",
-      "sha256": "67ba793b6a40e664b594b302fcf7b652508652e344642f5d10c5a9a0dee327bf"
+      "sha256": "0c4e5f7c5fa9bc94917182f4fe5039a73462a775e315789fde339607650894ef"
     }
   ]
 }
