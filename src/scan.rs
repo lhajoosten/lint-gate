@@ -255,6 +255,7 @@ fn scan_file(
             explain,
             cyclomatic_enabled: policy.active_for(language, Rule::CyclomaticComplexity),
             modified_enabled: policy.active_for(language, Rule::ModifiedCyclomaticComplexity),
+            conditional_enabled: policy.active_for(language, Rule::ConditionalExpressionComplexity),
             cognitive_enabled: policy.active_for(language, Rule::CognitiveComplexity),
             finally_enabled: policy.active_for(language, Rule::FinallyExit),
             nesting_enabled: policy.active_for(language, Rule::NestingDepth),

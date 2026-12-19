@@ -20,6 +20,7 @@ fn rule(rule: Rule) -> &'static str {
     match rule {
         Rule::CyclomaticComplexity => "cyclomatic-complexity",
         Rule::ModifiedCyclomaticComplexity => "modified-cyclomatic-complexity",
+        Rule::ConditionalExpressionComplexity => "conditional-expression-complexity",
         Rule::CognitiveComplexity => "cognitive-complexity",
         Rule::CallableLines => "callable-lines",
         Rule::NestingDepth => "nesting-depth",
