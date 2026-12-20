@@ -1,10 +1,18 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-script="$PWD/scripts/install-conversation-architecture.sh"
+provider="$PWD/scripts/install-conversation-architecture.sh"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-mkdir -p "$work/bin" "$work/scanner"
+mkdir -p "$work/bin" "$work/scanner" "$work/publisher"
+script="$work/publisher/install-conversation-architecture.sh"
+cp "$provider" "$script"
+cat > "$work/publisher/install-candidate-dependencies.sh" <<'STUB'
+#!/usr/bin/env bash
+set -euo pipefail
+[[ -d "$1/.git" && "$2" == pnpm ]]
+printf 'candidate-dependencies\n' >> "$INSTALL_LOG"
+STUB
 cat > "$work/bin/npm" <<'STUB'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -26,9 +34,13 @@ commit_policy() {
 run() {
     : > "$INSTALL_LOG"
     : > "$GITHUB_ENV"
-    (cd "$work/scanner" && bash "$script" "$candidate" "$1")
+    (cd "$work/scanner" && bash "$script" "$candidate" "$1" "${3:-}")
     if [[ "$2" == install ]]; then
-        [[ $(cat "$INSTALL_LOG") == installed ]]
+        expected=installed
+        if [[ -n ${3:-} ]]; then
+            expected=$'installed\ncandidate-dependencies'
+        fi
+        [[ $(cat "$INSTALL_LOG") == "$expected" ]]
         [[ $(cat "$GITHUB_ENV") == "LINT_GATE_DEPCRUISE=$work/scanner/architecture-engine/node_modules/.bin/depcruise" ]]
     else
         [[ ! -s "$INSTALL_LOG" && ! -s "$GITHUB_ENV" ]]
@@ -50,3 +62,6 @@ run "$plain" skip
 printf '{"mode":"strict"}\n' > "$candidate/.lint-gate/policy.json"
 commit_policy candidate > /dev/null
 run "$architecture" install
+
+run "$plain" skip pnpm
+run "$architecture" install pnpm

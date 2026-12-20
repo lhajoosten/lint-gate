@@ -23,6 +23,7 @@ struct State {
     pr: Value,
     bootstrap: bool,
     scan_failure: bool,
+    dependency_install_failure: bool,
     blocking: bool,
     bad_artifact: bool,
     rejected: bool,
@@ -58,6 +59,7 @@ impl State {
             }),
             bootstrap: false,
             scan_failure: false,
+            dependency_install_failure: false,
             blocking: false,
             bad_artifact: false,
             rejected: false,
@@ -225,7 +227,7 @@ impl State {
                         "/actions/runs/{id}/attempts/{attempt}/jobs?per_page=100&page=1"
                     ) =>
             {
-                let outcome = if self.bootstrap {
+                let outcome = if self.bootstrap || self.dependency_install_failure {
                     "skipped"
                 } else if self.scan_failure {
                     "failure"
@@ -236,6 +238,11 @@ impl State {
                     json!({"name": format!("Record candidate 7 {MERGE} {BASE}"), "conclusion": "success"}),
                     json!({"name": "Scan source", "conclusion": outcome}),
                 ];
+                if self.dependency_install_failure {
+                    steps.push(
+                        json!({"name":"Install candidate dependencies", "conclusion":"failure"}),
+                    );
+                }
                 if self.bootstrap {
                     steps.push(json!({"name": "Record policy bootstrap", "conclusion": "success"}));
                 }
@@ -1025,8 +1032,13 @@ fn conversation_supports_legacy_reports_and_file_anchors_and_rejects_unsafe_inpu
     });
     assert!(String::from_utf8_lossy(&result.stdout).contains("target changed"));
     let result = fixture.publish(1, &report, false, &[], |_| {});
-    assert!(String::from_utf8_lossy(&result.stdout).contains("No complete verified scan"));
-    assert!(fixture.mock.state.lock().unwrap().issue.is_null());
+    assert!(String::from_utf8_lossy(&result.stdout).contains("Published incomplete analysis"));
+    assert!(
+        fixture.mock.state.lock().unwrap().issue["body"]
+            .as_str()
+            .unwrap()
+            .contains("Lint Gate analysis incomplete")
+    );
     let result = fixture.publish(1, &report, true, &[], |_| {});
     assert!(result.status.success(), "{result:?}");
     let state = fixture.mock.state.lock().unwrap();
@@ -1035,31 +1047,76 @@ fn conversation_supports_legacy_reports_and_file_anchors_and_rejects_unsafe_inpu
 }
 
 #[test]
-fn incomplete_evidence_preserves_existing_app_thread_and_summary() {
+fn dependency_installation_failure_creates_incomplete_comment_without_threads() {
+    let fixture = PublicationFixture::new();
+    {
+        let mut state = fixture.mock.state.lock().unwrap();
+        state.dependency_install_failure = true;
+        state.forbid_threads = true;
+    }
+    let result = fixture.publish(2, &[], false, &[], |_| {});
+    assert!(result.status.success(), "{result:?}");
+    let state = fixture.mock.state.lock().unwrap();
+    let body = state.issue["body"].as_str().unwrap();
+    assert!(body.contains("Candidate dependency installation failed"));
+    assert!(body.contains("/actions/runs/100/attempts/1"));
+    assert!(state.reviews.is_empty());
+    assert_eq!(state.thread_updates, 0);
+}
+
+#[test]
+fn incomplete_evidence_reports_failure_and_preserves_previous_findings() {
     let fixture = PublicationFixture::new();
     fixture.blocking(true);
-    fixture.deliver(&[finding("flow", 2, "blocking")], &["flow.ts"]);
-    let (reviews, issue) = {
+    fixture.deliver(
+        &[
+            finding("flow", 2, "blocking"),
+            finding("previous-warning", 4, "reported"),
+        ],
+        &["flow.ts"],
+    );
+    let (reviews, issue_id) = {
         let state = fixture.mock.state.lock().unwrap();
-        (state.reviews.clone(), state.issue.clone())
+        (state.reviews.clone(), state.issue["id"].clone())
     };
     let result = fixture.publish(2, &[], false, &["flow.ts"], |_| {});
     assert!(result.status.success());
-    assert!(String::from_utf8_lossy(&result.stdout).contains("No complete verified scan"));
     {
         let mut state = fixture.mock.state.lock().unwrap();
+        let body = state.issue["body"].as_str().unwrap();
         assert_eq!(state.reviews, reviews);
-        assert_eq!(state.issue, issue);
+        assert_eq!(state.issue["id"], issue_id);
+        assert!(body.contains("Lint Gate analysis incomplete"));
+        assert!(body.contains("independent scan"));
+        assert!(body.contains("previous-warning"));
         state.blocking = false;
         state.scan_failure = true;
+        state.run["run_attempt"] = json!(2);
     }
     let result = fixture.publish(2, &[], true, &["flow.ts"], |_| {});
     assert!(result.status.success());
-    assert!(String::from_utf8_lossy(&result.stdout).contains("No complete verified scan"));
+    {
+        let state = fixture.mock.state.lock().unwrap();
+        let body = state.issue["body"].as_str().unwrap();
+        assert_eq!(state.reviews, reviews);
+        assert_eq!(state.issue["id"], issue_id);
+        assert!(body.contains("Source analysis did not complete"));
+        assert_eq!(body.matches("Lint Gate analysis incomplete").count(), 1);
+        assert!(body.contains("previous-warning"));
+        assert_eq!(state.thread_updates, 0);
+    }
+    fixture.blocking(false);
+    fixture.mock.state.lock().unwrap().run["run_attempt"] = json!(3);
+    fixture.deliver(&[], &["flow.ts"]);
     let state = fixture.mock.state.lock().unwrap();
-    assert_eq!(state.reviews, reviews);
-    assert_eq!(state.issue, issue);
-    assert_eq!(state.thread_updates, 0);
+    assert_eq!(state.issue["id"], issue_id);
+    assert!(
+        !state.issue["body"]
+            .as_str()
+            .unwrap()
+            .contains("analysis incomplete")
+    );
+    assert_eq!(state.reviews[0]["resolved"], true);
 }
 
 #[test]
