@@ -4,36 +4,36 @@
   "publishImage": false,
   "repository": "lhajoosten/lint-gate",
   "branch": "main",
-  "baseline": "08f623156851b64e92a8525f121faab1f9def33c",
-  "source": "d06234d5b42558329cb573f6cbad354d0513dcdf",
-  "previousVersion": "0.9.1",
+  "baseline": "4ba0814b300e834d2dc3624b2b428783730a8f8a",
+  "source": "db3ef57f3e3ba0a2da18eb9ceea92d1e2151113a",
+  "previousVersion": "0.9.2",
   "changes": [
     {
-      "number": 144,
-      "title": "ci(release): recover Rolling Release from the v0.9.1 baseline",
+      "number": 149,
+      "title": "feat(architecture): install dependencies and report incomplete scans",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 146,
-      "title": "fix(github): support conversation publishing for architecture reports (v4)",
+      "number": 151,
+      "title": "ci(release): retire completed history recovery",
       "author": "lhajoosten",
       "requiredAction": null
     }
   ],
-  "version": "0.9.2",
+  "version": "0.10.0",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "efdb7c95808f109cf75cd3a428d67aeb8a018a2743766b21c4608302592dc138"
+      "sha256": "63bdaa84393a93399c75b5f67435bb6a9d8d2c1b235cad830201420bdd80a35e"
     },
     {
       "path": "Cargo.lock",
-      "sha256": "3147ef692f83da1e1e6904c3eecbec1c49e6a5f38d92330b942aec9425ad6467"
+      "sha256": "4db001cd59b17ac492773caa3e4086c3db8d3085e287d39abaf4e50aee958771"
     },
     {
       "path": "Cargo.toml",
-      "sha256": "0c4e5f7c5fa9bc94917182f4fe5039a73462a775e315789fde339607650894ef"
+      "sha256": "7912f2cc097efe4af3eb06ea57f850f4faf9b486e6f205d882334f0b74453221"
     }
   ]
 }
