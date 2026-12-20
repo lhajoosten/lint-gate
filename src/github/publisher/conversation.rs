@@ -166,25 +166,13 @@ fn publish() -> Result<String> {
         }
         Ok(())
     };
-    if !matches!(target.outcome(), Outcome::Passed | Outcome::Blocking)
-        || optional("SCAN_COMPLETE").as_deref() != Some("true")
-    {
+    if target.outcome() == Outcome::Bootstrap {
         verify_current()?;
-        return Ok("No complete verified scan is available for PR conversations.".to_owned());
+        return Ok("No policy is available for PR conversations.".to_owned());
     }
-    let path = env_path("FINDINGS_REPORT").map_err(|_| Error::Metadata)?;
-    let (report, _) = evidence::bounded_json(&path).map_err(|_| Error::Metadata)?;
-    let findings = evidence::findings(&report).ok_or(Error::Metadata)?;
-    let manifest = verified_manifest(&target, findings)?;
-    publish_evidence(
-        &base_url,
-        &config,
-        &target,
-        &verify_current,
-        &manifest,
-        findings,
-        comparison_line(&report, &manifest, target.outcome() == Outcome::Passed),
-    )
+    let complete = matches!(target.outcome(), Outcome::Passed | Outcome::Blocking)
+        && optional("SCAN_COMPLETE").as_deref() == Some("true");
+    publish_feedback(&base_url, &config, &target, &verify_current, complete)
 }
 
 fn comparison_line(report: &Value, manifest: &evidence::Manifest, passed: bool) -> Option<String> {
@@ -211,14 +199,12 @@ fn comparison_line(report: &Value, manifest: &evidence::Manifest, passed: bool) 
     Some(line)
 }
 
-fn publish_evidence(
+fn publish_feedback(
     base_url: &str,
     config: &Config,
     target: &Target,
     verify_current: &dyn Fn() -> Result<()>,
-    manifest: &evidence::Manifest,
-    findings: &[Value],
-    comparison: Option<String>,
+    complete: bool,
 ) -> Result<String> {
     let writes = GitHub::new(base_url, &config.repository, required("APP_TOKEN")?);
     let slug = optional("APP_SLUG");
@@ -226,19 +212,31 @@ fn publish_evidence(
         .as_deref()
         .map(|slug| verified_app_actor(&writes, slug))
         .transpose()?;
-    let publication = Publication {
+    let empty_paths = BTreeSet::new();
+    let mut publication = Publication {
         writes: &writes,
         repository: &config.repository,
         repository_url: &config.repository_url,
         target,
         verify: verify_current,
-        paths: &manifest.compatible_paths,
-        comparison,
+        paths: &empty_paths,
+        comparison: None,
         app_id: app_id()?,
         actor,
         allow_resolution_attempt: optional("ALLOW_CONTENTS_WRITE_FOR_RESOLUTION").as_deref()
             == Some("true"),
     };
+    if !complete {
+        publication.incomplete()?;
+        return Ok("Published incomplete analysis to the PR conversation.".to_owned());
+    }
+    let path = env_path("FINDINGS_REPORT").map_err(|_| Error::Metadata)?;
+    let (report, _) = evidence::bounded_json(&path).map_err(|_| Error::Metadata)?;
+    let findings = evidence::findings(&report).ok_or(Error::Metadata)?;
+    let manifest = verified_manifest(target, findings)?;
+    publication.paths = &manifest.compatible_paths;
+    publication.comparison =
+        comparison_line(&report, &manifest, target.outcome() == Outcome::Passed);
     publication.reconcile(findings)?;
     Ok("Published PR conversations from the verified scan.".to_owned())
 }
@@ -849,6 +847,47 @@ impl Publication<'_> {
         Ok(())
     }
 
+    fn incomplete(&self) -> Result<()> {
+        let number = self.target.candidate.number;
+        let review_path = format!("/pulls/{number}/comments");
+        let summary_path = format!("/issues/{number}/comments");
+        let review_comments = self.writes.pages(&review_path, "comments")?;
+        let issue_comments = self.writes.pages(&summary_path, "comments")?;
+        let review_comments = self.owned_comments(&review_comments);
+        let issue_comments = self.owned_comments(&issue_comments);
+        let (order_marker, summary_id) =
+            self.reserve_summary(&review_comments, &issue_comments, &summary_path)?;
+        let previous = issue_comments
+            .iter()
+            .find(|item| body(item).contains(SUMMARY_MARKER))
+            .and_then(|item| body(item).split_once("\n## Lint Gate findings\n"))
+            .map(|(_, findings)| findings);
+        let reason = incomplete_reason(self.target);
+        let mut text = format!(
+            "{order_marker}\n\n{SUMMARY_MARKER}\n\n## Lint Gate analysis incomplete\n\n{reason} Existing review threads and previous verified findings remain until a complete scan is available.\n\n[Open the source analysis run]({})",
+            self.target.details_url
+        );
+        if self.target.outcome() != Outcome::Incomplete
+            && let Some(run) = optional("GITHUB_RUN_ID").and_then(|id| id.parse::<u64>().ok())
+        {
+            write!(
+                text,
+                " · [Open the publisher run]({}/actions/runs/{run})",
+                self.repository_url
+            )
+            .unwrap();
+        }
+        if let Some(previous) = previous {
+            write!(text, "\n\nPrevious verified findings (may be stale):\n\n## Lint Gate findings\n{previous}").unwrap();
+        }
+        self.send(
+            &format!("/issues/comments/{summary_id}"),
+            "PATCH",
+            &json!({"body": text}),
+        )?;
+        Ok(())
+    }
+
     fn reconcile(&self, findings: &[Value]) -> Result<()> {
         let number = self.target.candidate.number;
         let files = self
@@ -901,6 +940,22 @@ impl Publication<'_> {
             &summary,
             &mut manual,
         )
+    }
+}
+
+fn incomplete_reason(target: &Target) -> &'static str {
+    if target.outcome() != Outcome::Incomplete {
+        "The independent scan or its evidence preparation did not complete."
+    } else if target
+        .candidate
+        .steps
+        .get("Install candidate dependencies")
+        .and_then(|step| step.as_deref())
+        == Some("failure")
+    {
+        "Candidate dependency installation failed."
+    } else {
+        "Source analysis did not complete."
     }
 }
 

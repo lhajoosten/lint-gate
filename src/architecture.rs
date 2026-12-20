@@ -64,6 +64,7 @@ impl Config {
                 "tsPreCompilationDeps",
                 "moduleSystems",
                 "tsConfig",
+                "enhancedResolveOptions",
             ]
             .contains(&key.as_str())
         }) {
@@ -79,8 +80,30 @@ impl Config {
                 return Err("tsConfig requires a repository-relative fileName".into());
             }
         }
+        if let Some(options) = self.options.get("enhancedResolveOptions") {
+            validate_resolver_options(options)?;
+        }
         Ok(())
     }
+}
+
+fn validate_resolver_options(options: &Value) -> Result<(), String> {
+    let Some(options) = options.as_object() else {
+        return Err("enhancedResolveOptions must be a declarative object".into());
+    };
+    if options.iter().any(|(key, value)| {
+        !matches!(key.as_str(), "exportsFields" | "conditionNames")
+            || !value.as_array().is_some_and(|items| {
+                items.len() <= 32
+                    && items.iter().all(|item| {
+                        item.as_str()
+                            .is_some_and(|name| !name.is_empty() && name.len() <= 128)
+                    })
+            })
+    }) {
+        return Err("enhancedResolveOptions only supports bounded exportsFields and conditionNames string arrays".into());
+    }
+    Ok(())
 }
 
 #[derive(Serialize)]
@@ -235,6 +258,15 @@ fn validate_module(module: &Value, root: &Path) -> Result<(u64, bool), Diagnosti
         validate_core_module(module, source, deps)?;
         return Ok((0, false));
     }
+    if module.get("couldNotResolve") == Some(&Value::Bool(true)) {
+        if !is_unfollowed_leaf(module, deps) {
+            return Err(failure(
+                ErrorKind::ArchitectureOutput,
+                "invalid unresolved module entry",
+            ));
+        }
+        return Ok((0, true));
+    }
     let canonical_root = root
         .canonicalize()
         .map_err(|error| failure(ErrorKind::ArchitectureTool, error.to_string()))?;
@@ -260,11 +292,14 @@ fn validate_module(module: &Value, root: &Path) -> Result<(u64, bool), Diagnosti
     Ok((deps.len() as u64, unresolved))
 }
 
+fn is_unfollowed_leaf(module: &Value, deps: &[Value]) -> bool {
+    module.get("followable") == Some(&Value::Bool(false)) && deps.is_empty()
+}
+
 fn validate_core_module(module: &Value, source: &str, deps: &[Value]) -> Result<(), Diagnostic> {
     if !normal_relative_path(Path::new(source.strip_prefix("node:").unwrap_or(source)))
-        || module.get("followable") != Some(&Value::Bool(false))
+        || !is_unfollowed_leaf(module, deps)
         || module.get("couldNotResolve") != Some(&Value::Bool(false))
-        || !deps.is_empty()
     {
         return Err(failure(
             ErrorKind::ArchitectureOutput,
@@ -506,7 +541,7 @@ fn run(root: &Path, config: &Config, mode: Mode, report: &mut Report) -> Result<
     if unresolved {
         return Err(failure(
             ErrorKind::ArchitectureOutput,
-            "dependency-cruiser reported unresolved dependencies",
+            "dependency-cruiser reported unresolved dependencies; check candidate dependency installation and resolver options",
         ));
     }
     Ok(())
@@ -545,6 +580,18 @@ mod tests {
         assert!(warnings[0].status == Status::Reported);
         let (ignored, _) = parse(&report("ignore", false), Mode::Strict, root.path()).unwrap();
         assert!(ignored.is_empty());
+    }
+
+    #[test]
+    fn resolver_options_accept_only_declarative_package_export_settings() {
+        assert!(
+            validate_resolver_options(
+                &json!({"exportsFields":["exports"], "conditionNames":["import", "types"]})
+            )
+            .is_ok()
+        );
+        assert!(validate_resolver_options(&json!({"plugins":["./candidate.js"]})).is_err());
+        assert!(validate_resolver_options(&json!({"conditionNames":[true]})).is_err());
     }
 
     #[test]

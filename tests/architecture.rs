@@ -492,3 +492,70 @@ fn candidate_configuration_and_node_options_are_not_executed() {
     );
     assert!(!root.path().join("executed").exists());
 }
+
+#[test]
+fn pinned_engine_resolves_conditional_exports_after_dependency_installation() {
+    let Some(engine) = std::env::var_os("LINT_GATE_TEST_DEPCRUISE") else {
+        return;
+    };
+    let root = tempfile::tempdir().unwrap();
+    file(
+        root.path(),
+        "src/client.ts",
+        "import { sdk } from '@provider/sdk/server';\nexport { sdk };\n",
+    );
+    let policy = json!({
+        "mode":"strict", "limits":{"typescript":100},
+        "architecture":{
+            "roots":["src"],
+            "rules":{"forbidden":[{"name":"provider-boundary","severity":"error","from":{"path":"^src/"},"to":{"path":"node_modules/@provider/sdk/"}}]},
+            "options":{"doNotFollow":{"path":"node_modules"},"enhancedResolveOptions":{"exportsFields":["exports"],"conditionNames":["import","default","types"]}}
+        }
+    });
+    file(root.path(), ".lint-gate/policy.json", &policy.to_string());
+    let scan = || {
+        let output = Command::new(env!("CARGO_BIN_EXE_lint-gate"))
+            .args(["scan", "--root"])
+            .arg(root.path())
+            .env("LINT_GATE_DEPCRUISE", &engine)
+            .output()
+            .unwrap();
+        let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+        (output.status.code(), report)
+    };
+    let (status, report) = scan();
+    assert_eq!(status, Some(2), "{report}");
+    assert_eq!(report["diagnostics"][0]["kind"], "architecture_output");
+    assert!(
+        report["diagnostics"][0]["message"]
+            .as_str()
+            .unwrap()
+            .contains("unresolved dependencies")
+    );
+    file(
+        root.path(),
+        "node_modules/@provider/sdk/package.json",
+        r#"{"name":"@provider/sdk","version":"1.0.0","type":"module","exports":{"./server":{"import":{"types":"./dist/server.d.ts","default":"./dist/server.js"}}}}"#,
+    );
+    file(
+        root.path(),
+        "node_modules/@provider/sdk/dist/server.d.ts",
+        "export declare const sdk: number;\n",
+    );
+    file(
+        root.path(),
+        "node_modules/@provider/sdk/dist/server.js",
+        "export const sdk = 1;\n",
+    );
+    let (status, report) = scan();
+    assert_eq!(status, Some(1), "{report}");
+    assert_eq!(report["diagnostics"], json!([]));
+    assert_eq!(
+        report["findings"][0]["rule"],
+        "dependency-cruiser/provider-boundary"
+    );
+    assert_eq!(
+        report["findings"][0]["target"],
+        "node_modules/@provider/sdk/dist/server.d.ts"
+    );
+}

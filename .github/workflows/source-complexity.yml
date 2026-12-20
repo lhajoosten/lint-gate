@@ -11,6 +11,10 @@ on:
         description: Install the pinned dependency-cruiser runtime
         type: boolean
         default: false
+      architecture-dependencies:
+        description: Optional candidate dependency installation (npm or pnpm)
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -87,6 +91,11 @@ jobs:
         if: inputs.architecture && (github.event_name != 'pull_request' || steps.policy.outputs.available == 'true')
         working-directory: ${{ runner.temp }}/lint-gate-tool/architecture-engine
         run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install candidate dependencies
+        if: inputs.architecture && inputs.architecture-dependencies != '' && (github.event_name != 'pull_request' || steps.policy.outputs.available == 'true')
+        env:
+          PACKAGE_MANAGER: ${{ inputs.architecture-dependencies }}
+        run: bash "$RUNNER_TEMP/lint-gate-tool/scripts/install-candidate-dependencies.sh" "$GITHUB_WORKSPACE" "$PACKAGE_MANAGER"
       - name: Scan source
         id: scan
         if: github.event_name != 'pull_request' || steps.policy.outputs.available == 'true'

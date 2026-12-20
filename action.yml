@@ -19,6 +19,9 @@ inputs:
   architecture:
     description: Install the pinned dependency-cruiser runtime for an enabled architecture policy
     default: "false"
+  architecture-dependencies:
+    description: Optional candidate dependency installation (npm or pnpm)
+    default: ""
 outputs:
   report:
     description: Absolute path to the complete JSON report
@@ -31,6 +34,18 @@ runs:
       shell: bash
       working-directory: ${{ github.action_path }}/architecture-engine
       run: npm ci --ignore-scripts --no-audit --no-fund
+    - name: Install candidate dependencies
+      if: inputs.architecture == 'true' && inputs.architecture-dependencies != ''
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      env:
+        LINT_GATE_REPOSITORY: ${{ inputs.repository }}
+        PACKAGE_MANAGER: ${{ inputs.architecture-dependencies }}
+      run: |
+        workspace=$(realpath "$GITHUB_WORKSPACE")
+        candidate=$(realpath "$workspace/$LINT_GATE_REPOSITORY")
+        [[ "$LINT_GATE_REPOSITORY" != /* && ( "$candidate" == "$workspace" || "$candidate" == "$workspace/"* ) ]]
+        bash scripts/install-candidate-dependencies.sh "$candidate" "$PACKAGE_MANAGER"
     - name: Install lint-gate
       shell: bash
       working-directory: ${{ github.action_path }}

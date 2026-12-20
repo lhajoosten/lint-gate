@@ -11,6 +11,10 @@ on:
         description: Independently rescan and publish PR review conversations
         type: boolean
         default: false
+      architecture-dependencies:
+        description: Optional candidate dependency installation (npm or pnpm), matching the source workflow
+        type: string
+        default: ''
       allow-contents-write-for-resolution:
         description: Request Contents write on the repository-scoped conversation token to resolve and reopen review threads
         type: boolean
@@ -116,7 +120,7 @@ jobs:
       scanner_repository: ${{ steps.verify.outputs.scanner_repository }}
       scanner_sha: ${{ steps.verify.outputs.scanner_sha }}
       details_url: ${{ steps.verify.outputs.details_url }}
-      scan_complete: ${{ steps.ready.outputs.complete }}
+      scan_complete: ${{ steps.upload.outcome == 'success' }}
       artifact_name: ${{ steps.stage.outputs.artifact_name }}
       source_outcome: ${{ steps.verify.outputs.source_outcome }}
     steps:
@@ -188,7 +192,8 @@ jobs:
         working-directory: scanner-tool
         env:
           VERIFIED_BASE: ${{ steps.verify.outputs.base }}
-        run: bash ../publisher-tool/scripts/install-conversation-architecture.sh ../candidate "$VERIFIED_BASE"
+          PACKAGE_MANAGER: ${{ inputs.architecture-dependencies }}
+        run: bash ../publisher-tool/scripts/install-conversation-architecture.sh ../candidate "$VERIFIED_BASE" "$PACKAGE_MANAGER"
       - name: Independently scan the verified PR merge tree
         id: rescan
         if: steps.verify.outputs.ready == 'true' && steps.verify.outputs.scan_complete == 'true'
@@ -219,6 +224,7 @@ jobs:
           SCAN_REPORT: ${{ steps.rescan.outputs.report }}
         run: '"$RUNNER_TEMP/lint-gate-publisher-build/release/lint-gate" github-stage-evidence'
       - name: Upload trusted scan evidence
+        id: upload
         if: steps.stage.outcome == 'success'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
@@ -230,7 +236,7 @@ jobs:
   publish:
     needs: scan
     if: >-
-      inputs.enabled && inputs.publish-conversations && needs.scan.result == 'success' &&
+      !cancelled() && inputs.enabled && inputs.publish-conversations &&
       needs.scan.outputs.ready == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -257,6 +263,8 @@ jobs:
           ref: ${{ job.workflow_sha }}
           persist-credentials: false
       - name: Download trusted scan evidence
+        id: download
+        continue-on-error: true
         if: needs.scan.outputs.scan_complete == 'true'
         uses: actions/download-artifact@fa0a91b85d4f404e444e00e005971372dc801d16 # v4.3.0
         with:
@@ -309,5 +317,5 @@ jobs:
           VERIFIED_SCANNER_SHA: ${{ needs.scan.outputs.scanner_sha }}
           DETAILS_URL: ${{ needs.scan.outputs.details_url }}
           SOURCE_OUTCOME: ${{ needs.scan.outputs.source_outcome }}
-          SCAN_COMPLETE: ${{ needs.scan.outputs.scan_complete }}
+          SCAN_COMPLETE: ${{ steps.download.outcome == 'success' }}
         run: '"$RUNNER_TEMP/lint-gate-publisher-build/release/lint-gate" github-publish-conversation'
