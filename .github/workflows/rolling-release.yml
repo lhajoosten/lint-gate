@@ -37,7 +37,6 @@ jobs:
       packages: write
     uses: lhajoosten/rolling-release/.github/workflows/release-cycle.yaml@1319b2c6e9e7fc74cd2d63184635aef99546ddc7 # v1.2.0
     with:
-      history-recovery: "142:3102909ca30deda0c2aa531d098b00148003be34:v0.9.1:08f623156851b64e92a8525f121faab1f9def33c"
       retry-pr: ${{ inputs.retry-pr }}
       write-enabled: ${{ vars.RELEASE_LOG_WRITE_ENABLED == 'true' && 'true' || 'false' }}
       bot: ${{ vars.ROLLING_RELEASE_BOT }}
