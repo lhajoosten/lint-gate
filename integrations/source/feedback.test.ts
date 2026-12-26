@@ -1,0 +1,97 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { render, scan, type Revision } from './feedback.ts'
+import { Publisher, type ControlPlane } from './publisher.ts'
+
+const revision: Revision = {
+  installation: 'i1', repository: 'r1', pr: 7, base: 'a'.repeat(40), head: 'b'.repeat(40),
+  candidate: 'c'.repeat(40), job: 'job1', evidence: 'https://source.tanstack.com/@owner/repo/runs/1',
+}
+const scanner = { executable: '/nonexistent/lint-gate', sha256: '0'.repeat(64), repository: '/nonexistent/repo' }
+const item = { rule: 'cyclomatic-complexity', status: 'reported', severity: 'error',
+  path: 'a`\n![x](https://bad)/@everyone.ts', range: { start: { line: 4, column: 1 } } }
+const report = { format_version: 2, scoring_version: 1, mode: 'report-only', files_scanned: 1,
+  diagnostics: [], findings: [item], comparison: { format_version: 1, status: 'complete',
+    base_revision: revision.base, candidate_revision: revision.candidate, base_diagnostics: [],
+    unchanged: 0, changes: [{ category: 'new', rule: item.rule, current: item }] } }
+
+test('report-only findings retain safe coordinates and change classes', () => {
+  const result = render(report, 0, revision)
+  assert.match(result.markdown, /introduced 1/)
+  assert.match(result.markdown, /cyclomatic-complexity/)
+  assert.match(result.markdown, /\.ts:4:1/)
+  assert.doesNotMatch(result.markdown, /!\[|@everyone|https:\/\/bad/)
+  assert.equal(result.code, 0)
+})
+
+test('incomplete or inconsistent evidence cannot become success', () => {
+  for (const bad of [null, {}, { ...report, diagnostics: [{}] }, { ...report, findings: [{}] },
+    { ...report, comparison: { ...report.comparison, status: 'unavailable' } },
+    { ...report, comparison: { ...report.comparison, base_revision: revision.head } },
+    { ...report, findings: [{ ...item, status: 'blocking' }] }]) {
+    assert.throws(() => render(bad, 0, revision))
+  }
+  assert.throws(() => render(report, 1, revision))
+  assert.equal(scan(scanner, revision).code, 2)
+})
+
+function control(): ControlPlane {
+  return {
+    mint: async binding => ({ ...binding, value: 'private-token', expiresAt: Date.now() + 120000 }),
+    current: async () => revision,
+    cardPath: () => '/test/repo/pulls/7/app-card',
+    section: markdown => ({ markdown }),
+    status: (sha, state) => ({ sha, state }),
+  }
+}
+
+test('closed, outdated and cross-installation jobs cause no mutation', async () => {
+  let writes = 0
+  const send = async () => { writes++; return new Response(null, { status: 204 }) }
+  for (const current of [null, { ...revision, head: 'd'.repeat(40) }, { ...revision, job: 'newer' }]) {
+    const publisher = new Publisher(revision, { ...control(), current: async () => current }, send)
+    await assert.rejects(publisher.publish(revision, scanner), /stale/)
+  }
+  const publisher = new Publisher(revision, control(), send)
+  await assert.rejects(publisher.publish({ ...revision, installation: 'i2' }, scanner), /binding/)
+  await assert.rejects(publisher.publish({ ...revision, repository: 'r2' }, scanner), /binding/)
+  assert.equal(writes, 0)
+})
+
+test('refresh once on 401 and never publish success for an unavailable scanner', async () => {
+  let issued = 0
+  const writes: string[] = []
+  const publisher = new Publisher(revision, { ...control(), mint: async binding => ({ ...binding,
+    value: `token${++issued}`, expiresAt: Date.now() + 120000 }) }, async (url, init) => {
+    assert.equal(init?.method, 'PUT')
+    assert.equal(init?.redirect, 'error')
+    writes.push(`${url} ${init?.body}`)
+    return new Response(null, { status: writes.length === 1 ? 401 : 204 })
+  })
+  await publisher.publish(revision, scanner)
+  assert.equal(issued, 2)
+  assert.equal(writes.length, 4)
+  assert.equal(writes[0], writes[1])
+  assert.match(writes[2], /sections\/lint-gate/)
+  assert.match(writes[3], /failure/)
+  assert.ok(writes[3].includes(revision.head))
+  assert.ok(writes.every(write => !write.includes('success')))
+})
+
+test('403 stops immediately without exposing credentials or response body', async () => {
+  let writes = 0
+  const publisher = new Publisher(revision, control(), async () => {
+    writes++
+    return new Response('private-token', { status: 403 })
+  })
+  await assert.rejects(publisher.publish(revision, scanner), { message: 'denied' })
+  assert.equal(writes, 1)
+})
+
+test('revision changes between pending and section prevent subsequent writes', async () => {
+  let writes = 0
+  const publisher = new Publisher(revision, { ...control(), current: async () => writes ? null : revision },
+    async () => { writes++; return new Response(null, { status: 204 }) })
+  await assert.rejects(publisher.publish(revision, scanner), /stale/)
+  assert.equal(writes, 1)
+})

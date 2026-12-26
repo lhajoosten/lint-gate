@@ -15,6 +15,7 @@ mod model;
 mod policy;
 mod preview;
 mod scan;
+mod source;
 mod text;
 mod timing;
 
@@ -78,6 +79,8 @@ enum Command {
         #[arg(long, requires = "github")]
         comment: bool,
     },
+    /// Scan an independently verified Source pull request merge commit.
+    SourceScan(source::Input),
     /// Scan source and write a report to stdout.
     Scan {
         /// Include cyclomatic decision totals grouped by construct.
@@ -576,6 +579,48 @@ fn compare(
     Ok(())
 }
 
+// Both providers scan committed blobs and select policy exclusively from the base.
+fn committed_comparison(
+    repository: &Path,
+    base_revision: &str,
+    candidate_revision: &str,
+    architecture_root: Option<&Path>,
+) -> Result<Report, Box<dyn std::error::Error>> {
+    use github::repository;
+
+    let temp = tempfile::tempdir()?;
+    let base = temp.path().join("base");
+    let root = temp.path().join("candidate");
+    repository::copy_policy(repository, base_revision, temp.path())?;
+    repository::materialize_base(repository, Some(base_revision), &base)?;
+    repository::materialize_base(repository, Some(candidate_revision), &root)?;
+    let settings = Settings {
+        input: ConfigInput {
+            root,
+            config: Some(temp.path().join(policy::CONFIG_FILE)),
+        },
+        baseline: None,
+    };
+    let mut report = Report::new();
+    let mut comparison = comparison::Comparison::new(
+        Some(base_revision.to_owned()),
+        Some(candidate_revision.to_owned()),
+    );
+    if let Err(error) = compare(
+        settings,
+        true,
+        Some(&base),
+        architecture_root,
+        &mut comparison,
+        &mut report,
+    ) {
+        comparison.unavailable("candidate_analysis_failed");
+        report.diagnostics.push(error);
+    }
+    report.comparison = Some(comparison);
+    Ok(report)
+}
+
 fn generate(
     input: &ConfigInput,
     paths: &[PathBuf],
@@ -672,6 +717,7 @@ fn run(command: Command) -> io::Result<u8> {
             format,
         } => scan_output(&settings, &paths, format, false, explain),
         Command::Compare(args) => comparison_output(args),
+        Command::SourceScan(input) => Ok(github::evidence::action(|| source::run(input))),
         Command::PolicyPreview {
             root,
             base_config,

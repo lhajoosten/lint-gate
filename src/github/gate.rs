@@ -2,10 +2,7 @@ use super::{
     Result, append, comment, env_path, optional, persist_report, render, render_coverage_report,
     repository,
 };
-use crate::{
-    ConfigInput, CoverageInput, Report, Settings, compare, comparison::Comparison, coverage,
-    write_json,
-};
+use crate::{CoverageInput, Report, coverage, write_json};
 use serde::Serialize;
 use std::path::Path;
 
@@ -101,34 +98,12 @@ fn dependency_checkout(input: &CoverageInput) -> Option<&Path> {
 }
 
 fn source(input: &CoverageInput) -> Result<Report> {
-    let temp = tempfile::tempdir()?;
-    let base = temp.path().join("base");
-    let root = temp.path().join("candidate");
-    repository::copy_policy(&input.root, &input.base, temp.path())?;
-    repository::materialize_base(&input.root, Some(&input.base), &base)?;
-    repository::materialize_base(&input.root, Some(&input.candidate), &root)?;
-    let settings = Settings {
-        input: ConfigInput {
-            root,
-            config: Some(temp.path().join(crate::policy::CONFIG_FILE)),
-        },
-        baseline: None,
-    };
-    let mut report = Report::new();
-    let mut comparison = Comparison::new(Some(input.base.clone()), Some(input.candidate.clone()));
-    if let Err(error) = compare(
-        settings,
-        true,
-        Some(&base),
+    crate::committed_comparison(
+        &input.root,
+        &input.base,
+        &input.candidate,
         dependency_checkout(input),
-        &mut comparison,
-        &mut report,
-    ) {
-        comparison.unavailable("candidate_analysis_failed");
-        report.diagnostics.push(error);
-    }
-    report.comparison = Some(comparison);
-    Ok(report)
+    )
 }
 
 fn actions(report: &Report, source: u8, publish: bool) -> Result<()> {
