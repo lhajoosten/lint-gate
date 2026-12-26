@@ -1,6 +1,6 @@
 //! Source revision verification. The caller must obtain the expected revisions
 //! independently of the candidate. A Git parent list alone does not prove a merge.
-use crate::github::repository::{is_object_id, output};
+use crate::github::repository::{self, is_object_id, output};
 use crate::{OutputFormat, committed_comparison, report_output};
 use clap::Args;
 use std::error::Error;
@@ -19,9 +19,9 @@ pub(crate) struct Input {
     /// Exact pull request head. App status must use this revision.
     #[arg(long)]
     head: String,
-    /// Synthetic merge commit, with base and head as its ordered parents.
+    /// Optional provider candidate. Without one, create a deterministic comparison commit.
     #[arg(long)]
-    candidate: String,
+    candidate: Option<String>,
 }
 
 fn git(root: &Path, args: &[&str]) -> Result<String> {
@@ -32,43 +32,77 @@ fn git(root: &Path, args: &[&str]) -> Result<String> {
     Ok(String::from_utf8(result.stdout)?.trim_end().to_owned())
 }
 
-fn verify(input: &Input) -> Result<()> {
+fn candidate(input: &Input) -> Result<String> {
     let Input {
         root,
         base,
         head,
         candidate,
     } = input;
-    for revision in [base, head, candidate] {
-        if !is_object_id(revision)
-            || git(root, &["cat-file", "-t", revision])? != "commit"
-        {
-            return Err("Source requires three full commit IDs".into());
+    for revision in [base, head] {
+        if !is_object_id(revision) || git(root, &["cat-file", "-t", revision])? != "commit" {
+            return Err("Source requires full commit IDs".into());
         }
     }
     if base == head || git(root, &["rev-parse", "--is-shallow-repository"])? != "false" {
         return Err("Source requires distinct revisions and full history".into());
     }
-    let parents = git(root, &["show", "-s", "--format=%P", candidate])?;
-    if parents != format!("{base} {head}") {
-        return Err("Source merge parents disagree with the pull request".into());
-    }
     let expected = git(root, &["merge-tree", "--write-tree", base, head])?;
-    let actual = git(root, &["rev-parse", &format!("{candidate}^{{tree}}")])?;
-    if !is_object_id(&expected) || actual != expected {
-        return Err("Source candidate differs from the independently merged tree".into());
+    if !is_object_id(&expected) {
+        return Err("Source merge tree is unavailable".into());
     }
-    Ok(())
+    if let Some(candidate) = candidate {
+        if !is_object_id(candidate) || git(root, &["cat-file", "-t", candidate])? != "commit" {
+            return Err("Source candidate must be a full commit ID".into());
+        }
+        let parents = git(root, &["show", "-s", "--format=%P", candidate])?;
+        if parents != format!("{base} {head}") {
+            return Err("Source merge parents disagree with the pull request".into());
+        }
+        let actual = git(root, &["rev-parse", &format!("{candidate}^{{tree}}")])?;
+        if actual != expected {
+            return Err("Source candidate differs from the independently merged tree".into());
+        }
+        return Ok(candidate.clone());
+    }
+
+    // Only the tree and parents are policy inputs. A fixed identity and timestamp
+    // give repeat scans of the same revisions the same evidence commit.
+    let result = repository::git(root)
+        .env("GIT_AUTHOR_NAME", "Lint Gate")
+        .env("GIT_AUTHOR_EMAIL", "lint-gate@example.invalid")
+        .env("GIT_COMMITTER_NAME", "Lint Gate")
+        .env("GIT_COMMITTER_EMAIL", "lint-gate@example.invalid")
+        .env("GIT_AUTHOR_DATE", "2000-01-01T00:00:00Z")
+        .env("GIT_COMMITTER_DATE", "2000-01-01T00:00:00Z")
+        .args([
+            "-c",
+            "commit.gpgSign=false",
+            "commit-tree",
+            &expected,
+            "-p",
+            base,
+            "-p",
+            head,
+            "-m",
+            "Lint Gate Source comparison",
+        ])
+        .output()?;
+    let revision = String::from_utf8(result.stdout)?.trim_end().to_owned();
+    if !result.status.success() || !is_object_id(&revision) {
+        return Err("Source could not record the comparison tree".into());
+    }
+    Ok(revision)
 }
 
 pub(crate) fn run(input: Input) -> Result<u8> {
-    verify(&input)?;
-    let report = committed_comparison(&input.root, &input.base, &input.candidate, None)?;
+    let candidate = candidate(&input)?;
+    let report = committed_comparison(&input.root, &input.base, &candidate, None)?;
     let complete = report.comparison.as_ref().is_some_and(|comparison| {
         comparison.status == "complete" && comparison.base_diagnostics.is_empty()
     });
     let code = report_output(&report, OutputFormat::Json)?;
-    if !complete {
+    if !complete || !report.diagnostics.is_empty() {
         return Err("Source requires a complete base and candidate comparison".into());
     }
     Ok(code)

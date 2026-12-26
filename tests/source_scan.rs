@@ -41,6 +41,13 @@ impl Fixture {
             serde_json::json!({"mode": mode, "limits": {"rust": 1}}).to_string(),
         )
         .unwrap();
+        if mode == "baseline" {
+            fs::write(
+                root.join(".lint-gate/baseline.json"),
+                r#"{"scoring_version":1,"entries":[]}"#,
+            )
+            .unwrap();
+        }
         fs::write(root.join("sample.rs"), original).unwrap();
         let base = commit(root, "base");
         git(root, &["checkout", "-qb", "topic"]);
@@ -109,10 +116,22 @@ fn clean_candidate_records_a_fix() {
 #[test]
 fn missing_reversed_or_forged_merge_is_never_a_pass() {
     let f = Fixture::new("report-only", CLEAN, VIOLATION);
-    let wrong_tree = git(f.repo.path(), &["rev-parse", &format!("{}^{{tree}}", f.base)]);
+    let wrong_tree = git(
+        f.repo.path(),
+        &["rev-parse", &format!("{}^{{tree}}", f.base)],
+    );
     let forged = git(
         f.repo.path(),
-        &["commit-tree", &wrong_tree, "-p", &f.base, "-p", &f.head, "-m", "forged"],
+        &[
+            "commit-tree",
+            &wrong_tree,
+            "-p",
+            &f.base,
+            "-p",
+            &f.head,
+            "-m",
+            "forged",
+        ],
     );
     for result in [
         f.scan(&f.base, &f.head, &forged),
@@ -134,4 +153,75 @@ fn incomplete_base_fails_even_when_report_only_candidate_is_clean() {
     let report: Value = serde_json::from_slice(&result.stdout).unwrap();
     assert_eq!(report["comparison"]["status"], "unavailable");
     assert_eq!(report["comparison"]["reason"], "base_analysis_failed");
+}
+
+#[test]
+fn computed_source_merge_matches_the_combined_gate_source_report() {
+    for mode in ["strict", "report-only", "baseline"] {
+        let fixture = Fixture::new(mode, CLEAN, VIOLATION);
+        let root = fixture.repo.path();
+        let executable = env!("CARGO_BIN_EXE_lint-gate");
+        let computed = || {
+            Command::new(executable)
+                .current_dir(root)
+                .args([
+                    "source-scan",
+                    "--base",
+                    &fixture.base,
+                    "--head",
+                    &fixture.head,
+                ])
+                .output()
+                .unwrap()
+        };
+        let observed = computed();
+        assert_eq!(
+            observed.status.code(),
+            Some(i32::from(mode != "report-only"))
+        );
+        assert_eq!(observed.stdout, computed().stdout);
+        let mut source: Value = serde_json::from_slice(&observed.stdout).unwrap();
+        let merge = source["comparison"]["candidate_revision"].as_str().unwrap();
+        let tree = |revision: &str| git(root, &["rev-parse", &format!("{revision}^{{tree}}")]);
+        assert_eq!(tree(merge), tree(&fixture.merge));
+
+        let lcov = root.join("coverage.info");
+        fs::write(&lcov, "SF:sample.rs\nDA:1,1\nend_of_record\n").unwrap();
+        let combined = Command::new(executable)
+            .current_dir(root)
+            .args([
+                "gate",
+                "--base",
+                &fixture.base,
+                "--candidate",
+                merge,
+                "--evidence-revision",
+                merge,
+                "--lcov",
+                lcov.to_str().unwrap(),
+            ])
+            .output()
+            .unwrap();
+        let mut gate: Value = serde_json::from_slice(&combined.stdout).unwrap();
+        assert_eq!(
+            gate["gate"]["source"],
+            if mode == "report-only" {
+                "passed"
+            } else {
+                "blocking"
+            }
+        );
+        gate.as_object_mut().unwrap().remove("gate");
+        // The combined gate suppresses baseline advice when its coverage leg
+        // fails. The policy output and classification are provider independent.
+        source["comparison"]
+            .as_object_mut()
+            .unwrap()
+            .remove("baseline_advice");
+        gate["comparison"]
+            .as_object_mut()
+            .unwrap()
+            .remove("baseline_advice");
+        assert_eq!(source, gate);
+    }
 }

@@ -8,6 +8,7 @@ const revision: Revision = {
   candidate: 'c'.repeat(40), job: 'job1', evidence: 'https://source.tanstack.com/@owner/repo/runs/1',
 }
 const scanner = { executable: '/nonexistent/lint-gate', sha256: '0'.repeat(64), repository: '/nonexistent/repo' }
+const rescan = async (revision: Revision) => scan(scanner, revision)
 const item = { rule: 'cyclomatic-complexity', status: 'reported', severity: 'error',
   path: 'a`\n![x](https://bad)/@everyone.ts', range: { start: { line: 4, column: 1 } } }
 const report = { format_version: 2, scoring_version: 1, mode: 'report-only', files_scanned: 1,
@@ -39,7 +40,7 @@ function control(): ControlPlane {
   return {
     mint: async binding => ({ ...binding, value: 'private-token', expiresAt: Date.now() + 120000 }),
     current: async () => revision,
-    cardPath: () => '/test/repo/pulls/7/app-card',
+    cardPath: () => '/api/v1/repos/test/repo/pulls/7/app-card',
     section: markdown => ({ markdown }),
     status: (sha, state) => ({ sha, state }),
   }
@@ -50,11 +51,11 @@ test('closed, outdated and cross-installation jobs cause no mutation', async () 
   const send = async () => { writes++; return new Response(null, { status: 204 }) }
   for (const current of [null, { ...revision, head: 'd'.repeat(40) }, { ...revision, job: 'newer' }]) {
     const publisher = new Publisher(revision, { ...control(), current: async () => current }, send)
-    await assert.rejects(publisher.publish(revision, scanner), /stale/)
+    await assert.rejects(publisher.publish(revision, rescan), /stale/)
   }
   const publisher = new Publisher(revision, control(), send)
-  await assert.rejects(publisher.publish({ ...revision, installation: 'i2' }, scanner), /binding/)
-  await assert.rejects(publisher.publish({ ...revision, repository: 'r2' }, scanner), /binding/)
+  await assert.rejects(publisher.publish({ ...revision, installation: 'i2' }, rescan), /binding/)
+  await assert.rejects(publisher.publish({ ...revision, repository: 'r2' }, rescan), /binding/)
   assert.equal(writes, 0)
 })
 
@@ -68,7 +69,7 @@ test('refresh once on 401 and never publish success for an unavailable scanner',
     writes.push(`${url} ${init?.body}`)
     return new Response(null, { status: writes.length === 1 ? 401 : 204 })
   })
-  await publisher.publish(revision, scanner)
+  await publisher.publish(revision, rescan)
   assert.equal(issued, 2)
   assert.equal(writes.length, 4)
   assert.equal(writes[0], writes[1])
@@ -84,7 +85,7 @@ test('403 stops immediately without exposing credentials or response body', asyn
     writes++
     return new Response('private-token', { status: 403 })
   })
-  await assert.rejects(publisher.publish(revision, scanner), { message: 'denied' })
+  await assert.rejects(publisher.publish(revision, rescan), { message: 'denied' })
   assert.equal(writes, 1)
 })
 
@@ -92,6 +93,36 @@ test('revision changes between pending and section prevent subsequent writes', a
   let writes = 0
   const publisher = new Publisher(revision, { ...control(), current: async () => writes ? null : revision },
     async () => { writes++; return new Response(null, { status: 204 }) })
-  await assert.rejects(publisher.publish(revision, scanner), /stale/)
+  await assert.rejects(publisher.publish(revision, rescan), /stale/)
   assert.equal(writes, 1)
+})
+
+test('rate limit and server failure retry one payload and recheck current evidence', async () => {
+  const bodies: (BodyInit | null | undefined)[] = []
+  let reads = 0
+  const publisher = new Publisher(revision, { ...control(), current: async () => { reads++; return revision } },
+    async (_url, init) => {
+      bodies.push(init?.body)
+      const status = [429, 503, 204, 204, 204][bodies.length - 1]
+      return new Response(null, { status })
+    })
+  await publisher.publish(revision, rescan)
+  assert.equal(reads, 5)
+  assert.deepEqual(bodies.slice(0, 3), [bodies[0], bodies[0], bodies[0]])
+})
+
+test('repeated unauthorized responses stop and remint only once', async () => {
+  let mints = 0
+  let writes = 0
+  const helper = control()
+  const publisher = new Publisher(revision, { ...helper, mint: async binding => {
+    mints++
+    return helper.mint(binding)
+  } }, async () => {
+    writes++
+    return new Response(null, { status: 401 })
+  })
+  await assert.rejects(publisher.publish(revision, rescan), /denied/)
+  assert.equal(mints, 2)
+  assert.equal(writes, 2)
 })

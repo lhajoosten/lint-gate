@@ -19,7 +19,7 @@ To update or roll back, change the SHA after `@` and its version comment togethe
 
 ## TanStack Source pilot
 
-The [Source integration decision and pilot runbook](docs/source-integration.md) describe the `source-scan` command, protected TypeScript runner and advisory card publisher. Hosted Source integration and merge protection remain blocked pending verification of the beta contracts and a disposable-repository rehearsal.
+The [Source integration decision and pilot runbook](docs/source-integration.md) describe the `source-scan` command, native TypeScript workflow templates and advisory app publisher. The hosted pilot requires owner setup and verification of the isolated evidence service and the native required check.
 
 ## Run the container in CI
 

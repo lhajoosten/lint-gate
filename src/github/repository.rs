@@ -12,7 +12,7 @@ pub fn is_object_id(sha: &str) -> bool {
     is_sha(sha, 40) || is_sha(sha, 64)
 }
 
-fn git(repository: &Path) -> Command {
+pub(crate) fn git(repository: &Path) -> Command {
     let mut command = Command::new("git");
     command.env_remove("GITHUB_TOKEN");
     command
