@@ -12,7 +12,7 @@ pub fn is_object_id(sha: &str) -> bool {
     is_sha(sha, 40) || is_sha(sha, 64)
 }
 
-fn git(repository: &Path) -> Command {
+pub(crate) fn git(repository: &Path) -> Command {
     let mut command = Command::new("git");
     command.env_remove("GITHUB_TOKEN");
     command
@@ -21,7 +21,7 @@ fn git(repository: &Path) -> Command {
     command
 }
 
-pub(super) fn output(repository: &Path, args: &[&str]) -> io::Result<Output> {
+pub(crate) fn output(repository: &Path, args: &[&str]) -> io::Result<Output> {
     git(repository).args(args).output()
 }
 
@@ -135,7 +135,7 @@ fn resolve_link(candidate: &Path, parent: &Path, remaining: usize) -> io::Result
     }
 }
 
-pub(super) fn copy_policy(repository: &Path, revision: &str, directory: &Path) -> Result<()> {
+pub(crate) fn copy_policy(repository: &Path, revision: &str, directory: &Path) -> Result<()> {
     if !is_object_id(revision) {
         return Err("the trusted policy revision must be a full Git object ID".into());
     }

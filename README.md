@@ -17,6 +17,10 @@ The template requests `pull-requests: write` to maintain one summary from `githu
 
 To update or roll back, change the SHA after `@` and its version comment together in a PR. Choose a [published release](https://github.com/lhajoosten/lint-gate/releases) that includes the workflow and has a [verified container](docs/marketplace-release.md#container-publication). The workflow records the verified digest, release commit and PR revisions in the job summary.
 
+## TanStack Source pilot
+
+The [Source integration decision and pilot runbook](docs/source-integration.md) describe the `source-scan` command, native TypeScript workflow templates and advisory app publisher. The hosted pilot requires owner setup and verification of the isolated evidence service and the native required check.
+
 ## Run the container in CI
 
 Use the Linux amd64 image from a [verified release](docs/marketplace-release.md#container-publication). Substitute the published digest before running this example. The scanner reads the checkout and exits with the same status as the local CLI.

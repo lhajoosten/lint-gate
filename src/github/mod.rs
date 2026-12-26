@@ -5,7 +5,7 @@ pub mod evidence;
 pub mod gate;
 pub mod publisher;
 mod render;
-mod repository;
+pub(crate) mod repository;
 
 use crate::comparison::Comparison;
 use crate::{ConfigInput, Report, Settings, compare, scan, write_json};
