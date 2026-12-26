@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { SourceControl } from './api.ts'
 import { jobHandler, jobVerifier, ReplayLog, type Prepared } from './jobs.ts'
-import { Publisher, type PublicationRevision } from './publisher.ts'
+import { Publisher, type AdvisoryUpdate, type PublicationRevision } from './publisher.ts'
 import type { Revision } from './feedback.ts'
 
 const scope = { appId: 'app1', installation: 'install1', repository: 'repo1', fullName: 'owner/repo',
@@ -54,6 +54,7 @@ test('accepts only signed Source CI identity for the pinned app, scope and job',
   assert.equal(keyReads, 1)
 })
 
+const fiveActions = ['contents:read', 'contents:write', 'pulls:read', 'pulls:create', 'surfaces:write']
 const grant = () => ({ token: 'test-install-token', expiresAt: Date.now() + 120000,
   repos: [scope.fullName], actions: ['contents:read', 'pulls:read', 'surfaces:write'] })
 const publishing: PublicationRevision = { ...revision, headRef: ref }
@@ -61,6 +62,7 @@ const baseRef = 'refs/heads/main'
 const advertised = (baseTip = base, headTip = head) => [
   headTip + '\t' + ref, baseTip + '\t' + baseRef, '',
 ].join('\n')
+const pending: AdvisoryUpdate = { kind: 'status', state: 'pending' }
 const pull = { head: 'topic', state: 'open', visibility: 'public', number: 7, headRepo: scope.fullName,
   headSha: head, baseSha: base, base: 'main' }
 
@@ -78,6 +80,9 @@ test('REST adapter binds a picked install and requires an open current same-repo
     }
     assert.equal(new Headers(opts?.headers).get('authorization'), 'Bearer test-install-token')
     if (path === '/api/v1/repos/owner/repo') return Response.json({ id: repository })
+    if (path === '/api/v1/repos/owner/repo/pulls/7/app-card/status' && opts?.method === 'PUT') {
+      return new Response(null, { status: 204 })
+    }
     assert.equal(path, '/api/v1/repos/owner/repo/pulls/7')
     return Response.json(current)
   }, async (url, token, target, topic) => {
@@ -86,23 +91,22 @@ test('REST adapter binds a picked install and requires an open current same-repo
     assert.deepEqual([target, topic], [baseRef, ref])
     return advertised()
   })
-  const token = await control.mint(scope)
-  assert.equal(control.cardPath(scope, 7), '/api/v1/repos/owner/repo/pulls/7/app-card')
-  assert.deepEqual(await control.current(publishing, token.value), publishing)
+  assert.equal(await control.write(publishing, pending), 204)
   for (const changes of [{ state: 'closed' }, { visibility: 'hidden' }, { headRepo: 'fork/repo' },
     { headSha: base }, { baseSha: head }, { base: 'another' }, { head: 'another' }, { number: 8 }]) {
     current = { ...pull, ...changes }
-    assert.equal(await control.current(publishing, token.value), null)
+    await assert.rejects(control.write(publishing, pending), /stale/)
   }
   current = pull
   repository = 'repo2'
-  assert.equal(await control.current(publishing, token.value), null)
+  await assert.rejects(control.write(publishing, pending), /stale/)
   for (const bad of [{ repos: 'all' }, { repos: [scope.fullName, 'other/repo'] },
     { repos: ['other/repo'] }, { actions: ['surfaces:write'] }, { expiresAt: 1 }]) {
     response = { ...grant(), ...bad }
-    await assert.rejects(control.mint(scope))
+    control.invalidate()
+    await assert.rejects(control.write(publishing, pending))
   }
-  await assert.rejects(control.mint({ ...scope, installation: 'other' }), /binding/)
+  await assert.rejects(control.write({ ...publishing, installation: 'other' }, pending), /binding/)
 })
 
 test('service rejects request evidence, replay after restart and mismatched independent metadata', async () => {
@@ -115,12 +119,13 @@ test('service rejects request evidence, replay after restart and mismatched inde
       writes++
       return new Response(null, { status: 204 })
     }
-    if (String(url).endsWith('/token')) return Response.json(grant())
+    if (String(url).endsWith('/token')) return Response.json({ ...grant(), actions: fiveActions })
     if (String(url).endsWith('/pulls/7')) return Response.json(pull)
     return Response.json({ id: scope.repository })
   }
   const verify = jobVerifier(scope, async () => Response.json({ keys: [jwk] }))
-  const publisher = new Publisher(scope, new SourceControl(scope, 'tsk_fixture', send, async () => advertised()), send)
+  const publisher = new Publisher(scope, new SourceControl(scope, 'tsk_fixture', send, async () => advertised(),
+    { allowed: scope, publishAdvisory: true }))
   const prepared: Prepared = { revision, ref, run: 'run1', job: scope.job, workflow: scope.workflow,
     trust: 'trusted', headRepository: scope.repository, rescan: async () => ({ code: 0, markdown: 'independent' }) }
   const request = (token: string, body?: string) => new Request('https://pilot.invalid/v1/source/jobs',
@@ -168,7 +173,7 @@ test('stored PR facts cannot authorize publication when a live branch changed or
     if (unavailable) throw new Error('private ref lookup detail')
     return refs
   })
-  const publisher = new Publisher(scope, control, send)
+  const publisher = new Publisher(scope, control)
   const pass = async () => ({ code: 0 as const, markdown: 'verified finding' })
   for (const out of [advertised('f'.repeat(40)), advertised(base, 'e'.repeat(40)),
     head + '\t' + ref, advertised() + head + '\t' + ref]) {
@@ -185,4 +190,68 @@ test('stored PR facts cannot authorize publication when a live branch changed or
     return pass()
   }), { message: 'stale' })
   assert.deepEqual(writes.map(body => JSON.parse(body)), [{ sha: head, state: 'pending' }])
+})
+
+test('five grants require explicit pilot approval and allow only the two current-PR advisory routes', async () => {
+  let exchange: Record<string, unknown> = { ...grant(), actions: fiveActions }
+  let writeStatus = 204
+  const calls: string[] = []
+  const send: typeof fetch = async (url, opts) => {
+    const path = new URL(String(url)).pathname
+    const method = opts?.method ?? 'GET'
+    calls.push(method + ' ' + path)
+    assert.equal(opts?.redirect, 'error')
+    if (method === 'POST' && path === '/api/v1/app/installs/install1/token') {
+      assert.equal(opts?.body, undefined)
+      return Response.json(exchange)
+    }
+    if (method === 'GET' && path === '/api/v1/repos/owner/repo') return Response.json({ id: scope.repository })
+    if (method === 'GET' && path === '/api/v1/repos/owner/repo/pulls/7') return Response.json(pull)
+    assert.equal(method, 'PUT')
+    assert.ok(['/api/v1/repos/owner/repo/pulls/7/app-card/status',
+      '/api/v1/repos/owner/repo/pulls/7/app-card/sections/lint-gate'].includes(path))
+    if (path.endsWith('/status')) assert.equal(JSON.parse(String(opts?.body)).sha, head)
+    return new Response(null, { status: writeStatus })
+  }
+  const refs = async () => advertised()
+  const make = (publishAdvisory: boolean) =>
+    new SourceControl(scope, 'tsk_fixture', send, refs, { allowed: scope, publishAdvisory })
+
+  assert.throws(() => new SourceControl(scope, 'tsk_fixture', send, refs,
+    { allowed: { ...scope, installation: 'other' }, publishAdvisory: true }), /binding/)
+  await assert.rejects(make(false).write(publishing, pending), /denied/)
+  assert.deepEqual(calls, [])
+  await assert.rejects(new SourceControl(scope, 'tsk_fixture', send, refs).write(publishing, pending), /binding/)
+
+  const pilot = make(true)
+  for (const actions of [grant().actions, [...fiveActions, 'jobs:read'],
+    [...fiveActions.slice(0, 4), 'extra'], [...fiveActions.slice(0, 4), fiveActions[0]]]) {
+    exchange = { ...grant(), actions }
+    await assert.rejects(pilot.write(publishing, pending), /binding/)
+  }
+  for (const repos of ['all', ['owner/repo', 'owner/extra']]) {
+    exchange = { ...grant(), actions: fiveActions, repos }
+    await assert.rejects(pilot.write(publishing, pending), /binding/)
+  }
+  assert.ok(calls.every(call => call.startsWith('POST /api/v1/app/installs/')))
+  calls.length = 0
+  exchange = { ...grant(), actions: fiveActions }
+  for (const kind of ['create-pull', 'write-contents', 'delete-card', '../status']) {
+    await assert.rejects(pilot.write(publishing, { kind } as AdvisoryUpdate), /request/)
+  }
+  await assert.rejects(pilot.write({ ...publishing, repository: 'other' }, pending), /binding/)
+  assert.deepEqual(calls, [])
+  await pilot.write(publishing, { ...pending, sha: 'forged', method: 'POST', path: '/pulls' } as AdvisoryUpdate)
+  await pilot.write(publishing, { kind: 'section', markdown: 'reviewed' })
+  assert.deepEqual(calls.filter(call => call.startsWith('PUT ')), [
+    'PUT /api/v1/repos/owner/repo/pulls/7/app-card/status',
+    'PUT /api/v1/repos/owner/repo/pulls/7/app-card/sections/lint-gate',
+  ])
+  calls.length = 0
+  writeStatus = 401
+  exchange = { ...grant(), actions: [...fiveActions, 'jobs:read'] }
+  await assert.rejects(new Publisher(scope, pilot).publish(publishing, async () => ({
+    code: 0, markdown: 'verified',
+  })), /binding/)
+  assert.equal(calls.filter(call => call.startsWith('PUT ')).length, 1)
 })

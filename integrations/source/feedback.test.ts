@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { render, scan, type Revision } from './feedback.ts'
-import { Publisher, type ControlPlane, type PublicationRevision } from './publisher.ts'
+import { DeliveryError, Publisher, type Binding, type PublicationRevision } from './publisher.ts'
 
 const revision: PublicationRevision = {
   headRef: 'refs/heads/topic',
@@ -37,24 +37,43 @@ test('incomplete or inconsistent evidence cannot become success', () => {
   assert.equal(scan(scanner, revision).code, 2)
 })
 
-function control(): ControlPlane {
+function control() {
   return {
-    mint: async binding => ({ ...binding, value: 'private-token', expiresAt: Date.now() + 120000 }),
-    current: async () => revision,
+    mint: async (binding: Binding) => ({ ...binding, value: 'private-token', expiresAt: Date.now() + 120000 }),
+    current: async (): Promise<PublicationRevision | null> => revision,
     cardPath: () => '/api/v1/repos/test/repo/pulls/7/app-card',
-    section: markdown => ({ markdown }),
-    status: (sha, state) => ({ sha, state }),
+    section: (markdown: string) => ({ markdown }),
+    status: (sha: string, state: string) => ({ sha, state }),
   }
+}
+
+function makePublisher(binding: Binding, fixture: ReturnType<typeof control>, send: typeof fetch) {
+  let ready = false
+  return new Publisher(binding, {
+    invalidate() { ready = false },
+    async write(r, update) {
+      if (!ready) {
+        await fixture.mint(binding)
+        ready = true
+      }
+      const current = await fixture.current()
+      if (!current || current.head !== r.head || current.job !== r.job) throw new DeliveryError('stale')
+      const section = update.kind === 'section'
+      const payload = section ? fixture.section(update.markdown) : fixture.status(r.head, update.state)
+      const url = 'https://source.tanstack.com' + fixture.cardPath() + (section ? '/sections/lint-gate' : '/status')
+      return (await send(url, { method: 'PUT', redirect: 'error', body: JSON.stringify(payload) })).status
+    },
+  })
 }
 
 test('closed, outdated and cross-installation jobs cause no mutation', async () => {
   let writes = 0
   const send = async () => { writes++; return new Response(null, { status: 204 }) }
   for (const current of [null, { ...revision, head: 'd'.repeat(40) }, { ...revision, job: 'newer' }]) {
-    const publisher = new Publisher(revision, { ...control(), current: async () => current }, send)
+    const publisher = makePublisher(revision, { ...control(), current: async () => current }, send)
     await assert.rejects(publisher.publish(revision, rescan), /stale/)
   }
-  const publisher = new Publisher(revision, control(), send)
+  const publisher = makePublisher(revision, control(), send)
   await assert.rejects(publisher.publish({ ...revision, installation: 'i2' }, rescan), /binding/)
   await assert.rejects(publisher.publish({ ...revision, repository: 'r2' }, rescan), /binding/)
   assert.equal(writes, 0)
@@ -63,7 +82,7 @@ test('closed, outdated and cross-installation jobs cause no mutation', async () 
 test('refresh once on 401 and never publish success for an unavailable scanner', async () => {
   let issued = 0
   const writes: string[] = []
-  const publisher = new Publisher(revision, { ...control(), mint: async binding => ({ ...binding,
+  const publisher = makePublisher(revision, { ...control(), mint: async (binding: Binding) => ({ ...binding,
     value: `token${++issued}`, expiresAt: Date.now() + 120000 }) }, async (url, init) => {
     assert.equal(init?.method, 'PUT')
     assert.equal(init?.redirect, 'error')
@@ -82,7 +101,7 @@ test('refresh once on 401 and never publish success for an unavailable scanner',
 
 test('403 stops immediately without exposing credentials or response body', async () => {
   let writes = 0
-  const publisher = new Publisher(revision, control(), async () => {
+  const publisher = makePublisher(revision, control(), async () => {
     writes++
     return new Response('private-token', { status: 403 })
   })
@@ -92,7 +111,7 @@ test('403 stops immediately without exposing credentials or response body', asyn
 
 test('revision changes between pending and section prevent subsequent writes', async () => {
   let writes = 0
-  const publisher = new Publisher(revision, { ...control(), current: async () => writes ? null : revision },
+  const publisher = makePublisher(revision, { ...control(), current: async () => writes ? null : revision },
     async () => { writes++; return new Response(null, { status: 204 }) })
   await assert.rejects(publisher.publish(revision, rescan), /stale/)
   assert.equal(writes, 1)
@@ -101,7 +120,7 @@ test('revision changes between pending and section prevent subsequent writes', a
 test('rate limit and server failure retry one payload and recheck current evidence', async () => {
   const bodies: (BodyInit | null | undefined)[] = []
   let reads = 0
-  const publisher = new Publisher(revision, { ...control(), current: async () => { reads++; return revision } },
+  const publisher = makePublisher(revision, { ...control(), current: async () => { reads++; return revision } },
     async (_url, init) => {
       bodies.push(init?.body)
       const status = [429, 503, 204, 204, 204][bodies.length - 1]
@@ -116,7 +135,7 @@ test('repeated unauthorized responses stop and remint only once', async () => {
   let mints = 0
   let writes = 0
   const helper = control()
-  const publisher = new Publisher(revision, { ...helper, mint: async binding => {
+  const publisher = makePublisher(revision, { ...helper, mint: async (binding: Binding) => {
     mints++
     return helper.mint(binding)
   } }, async () => {
@@ -137,7 +156,7 @@ test('thrown and invalid scan outcomes publish a redacted failure for the curren
   ]
   for (const badResult of badResults) {
     const writes: string[] = []
-    const publisher = new Publisher(revision, control(), async (_url, init) => {
+    const publisher = makePublisher(revision, control(), async (_url, init) => {
       writes.push(String(init?.body))
       return new Response(null, { status: 204 })
     })
@@ -153,7 +172,7 @@ test('thrown and invalid scan outcomes publish a redacted failure for the curren
 test('a rescan that becomes stale before throwing publishes neither a section nor failure', async () => {
   let current = true
   const writes: object[] = []
-  const publisher = new Publisher(revision, { ...control(), current: async () => current ? revision : null },
+  const publisher = makePublisher(revision, { ...control(), current: async () => current ? revision : null },
     async (_url, init) => {
       writes.push(JSON.parse(String(init?.body)))
       return new Response(null, { status: 204 })

@@ -1,17 +1,17 @@
 import { unavailableAnalysis, validateRevision, type Revision, type Outcome } from './feedback.ts'
 
 export type Binding = Readonly<{ installation: string; repository: string }>
-export type Token = Binding & Readonly<{ value: string; expiresAt: number }>
 export type PublicationRevision = Revision & Readonly<{ headRef: string }>
 export type State = 'pending' | 'success' | 'failure'
 
+export type AdvisoryUpdate = Readonly<
+  { kind: 'status'; state: State } | { kind: 'section'; markdown: string }
+>
+
 // Only the protected service may supply this control plane.
 export interface ControlPlane {
-  mint(binding: Binding): Promise<Token>
-  current(revision: PublicationRevision, token: string): Promise<PublicationRevision | null>
-  cardPath(binding: Binding, pr: number): string
-  section(markdown: string): object
-  status(sha: string, state: State): object
+  write(revision: PublicationRevision, update: AdvisoryUpdate): Promise<number>
+  invalidate(): void
 }
 
 export class DeliveryError extends Error {
@@ -25,59 +25,24 @@ function same(a: Binding, b: Binding): boolean {
 }
 
 export class Publisher {
-  private token?: Token
   private readonly binding: Binding
   private readonly control: ControlPlane
-  private readonly send: typeof fetch
   private tail: Promise<void> = Promise.resolve()
 
-  constructor(binding: Binding, control: ControlPlane, send: typeof fetch = fetch) {
+  constructor(binding: Binding, control: ControlPlane) {
     this.binding = Object.freeze({ ...binding })
     this.control = control
-    this.send = send
   }
 
-  private async credential(): Promise<string> {
-    if (!this.token || this.token.expiresAt <= Date.now() + 60000) {
-      this.token = undefined
-      const next = await this.control.mint(this.binding)
-      if (!same(next, this.binding)) throw new DeliveryError('binding')
-      if (!Number.isSafeInteger(next.expiresAt) || next.expiresAt <= Date.now() + 60000 ||
-          !/^[\x21-\x7e]{1,8192}$/.test(next.value)) throw new DeliveryError('expired')
-      this.token = Object.freeze({ ...next })
-    }
-    return this.token.value
-  }
-
-  private async assertCurrent(r: PublicationRevision, token: string): Promise<void> {
-    const current = await this.control.current(r, token)
-    if (!current || !same(current, r) || current.pr !== r.pr || current.head !== r.head ||
-        current.headRef !== r.headRef || current.base !== r.base || current.candidate !== r.candidate || current.job !== r.job ||
-        current.evidence !== r.evidence) throw new DeliveryError('stale')
-  }
-
-  private async put(r: PublicationRevision, suffix: 'status' | 'sections/lint-gate', payload: object): Promise<void> {
-    const path = this.control.cardPath(this.binding, r.pr)
-    if (!/^\/api\/v1\/repos\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/pulls\/[0-9]+\/app-card$/.test(path) ||
-        !path.endsWith('/pulls/' + r.pr + '/app-card')) throw new DeliveryError('binding')
-    const url = `https://source.tanstack.com${path}/${suffix}`
-    const body = JSON.stringify(payload)
-    if (Buffer.byteLength(body) > 32768) throw new DeliveryError('request')
+  private async put(r: PublicationRevision, update: AdvisoryUpdate): Promise<void> {
     let refreshed = false
     for (let attempt = 0; attempt < 3; attempt++) {
       let status: number
       try {
-        const token = await this.credential()
-        await this.assertCurrent(r, token)
-        const response = await this.send(url, {
-          method: 'PUT', redirect: 'error', signal: AbortSignal.timeout(10000), body,
-          headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-        })
-        status = response.status
-        await response.body?.cancel()
+        status = await this.control.write(r, update)
       } catch (error) {
         if (error instanceof DeliveryError && ['unauthorized', 'denied'].includes(error.message)) {
-          this.token = undefined
+          this.control.invalidate()
           if (error.message !== 'unauthorized' || refreshed || attempt === 2) throw new DeliveryError('denied')
           refreshed = true
           continue
@@ -89,7 +54,7 @@ export class Publisher {
       }
       if (status >= 200 && status < 300) return
       if ([401, 403, 404].includes(status)) {
-        this.token = undefined
+        this.control.invalidate()
         if (status !== 401 || refreshed || attempt === 2) throw new DeliveryError('denied')
         refreshed = true
         continue
@@ -115,7 +80,7 @@ export class Publisher {
     const log = (outcome: string) => console.info(JSON.stringify({ installation: r.installation,
       repository: r.repository, pr: r.pr, sha: r.head, job: r.job, outcome }))
     try {
-      await this.put(r, 'status', this.control.status(r.head, 'pending'))
+      await this.put(r, { kind: 'status', state: 'pending' })
       let result = unavailableAnalysis(r)
       try {
         const { code, markdown } = await rescan(r)
@@ -127,8 +92,8 @@ export class Publisher {
         // The isolated worker's exception may contain sensitive diagnostics.
       }
       log(['passed', 'blocked', 'incomplete'][result.code])
-      await this.put(r, 'sections/lint-gate', this.control.section(result.markdown))
-      await this.put(r, 'status', this.control.status(r.head, result.code === 0 ? 'success' : 'failure'))
+      await this.put(r, { kind: 'section', markdown: result.markdown })
+      await this.put(r, { kind: 'status', state: result.code === 0 ? 'success' : 'failure' })
       log('delivered')
     } catch (error) {
       const failure = error instanceof DeliveryError ? error : new DeliveryError('network')
