@@ -1,5 +1,6 @@
-import { DeliveryError, type Binding, type ControlPlane, type State, type Token } from './publisher.ts'
-import type { Revision } from './feedback.ts'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+import { DeliveryError, type Binding, type ControlPlane, type PublicationRevision, type State, type Token } from './publisher.ts'
 
 export const SOURCE = 'https://source.tanstack.com'
 const actions = ['contents:read', 'pulls:read', 'surfaces:write']
@@ -44,17 +45,38 @@ export async function sourceJson(path: string, send: typeof fetch, init?: Reques
 
 export type Repository = Binding & Readonly<{ fullName: string; baseBranch: string }>
 
+const heads = 'refs/heads/'
+const refPattern = /^refs\/heads\/[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*$/
+const runGit = promisify(execFile)
+type ReadRefs = (url: string, token: string, baseRef: string, headRef: string) => Promise<string>
+
+const readRefs: ReadRefs = async (url, token, baseRef, headRef) => {
+  const { stdout } = await runGit('/usr/bin/git',
+    ['ls-remote', '--refs', '--exit-code', '--', url, baseRef, headRef], {
+      cwd: '/', timeout: 10000, killSignal: 'SIGKILL', maxBuffer: 8192,
+      env: {
+        PATH: '/usr/bin:/bin', HOME: '/nonexistent', GIT_TERMINAL_PROMPT: '0',
+        GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_COUNT: '2',
+        GIT_CONFIG_KEY_0: 'http.followRedirects', GIT_CONFIG_VALUE_0: 'false',
+        GIT_CONFIG_KEY_1: 'http.extraHeader', GIT_CONFIG_VALUE_1: 'Authorization: Bearer ' + token,
+      },
+    })
+  return stdout
+}
+
 export class SourceControl implements ControlPlane {
   private readonly config: Repository
   private readonly appSecret: string
   private readonly send: typeof fetch
+  private readonly refs: ReadRefs
 
-  constructor(config: Repository, appSecret: string, send: typeof fetch = fetch) {
+  constructor(config: Repository, appSecret: string, send: typeof fetch = fetch, refs: ReadRefs = readRefs) {
     if (!id.test(config.installation) || !id.test(config.repository) || !name.test(config.fullName) ||
-        !config.baseBranch || !/^tsk_[A-Za-z0-9_-]+$/.test(appSecret)) throw new DeliveryError('binding')
+        !refPattern.test(heads + config.baseBranch) || !/^tsk_[A-Za-z0-9_-]+$/.test(appSecret)) throw new DeliveryError('binding')
     this.config = Object.freeze({ ...config })
     this.appSecret = appSecret
     this.send = send
+    this.refs = refs
   }
 
   private path(binding: Binding): string {
@@ -86,15 +108,30 @@ export class SourceControl implements ControlPlane {
     return { ...binding, value: result.token, expiresAt }
   }
 
-  async current(revision: Revision, token: string): Promise<Revision | null> {
+  async current(revision: PublicationRevision, token: string): Promise<PublicationRevision | null> {
     const path = this.path(revision)
-    const request = { headers: { authorization: 'Bearer ' + token } }
+    const baseRef = heads + this.config.baseBranch
+    const headRef = revision.headRef
+    if (!refPattern.test(headRef) || baseRef === headRef) return null
+    const request = { cache: 'no-store' as const, headers: { authorization: 'Bearer ' + token } }
     const repository = await sourceJson(path, this.send, request)
     if (repository.id !== this.config.repository) return null
     const pull = await sourceJson(path + '/pulls/' + revision.pr, this.send, request)
     if (pull.number !== revision.pr || pull.state !== 'open' || pull.visibility !== 'public' ||
         pull.headRepo !== this.config.fullName || pull.base !== this.config.baseBranch ||
+        pull.head !== headRef.slice(heads.length) ||
         pull.headSha !== revision.head || pull.baseSha !== revision.base) return null
+    // PR metadata is a stored comparison. Compare both exact branch refs
+    // from one live, authenticated Git HTTPS lookup before allowing each write.
+    try {
+      const advertised = await this.refs(SOURCE + '/@' + this.config.fullName + '.git', token, baseRef, headRef)
+      const lines = advertised.trimEnd().split('\n')
+      if (lines.length !== 2 || !lines.includes(revision.base + '\t' + baseRef) ||
+          !lines.includes(revision.head + '\t' + headRef)) return null
+    } catch {
+      // Missing refs, authorization failures and Git stderr never reach publication.
+      return null
+    }
     return revision
   }
 

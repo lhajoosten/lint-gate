@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { SourceControl } from './api.ts'
 import { jobHandler, jobVerifier, ReplayLog, type Prepared } from './jobs.ts'
-import { Publisher } from './publisher.ts'
+import { Publisher, type PublicationRevision } from './publisher.ts'
 import type { Revision } from './feedback.ts'
 
 const scope = { appId: 'app1', installation: 'install1', repository: 'repo1', fullName: 'owner/repo',
@@ -56,7 +56,12 @@ test('accepts only signed Source CI identity for the pinned app, scope and job',
 
 const grant = () => ({ token: 'test-install-token', expiresAt: Date.now() + 120000,
   repos: [scope.fullName], actions: ['contents:read', 'pulls:read', 'surfaces:write'] })
-const pull = { state: 'open', visibility: 'public', number: 7, headRepo: scope.fullName,
+const publishing: PublicationRevision = { ...revision, headRef: ref }
+const baseRef = 'refs/heads/main'
+const advertised = (baseTip = base, headTip = head) => [
+  headTip + '\t' + ref, baseTip + '\t' + baseRef, '',
+].join('\n')
+const pull = { head: 'topic', state: 'open', visibility: 'public', number: 7, headRepo: scope.fullName,
   headSha: head, baseSha: base, base: 'main' }
 
 test('REST adapter binds a picked install and requires an open current same-repo PR', async () => {
@@ -75,18 +80,23 @@ test('REST adapter binds a picked install and requires an open current same-repo
     if (path === '/api/v1/repos/owner/repo') return Response.json({ id: repository })
     assert.equal(path, '/api/v1/repos/owner/repo/pulls/7')
     return Response.json(current)
+  }, async (url, token, target, topic) => {
+    assert.equal(url, 'https://source.tanstack.com/@owner/repo.git')
+    assert.equal(token, 'test-install-token')
+    assert.deepEqual([target, topic], [baseRef, ref])
+    return advertised()
   })
   const token = await control.mint(scope)
   assert.equal(control.cardPath(scope, 7), '/api/v1/repos/owner/repo/pulls/7/app-card')
-  assert.deepEqual(await control.current(revision, token.value), revision)
+  assert.deepEqual(await control.current(publishing, token.value), publishing)
   for (const changes of [{ state: 'closed' }, { visibility: 'hidden' }, { headRepo: 'fork/repo' },
-    { headSha: base }, { baseSha: head }, { base: 'another' }, { number: 8 }]) {
+    { headSha: base }, { baseSha: head }, { base: 'another' }, { head: 'another' }, { number: 8 }]) {
     current = { ...pull, ...changes }
-    assert.equal(await control.current(revision, token.value), null)
+    assert.equal(await control.current(publishing, token.value), null)
   }
   current = pull
   repository = 'repo2'
-  assert.equal(await control.current(revision, token.value), null)
+  assert.equal(await control.current(publishing, token.value), null)
   for (const bad of [{ repos: 'all' }, { repos: [scope.fullName, 'other/repo'] },
     { repos: ['other/repo'] }, { actions: ['surfaces:write'] }, { expiresAt: 1 }]) {
     response = { ...grant(), ...bad }
@@ -110,7 +120,7 @@ test('service rejects request evidence, replay after restart and mismatched inde
     return Response.json({ id: scope.repository })
   }
   const verify = jobVerifier(scope, async () => Response.json({ keys: [jwk] }))
-  const publisher = new Publisher(scope, new SourceControl(scope, 'tsk_fixture', send), send)
+  const publisher = new Publisher(scope, new SourceControl(scope, 'tsk_fixture', send, async () => advertised()), send)
   const prepared: Prepared = { revision, ref, run: 'run1', job: scope.job, workflow: scope.workflow,
     trust: 'trusted', headRepository: scope.repository, rescan: async () => ({ code: 0, markdown: 'independent' }) }
   const request = (token: string, body?: string) => new Request('https://pilot.invalid/v1/source/jobs',
@@ -139,4 +149,40 @@ test('service rejects request evidence, replay after restart and mismatched inde
     replay.close()
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('stored PR facts cannot authorize publication when a live branch changed or is unavailable', async () => {
+  let refs = advertised()
+  let unavailable = false
+  const writes: string[] = []
+  const send: typeof fetch = async (url, opts) => {
+    if (opts?.method === 'PUT') {
+      writes.push(String(opts.body))
+      return new Response(null, { status: 204 })
+    }
+    if (String(url).endsWith('/token')) return Response.json(grant())
+    if (String(url).endsWith('/pulls/7')) return Response.json(pull)
+    return Response.json({ id: scope.repository })
+  }
+  const control = new SourceControl(scope, 'tsk_fixture', send, async () => {
+    if (unavailable) throw new Error('private ref lookup detail')
+    return refs
+  })
+  const publisher = new Publisher(scope, control, send)
+  const pass = async () => ({ code: 0 as const, markdown: 'verified finding' })
+  for (const out of [advertised('f'.repeat(40)), advertised(base, 'e'.repeat(40)),
+    head + '\t' + ref, advertised() + head + '\t' + ref]) {
+    refs = out
+    await assert.rejects(publisher.publish(publishing, pass), { message: 'stale' })
+  }
+  refs = advertised()
+  unavailable = true
+  await assert.rejects(publisher.publish(publishing, pass), { message: 'stale' })
+  assert.deepEqual(writes, [])
+  unavailable = false
+  await assert.rejects(publisher.publish(publishing, async () => {
+    refs = advertised('f'.repeat(40))
+    return pass()
+  }), { message: 'stale' })
+  assert.deepEqual(writes.map(body => JSON.parse(body)), [{ sha: head, state: 'pending' }])
 })

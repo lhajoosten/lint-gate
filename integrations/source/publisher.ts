@@ -1,13 +1,14 @@
-import { validateRevision, type Revision, type Outcome } from './feedback.ts'
+import { unavailableAnalysis, validateRevision, type Revision, type Outcome } from './feedback.ts'
 
 export type Binding = Readonly<{ installation: string; repository: string }>
 export type Token = Binding & Readonly<{ value: string; expiresAt: number }>
+export type PublicationRevision = Revision & Readonly<{ headRef: string }>
 export type State = 'pending' | 'success' | 'failure'
 
 // Only the protected service may supply this control plane.
 export interface ControlPlane {
   mint(binding: Binding): Promise<Token>
-  current(revision: Revision, token: string): Promise<Revision | null>
+  current(revision: PublicationRevision, token: string): Promise<PublicationRevision | null>
   cardPath(binding: Binding, pr: number): string
   section(markdown: string): object
   status(sha: string, state: State): object
@@ -48,14 +49,14 @@ export class Publisher {
     return this.token.value
   }
 
-  private async assertCurrent(r: Revision, token: string): Promise<void> {
+  private async assertCurrent(r: PublicationRevision, token: string): Promise<void> {
     const current = await this.control.current(r, token)
     if (!current || !same(current, r) || current.pr !== r.pr || current.head !== r.head ||
-        current.base !== r.base || current.candidate !== r.candidate || current.job !== r.job ||
+        current.headRef !== r.headRef || current.base !== r.base || current.candidate !== r.candidate || current.job !== r.job ||
         current.evidence !== r.evidence) throw new DeliveryError('stale')
   }
 
-  private async put(r: Revision, suffix: 'status' | 'sections/lint-gate', payload: object): Promise<void> {
+  private async put(r: PublicationRevision, suffix: 'status' | 'sections/lint-gate', payload: object): Promise<void> {
     const path = this.control.cardPath(this.binding, r.pr)
     if (!/^\/api\/v1\/repos\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/pulls\/[0-9]+\/app-card$/.test(path) ||
         !path.endsWith('/pulls/' + r.pr + '/app-card')) throw new DeliveryError('binding')
@@ -101,22 +102,30 @@ export class Publisher {
     throw new DeliveryError('network')
   }
 
-  publish(revision: Revision, rescan: (revision: Revision) => Promise<Outcome>): Promise<void> {
+  publish(revision: PublicationRevision, rescan: (revision: Revision) => Promise<Outcome>): Promise<void> {
     const r = Object.freeze({ ...revision })
     const task = this.tail.then(() => this.process(r, rescan))
     this.tail = task.catch(() => undefined)
     return task
   }
 
-  private async process(r: Revision, rescan: (revision: Revision) => Promise<Outcome>): Promise<void> {
+  private async process(r: PublicationRevision, rescan: (revision: Revision) => Promise<Outcome>): Promise<void> {
     validateRevision(r)
     if (!same(this.binding, r)) throw new DeliveryError('binding')
     const log = (outcome: string) => console.info(JSON.stringify({ installation: r.installation,
       repository: r.repository, pr: r.pr, sha: r.head, job: r.job, outcome }))
     try {
       await this.put(r, 'status', this.control.status(r.head, 'pending'))
-      const result = await rescan(r)
-      if (![0, 1, 2].includes(result.code)) throw new DeliveryError('request')
+      let result = unavailableAnalysis(r)
+      try {
+        const { code, markdown } = await rescan(r)
+        if ((code === 0 || code === 1) && typeof markdown === 'string' && markdown.trim() &&
+            Buffer.byteLength(JSON.stringify(markdown)) <= 32000) {
+          result = { code, markdown }
+        }
+      } catch {
+        // The isolated worker's exception may contain sensitive diagnostics.
+      }
       log(['passed', 'blocked', 'incomplete'][result.code])
       await this.put(r, 'sections/lint-gate', this.control.section(result.markdown))
       await this.put(r, 'status', this.control.status(r.head, result.code === 0 ? 'success' : 'failure'))

@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { render, scan, type Revision } from './feedback.ts'
-import { Publisher, type ControlPlane } from './publisher.ts'
+import { Publisher, type ControlPlane, type PublicationRevision } from './publisher.ts'
 
-const revision: Revision = {
+const revision: PublicationRevision = {
+  headRef: 'refs/heads/topic',
   installation: 'i1', repository: 'r1', pr: 7, base: 'a'.repeat(40), head: 'b'.repeat(40),
   candidate: 'c'.repeat(40), job: 'job1', evidence: 'https://source.tanstack.com/@owner/repo/runs/1',
 }
@@ -125,4 +126,41 @@ test('repeated unauthorized responses stop and remint only once', async () => {
   await assert.rejects(publisher.publish(revision, rescan), /denied/)
   assert.equal(mints, 2)
   assert.equal(writes, 2)
+})
+
+test('thrown and invalid scan outcomes publish a redacted failure for the current head', async () => {
+  const badResults = [
+    async () => { throw new Error('private scan details') },
+    async () => ({ code: 0, markdown: {} } as never),
+    async () => ({ code: 3, markdown: 'private scan details' } as never),
+    async () => ({ code: 2 as const, markdown: 'private scan details' }),
+  ]
+  for (const badResult of badResults) {
+    const writes: string[] = []
+    const publisher = new Publisher(revision, control(), async (_url, init) => {
+      writes.push(String(init?.body))
+      return new Response(null, { status: 204 })
+    })
+    await publisher.publish(revision, badResult)
+    assert.deepEqual(JSON.parse(writes[0]), { sha: revision.head, state: 'pending' })
+    assert.match(JSON.parse(writes[1]).markdown, /Analysis unavailable/)
+    assert.deepEqual(JSON.parse(writes[2]), { sha: revision.head, state: 'failure' })
+    assert.equal(writes.length, 3)
+    assert.doesNotMatch(writes.join(' '), /private scan details|success/)
+  }
+})
+
+test('a rescan that becomes stale before throwing publishes neither a section nor failure', async () => {
+  let current = true
+  const writes: object[] = []
+  const publisher = new Publisher(revision, { ...control(), current: async () => current ? revision : null },
+    async (_url, init) => {
+      writes.push(JSON.parse(String(init?.body)))
+      return new Response(null, { status: 204 })
+    })
+  await assert.rejects(publisher.publish(revision, async () => {
+    current = false
+    throw new Error('private scan details')
+  }), { message: 'stale' })
+  assert.deepEqual(writes, [{ sha: revision.head, state: 'pending' }])
 })

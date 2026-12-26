@@ -118,9 +118,13 @@ export function render(raw: unknown, code: number, r: Revision): Outcome {
   ].join('\n\n') }
 }
 
+export function unavailableAnalysis(r: Revision): Outcome {
+  return { code: 2, markdown: `### Lint Gate · Analysis unavailable\n\nHead \`${r.head}\` · [Scan evidence](${r.evidence})` }
+}
+
 export function scan(scanner: Scanner, r: Revision): Outcome {
   validateRevision(r)
-  const unavailable: Outcome = { code: 2, markdown: `### Lint Gate · Analysis unavailable\n\nHead \`${r.head}\` · [Scan evidence](${r.evidence})` }
+  const unavailable = unavailableAnalysis(r)
   try {
     if (!scanner.executable.startsWith('/') || !scanner.repository.startsWith('/') ||
         !/^[a-f0-9]{64}$/.test(scanner.sha256) ||
