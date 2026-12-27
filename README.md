@@ -1,6 +1,6 @@
 # lint-gate
 
-<img width="2172" height="724" alt="image" src="https://github.com/user-attachments/assets/ce155939-1d71-4150-8afa-b5ba263b1e34" />
+![Lint Gate checks syntax trees and architecture rules to pass or block changes.](docs/assets/lint-gate-header.webp)
 
 Lint Gate checks proposed changes against the policy on the base branch. Reviewers see which functions exceed the project's limits and which changes introduced new findings. The same Tree-sitter scanner runs locally and in CI.
 
