@@ -5,3 +5,9 @@ Run `src ci start rolling-release-preview --ref main` for the read-only plan. To
 The workflow checks the pinned planner, verifies merged PRs back to the latest tag, generates the exact Cargo files, changelog and review record, and confirms the remote ref and PR after creation. Repeating the same request reuses an identical bot-owned draft. If main moves, another proposal exists, or the notes or generated tree differ, inspect the run before taking action. Never force-push a proposal.
 
 Leave the proposal in draft until its checks pass and publication is configured. This workflow does not publish on merge.
+
+## Refresh an existing draft
+
+After main advances, regenerate the plan on the new protected commit. Review the generated files, changelog, version and release notes. Keep the existing bot-owned PR in draft. A maintainer can fast-forward its branch to a commit with the new main as first parent and the previous proposal as second parent. Use the exact generated title as the commit subject and the exact generated title and Markdown for the same PR.
+
+Run the draft job again. It checks the current tree and rebuilds the previous review using the same pinned planner and verified merged PRs. A changed baseline, an extra file or mismatched notes stops the job. The job never rewrites an existing proposal or edits its title or body.
