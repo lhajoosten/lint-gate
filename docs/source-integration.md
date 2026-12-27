@@ -91,3 +91,9 @@ node --test integrations/source/*.test.ts
 ```
 
 The draft PR records the actual results and commit. Hosted app attribution, merge enforcement, fork/hidden behavior, provider merge parity and the installation and status round-trip remain pilot evidence requirements.
+
+## Strict native enforcement
+
+The [Rust example](../examples/source/strict-rust.ts) is an administrator-owned hidden workflow for a base policy covering `src/**/*.rs`. Adapt the control paths to each repository and language. The scanner is built from an immutable provider revision away from the candidate checkout. It reads the exact base and head from Source. The check rejects an empty scan, a non-strict base, missing comparison evidence, parser diagnostics and any error. Warnings alone are non-blocking.
+
+Before requiring `hidden:lint-gate/scan`, verify clean, violating, warning and unavailable controls and inspect the hosted result for the current PR head. The controls create temporary Git histories on the runner. They do not execute project code or modify the actual checkout. Preserve existing branch protections, require current heads and refuse skipped checks. A repository with an unsupported architecture comparison needs scanner support before activation.

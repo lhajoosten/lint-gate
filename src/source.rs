@@ -32,13 +32,7 @@ fn git(root: &Path, args: &[&str]) -> Result<String> {
     Ok(String::from_utf8(result.stdout)?.trim_end().to_owned())
 }
 
-fn candidate(input: &Input) -> Result<String> {
-    let Input {
-        root,
-        base,
-        head,
-        candidate,
-    } = input;
+fn expected_tree(root: &Path, base: &str, head: &str) -> Result<String> {
     for revision in [base, head] {
         if !is_object_id(revision) || git(root, &["cat-file", "-t", revision])? != "commit" {
             return Err("Source requires full commit IDs".into());
@@ -51,18 +45,40 @@ fn candidate(input: &Input) -> Result<String> {
     if !is_object_id(&expected) {
         return Err("Source merge tree is unavailable".into());
     }
+    Ok(expected)
+}
+
+fn verify_candidate(
+    root: &Path,
+    candidate: &str,
+    base: &str,
+    head: &str,
+    expected: &str,
+) -> Result<()> {
+    if !is_object_id(candidate) || git(root, &["cat-file", "-t", candidate])? != "commit" {
+        return Err("Source candidate must be a full commit ID".into());
+    }
+    let parents = git(root, &["show", "-s", "--format=%P", candidate])?;
+    if parents != format!("{base} {head}") {
+        return Err("Source merge parents disagree with the pull request".into());
+    }
+    let actual = git(root, &["rev-parse", &format!("{candidate}^{{tree}}")])?;
+    if actual != expected {
+        return Err("Source candidate differs from the independently merged tree".into());
+    }
+    Ok(())
+}
+
+fn candidate(input: &Input) -> Result<String> {
+    let Input {
+        root,
+        base,
+        head,
+        candidate,
+    } = input;
+    let expected = expected_tree(root, base, head)?;
     if let Some(candidate) = candidate {
-        if !is_object_id(candidate) || git(root, &["cat-file", "-t", candidate])? != "commit" {
-            return Err("Source candidate must be a full commit ID".into());
-        }
-        let parents = git(root, &["show", "-s", "--format=%P", candidate])?;
-        if parents != format!("{base} {head}") {
-            return Err("Source merge parents disagree with the pull request".into());
-        }
-        let actual = git(root, &["rev-parse", &format!("{candidate}^{{tree}}")])?;
-        if actual != expected {
-            return Err("Source candidate differs from the independently merged tree".into());
-        }
+        verify_candidate(root, candidate, base, head, &expected)?;
         return Ok(candidate.clone());
     }
 
