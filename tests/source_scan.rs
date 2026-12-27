@@ -345,3 +345,43 @@ fn source_requires_the_pinned_architecture_engine() {
     );
     assert_eq!(report["diagnostics"][0]["kind"], "architecture_tool");
 }
+
+#[test]
+fn source_preserves_typed_tuple_labels_and_inline_import_queries() {
+    let fixture = Fixture::new("strict", "fn a() {}", "fn b() {}");
+    let root = fixture.repo.path();
+    fs::write(
+        root.join(".lint-gate/policy.json"),
+        r#"{"mode":"strict","allow_empty":false}"#,
+    )
+    .unwrap();
+    let valid = r#"type Entry = readonly [key: number, symbol: string,];
+        async function copy(original: any) {
+            return { ...(await original<typeof import("node:fs")>()) };
+        }"#;
+    for ext in ["ts", "tsx"] {
+        fs::write(root.join(format!("catalog.{ext}")), valid).unwrap();
+    }
+    let base = commit(root, "typed labels and module query");
+    for (suffix, expected) in [("export const answer = 42;", 0), ("function broken( {", 2)] {
+        fs::write(root.join("catalog.ts"), format!("{valid}\n{suffix}")).unwrap();
+        let head = commit(root, "check both typed trees");
+        let output = Command::new(env!("CARGO_BIN_EXE_lint-gate"))
+            .current_dir(root)
+            .args(["source-scan", "--base", &base, "--head", &head])
+            .output()
+            .unwrap();
+        let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(output.status.code(), Some(expected), "{report}");
+        assert_eq!(
+            report["comparison"]["base_diagnostics"],
+            serde_json::json!([])
+        );
+        if expected == 2 {
+            assert_eq!(report["diagnostics"][0]["kind"], "parse_error");
+        } else {
+            assert_eq!(report["comparison"]["status"], "complete");
+            assert_eq!(report["files_scanned"], 3);
+        }
+    }
+}
