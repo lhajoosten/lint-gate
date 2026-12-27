@@ -2,9 +2,28 @@
 
 <img width="2172" height="724" alt="image" src="https://github.com/user-attachments/assets/ce155939-1d71-4150-8afa-b5ba263b1e34" />
 
-A containerized Tree-sitter CLI and GitHub bot for cyclomatic complexity in Rust, TypeScript, TSX, Python and opt-in C++, callable body line, nesting depth and parameter limits in those languages, cognitive complexity in TypeScript, TSX, and opt-in Python, and opt-in source duplication in TypeScript and TSX. The CLI and Action use the same parser, scoring contract, and policy.
+Lint Gate checks proposed changes against the policy on the base branch. Reviewers see which functions exceed the project's limits and which changes introduced new findings. The same Tree-sitter scanner runs locally and in CI.
 
-## Add Lint Gate to pull requests
+Use `"mode": "strict"` to block errors. Warnings and informational findings alone pass. If the scanner cannot verify the comparison, the required check fails. Make the check mandatory in branch protection after verifying a clean PR and a deliberate violation.
+
+## Choose a provider
+
+| Provider | Required check | Authentication |
+| --- | --- | --- |
+| TanStack Source | Admin-managed `hidden:lint-gate/scan` | Native CI checkout. No app key for enforcement. |
+| GitHub Actions | Reusable workflow, usually `lint / scan` | Read access for the scan. Optional PR write permission for summaries. |
+
+### TanStack Source
+
+Install the scanner from a reviewed commit with `cargo install --locked --path .`. Keep the scanner and policy outside the proposed changes. In a clean, full-history checkout, reproduce the comparison using the base and head SHAs from the Source run.
+
+```sh
+lint-gate source-scan --root "$PWD" --base "$LINT_GATE_BASE" --head "$LINT_GATE_HEAD"
+```
+
+[Configure the hidden workflow](docs/source-integration.md) as an administrator. Verify the observed check name before requiring it on `main`. Architecture rules also require the pinned dependency analysis tooling. Only the optional advisory app needs a separate service to verify and publish feedback.
+
+### GitHub Actions
 
 Copy the two files from [the consumer template](examples/consumer) into the same paths in your repository. Keep your existing policy and baseline if you already use Lint Gate.
 
@@ -16,10 +35,6 @@ If the base branch has no policy, the installation PR validates the proposed pol
 The template requests `pull-requests: write` to maintain one summary from `github-actions[bot]` on same-repository PRs. For read-only scans, remove that permission and the `with` block. Fork scans receive no token inside the container. A failed comment leaves the scan result intact.
 
 To update or roll back, change the SHA after `@` and its version comment together in a PR. Choose a [published release](https://github.com/lhajoosten/lint-gate/releases) that includes the workflow and has a [verified container](docs/marketplace-release.md#container-publication). The workflow records the verified digest, release commit and PR revisions in the job summary.
-
-## TanStack Source pilot
-
-The [Source integration decision and pilot runbook](docs/source-integration.md) describe the `source-scan` command, native TypeScript workflow templates and advisory app publisher. The hosted pilot requires owner setup and verification of the isolated evidence service and the native required check.
 
 ## Run the container in CI
 
