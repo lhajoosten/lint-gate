@@ -140,7 +140,7 @@ fn scan_candidate(
             settings,
             true,
             available,
-            None,
+            crate::ArchitectureInput::Candidate(None),
             &mut comparison,
             &mut report,
         ) {

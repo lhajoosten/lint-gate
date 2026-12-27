@@ -225,3 +225,123 @@ fn computed_source_merge_matches_the_combined_gate_source_report() {
         assert_eq!(source, gate);
     }
 }
+
+fn source_architecture(
+    engine: &std::ffi::OsStr,
+    before: &str,
+    after: &str,
+    severity: &str,
+) -> (i32, Value) {
+    let fixture = Fixture::new("strict", "fn f() {}", "fn g() {}");
+    let root = fixture.repo.path();
+    fs::create_dir(root.join("src")).unwrap();
+    let config = serde_json::json!({
+        "mode": "strict",
+        "architecture": { "roots": ["src"], "rules": {"forbidden": [{
+            "name": "forbidden-import", "severity": severity,
+            "from": { "path": "^src/index" }, "to": { "path": "^src/blocked" }
+        }]}}
+    });
+    fs::write(root.join(".lint-gate/policy.json"), config.to_string()).unwrap();
+    fs::write(root.join("src/blocked.ts"), "export const a = 1;").unwrap();
+    fs::write(root.join("src/index.ts"), before).unwrap();
+    let base = commit(root, "policy and imports");
+    fs::write(root.join("src/index.ts"), after).unwrap();
+    fs::write(
+        root.join(".lint-gate/policy.json"),
+        r#"{"mode":"report-only"}"#,
+    )
+    .unwrap();
+    let head = commit(root, "candidate cannot relax the rule");
+    fs::write(root.join("src/index.ts"), "export const ignored = 1;").unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_lint-gate"))
+        .current_dir(root)
+        .env("LINT_GATE_DEPCRUISE", engine)
+        .args(["source-scan", "--base", &base, "--head", &head])
+        .output()
+        .unwrap();
+    let report = serde_json::from_slice(&output.stdout)
+        .unwrap_or_else(|_| panic!("{}", String::from_utf8_lossy(&output.stderr)));
+    (output.status.code().unwrap(), report)
+}
+
+#[test]
+fn source_compares_committed_imports_and_blocks_retained_violations() {
+    let Some(engine) = std::env::var_os("LINT_GATE_TEST_DEPCRUISE") else {
+        return;
+    };
+    let good = "export const b = 1;";
+    let bad = "import './blocked';";
+    for (before, after, code, added, removed, same) in [
+        (good, bad, 1, 1, 0, 0),
+        (bad, good, 0, 0, 1, 0),
+        (bad, bad, 1, 0, 0, 1),
+        (good, good, 0, 0, 0, 0),
+    ] {
+        let (status, report) = source_architecture(&engine, before, after, "error");
+        assert_eq!(status, code, "{report}");
+        assert_eq!(report["comparison"]["status"], "complete");
+        let delta = &report["comparison"]["architecture"];
+        assert_eq!(delta["added"].as_array().unwrap().len(), added);
+        assert_eq!(delta["removed"].as_array().unwrap().len(), removed);
+        assert_eq!(delta["unchanged"], same);
+    }
+}
+
+#[test]
+fn source_never_passes_an_unresolved_graph_on_either_side() {
+    let Some(engine) = std::env::var_os("LINT_GATE_TEST_DEPCRUISE") else {
+        return;
+    };
+    let good = "export const b = 1;";
+    let unknown = "import './unknown';";
+    for (before, after) in [(good, unknown), (unknown, good)] {
+        let (status, report) = source_architecture(&engine, before, after, "error");
+        assert_eq!(status, 2, "{report}");
+        assert_eq!(report["comparison"]["status"], "unavailable");
+        assert!(report["comparison"]["architecture"].is_null());
+        let diagnostics = if before == unknown {
+            &report["comparison"]["base_diagnostics"]
+        } else {
+            &report["diagnostics"]
+        };
+        assert_eq!(diagnostics[0]["kind"], "architecture_output");
+    }
+}
+
+#[test]
+fn source_keeps_architecture_warnings_visible_without_blocking() {
+    let Some(engine) = std::env::var_os("LINT_GATE_TEST_DEPCRUISE") else {
+        return;
+    };
+    let (code, report) = source_architecture(
+        &engine,
+        "export const b = 1;",
+        "import './blocked';",
+        "warn",
+    );
+    assert_eq!(code, 0, "{report}");
+    let item = &report["comparison"]["architecture"]["added"][0];
+    assert_eq!(item["severity"], "warn");
+    assert_eq!(item["rule"], "dependency-cruiser/forbidden-import");
+    assert_eq!(item["target"], "src/blocked.ts");
+}
+
+#[test]
+fn source_requires_the_pinned_architecture_engine() {
+    let dir = tempfile::tempdir().unwrap();
+    let missing = dir.path().join("absent");
+    let (code, report) = source_architecture(
+        missing.as_os_str(),
+        "export const b = 1;",
+        "export const b = 2;",
+        "error",
+    );
+    assert_eq!(code, 2, "{report}");
+    assert_eq!(report["comparison"]["status"], "unavailable");
+    assert_eq!(
+        report["comparison"]["base_diagnostics"][0]["kind"],
+        "architecture_tool"
+    );
+    assert_eq!(report["diagnostics"][0]["kind"], "architecture_tool");
+}

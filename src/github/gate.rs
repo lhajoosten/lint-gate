@@ -102,7 +102,7 @@ fn source(input: &CoverageInput) -> Result<Report> {
         &input.root,
         &input.base,
         &input.candidate,
-        dependency_checkout(input),
+        crate::ArchitectureInput::Candidate(dependency_checkout(input)),
     )
 }
 

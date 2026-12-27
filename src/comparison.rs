@@ -23,6 +23,8 @@ pub struct Comparison {
     pub(crate) unchanged: Option<usize>,
     pub(crate) changes: Vec<Change>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) architecture: Option<crate::architecture::Delta>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) baseline_advice: Option<BaselineAdvice>,
 }
 
@@ -153,8 +155,14 @@ impl Comparison {
             base_diagnostics: Vec::new(),
             unchanged: None,
             changes: Vec::new(),
+            architecture: None,
             baseline_advice: None,
         }
+    }
+
+    pub(crate) fn set_architecture(&mut self, delta: crate::architecture::Delta) {
+        self.format_version = 3;
+        self.architecture = Some(delta);
     }
 
     pub fn suggest_reductions(&mut self, report: &crate::Report) {

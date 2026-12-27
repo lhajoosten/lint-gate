@@ -106,13 +106,99 @@ fn validate_resolver_options(options: &Value) -> Result<(), String> {
     Ok(())
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 pub struct Finding {
     pub rule: String,
     pub path: String,
     pub target: String,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub cycle: Vec<String>,
+}
+
+#[derive(Default, Serialize)]
+pub(crate) struct Delta {
+    added: Vec<Violation>,
+    removed: Vec<Violation>,
+    unchanged: usize,
+}
+
+#[derive(Clone, Serialize)]
+struct Violation {
+    #[serde(flatten)]
+    detail: Finding,
+    severity: Severity,
+}
+
+fn violations(report: &Report) -> impl Iterator<Item = Violation> + '_ {
+    report
+        .findings
+        .iter()
+        .filter_map(|item| match &item.detail {
+            Detail::Architecture(detail) => Some(Violation {
+                detail: detail.clone(),
+                severity: item.severity,
+            }),
+            _ => None,
+        })
+}
+
+// Compare multisets. A changed edge, cycle or severity is a removal and an addition.
+fn delta(base: &Report, candidate: &Report) -> Delta {
+    let mut counts = std::collections::BTreeMap::new();
+    for (side, report) in [base, candidate].into_iter().enumerate() {
+        for item in violations(report) {
+            let key = (item.detail.clone(), item.severity == Severity::Error);
+            counts.entry(key).or_insert((item, [0usize; 2])).1[side] += 1;
+        }
+    }
+    let mut result = Delta::default();
+    for (item, [before, after]) in counts.into_values() {
+        result.unchanged += before.min(after);
+        result.added.extend(std::iter::repeat_n(
+            item.clone(),
+            after.saturating_sub(before),
+        ));
+        result
+            .removed
+            .extend(std::iter::repeat_n(item, before.saturating_sub(after)));
+    }
+    result
+}
+
+pub(crate) fn compare(
+    input: crate::ArchitectureInput<'_>,
+    base: Option<&Path>,
+    candidate: &Path,
+    policy: &Policy,
+    comparison: &mut crate::comparison::Comparison,
+    report: &mut Report,
+) {
+    match input {
+        crate::ArchitectureInput::Candidate(root) => {
+            append(root.unwrap_or(candidate), policy, report)
+        }
+        crate::ArchitectureInput::SourceTrees => {
+            append(candidate, policy, report);
+            if let Some(root) = base {
+                let mut previous = Report::new();
+                append(root, policy, &mut previous);
+                if comparison.status == "complete"
+                    && report.diagnostics.is_empty()
+                    && previous.diagnostics.is_empty()
+                {
+                    comparison.set_architecture(delta(&previous, report));
+                    return;
+                }
+                comparison.base_diagnostics.extend(previous.diagnostics);
+            }
+        }
+    }
+    comparison.status = "unavailable";
+    comparison.unchanged = None;
+    comparison.changes.clear();
+    if comparison.reason.is_none() {
+        comparison.unavailable("architecture_comparison_unavailable");
+    }
 }
 
 fn failure(kind: ErrorKind, message: impl Into<String>) -> Diagnostic {

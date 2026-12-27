@@ -515,11 +515,16 @@ fn duplication_status(
     Status::for_mode(policy.mode, covered)
 }
 
+enum ArchitectureInput<'a> {
+    SourceTrees,
+    Candidate(Option<&'a Path>),
+}
+
 fn compare(
     mut settings: Settings,
     explain: bool,
     base_root: Option<&Path>,
-    architecture_root: Option<&Path>,
+    architecture_input: ArchitectureInput<'_>,
     comparison: &mut comparison::Comparison,
     report: &mut Report,
 ) -> Result<(), Diagnostic> {
@@ -563,17 +568,17 @@ fn compare(
         comparison.unavailable("base_root_unavailable");
     }
     candidate.add_findings(&policy, &baseline, report);
-    architecture::append(
-        architecture_root.unwrap_or(&settings.input.root),
-        &policy,
-        report,
-    );
     if policy.architecture.is_some() {
-        comparison.status = "unavailable";
-        comparison.unchanged = None;
-        comparison.changes.clear();
-        comparison.unavailable("architecture_comparison_unavailable");
-    } else if explain {
+        architecture::compare(
+            architecture_input,
+            base_root,
+            &settings.input.root,
+            &policy,
+            comparison,
+            report,
+        );
+    }
+    if explain {
         comparison.suggest_reductions(report);
     }
     Ok(())
@@ -584,7 +589,7 @@ fn committed_comparison(
     repository: &Path,
     base_revision: &str,
     candidate_revision: &str,
-    architecture_root: Option<&Path>,
+    architecture_input: ArchitectureInput<'_>,
 ) -> Result<Report, Box<dyn std::error::Error>> {
     use github::repository;
 
@@ -610,7 +615,7 @@ fn committed_comparison(
         settings,
         true,
         Some(&base),
-        architecture_root,
+        architecture_input,
         &mut comparison,
         &mut report,
     ) {
@@ -785,7 +790,7 @@ fn comparison_output(args: CompareArgs) -> io::Result<u8> {
         settings,
         explain,
         base_root.as_deref(),
-        None,
+        ArchitectureInput::Candidate(None),
         &mut comparison,
         &mut report,
     ) {

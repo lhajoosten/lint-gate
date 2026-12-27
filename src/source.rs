@@ -113,7 +113,12 @@ fn candidate(input: &Input) -> Result<String> {
 
 pub(crate) fn run(input: Input) -> Result<u8> {
     let candidate = candidate(&input)?;
-    let report = committed_comparison(&input.root, &input.base, &candidate, None)?;
+    let report = committed_comparison(
+        &input.root,
+        &input.base,
+        &candidate,
+        crate::ArchitectureInput::SourceTrees,
+    )?;
     let complete = report.comparison.as_ref().is_some_and(|comparison| {
         comparison.status == "complete" && comparison.base_diagnostics.is_empty()
     });
