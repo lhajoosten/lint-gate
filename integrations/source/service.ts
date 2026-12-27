@@ -109,7 +109,7 @@ export async function isolatedScanner(config: Worker): Promise<Scan> {
 }
 
 type Settings = Readonly<{ scope: JobScope; allowed: { installation: string; repository: string; fullName: string };
-  worker: Worker; replayPath: string; port: number; publishAdvisory: boolean }>
+  pickedRepositories?: readonly string[]; worker: Worker; replayPath: string; port: number; publishAdvisory: boolean }>
 
 export async function serve(config: Settings, appSecret: string, reader: string) {
   const { scope } = config
@@ -118,6 +118,7 @@ export async function serve(config: Settings, appSecret: string, reader: string)
       typeof reader !== 'string' || reader === appSecret || !/^[A-Za-z0-9._~-]{1,8192}$/.test(reader)) throw new Error('Invalid service configuration')
   const control = new SourceControl(scope, appSecret, fetch, undefined, {
     allowed: config.allowed, publishAdvisory: config.publishAdvisory,
+    ...(config.pickedRepositories === undefined ? {} : { pickedRepositories: config.pickedRepositories }),
   })
   const scan = await isolatedScanner(config.worker)
   const replay = new ReplayLog(config.replayPath)
