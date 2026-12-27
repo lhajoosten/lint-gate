@@ -2,6 +2,33 @@
 
 <!-- release-log:pending:v1 sha256:62e6a04c819cc7ae795011be4b388124f6df6f4b358ea5d2b73abef9f14c1341 -->
 
+## v0.11.0
+
+### ✨ Features
+
+- add native Lint Gate pilot integration ([#155](https://source.tanstack.com/@lhajoosten/lint-gate/pull/155)) by [@lhajoosten](https://source.tanstack.com/@lhajoosten)
+- wire the isolated Lint Gate pilot service ([#157](https://source.tanstack.com/@lhajoosten/lint-gate/pull/157)) by [@lhajoosten](https://source.tanstack.com/@lhajoosten)
+
+### 🐛 Fixes
+
+- bind advisory writes to one approved picked target ([#158](https://source.tanstack.com/@lhajoosten/lint-gate/pull/158)) by [@lhajoosten](https://source.tanstack.com/@lhajoosten)
+- compare architecture violations across committed trees ([#160](https://source.tanstack.com/@lhajoosten/lint-gate/pull/160)) by [@lhajoosten](https://source.tanstack.com/@lhajoosten)
+- support TypeScript tuple labels and inline import queries ([#161](https://source.tanstack.com/@lhajoosten/lint-gate/pull/161)) by [@lhajoosten](https://source.tanstack.com/@lhajoosten)
+- restore release previews and retire the legacy input log ([#162](https://source.tanstack.com/@lhajoosten/lint-gate/pull/162)) by [@lhajoosten](https://source.tanstack.com/@lhajoosten)
+- verify refreshed drafts against both release plans ([#167](https://source.tanstack.com/@lhajoosten/lint-gate/pull/167)) by [@lhajoosten](https://source.tanstack.com/@lhajoosten)
+
+### 📚 Documentation
+
+- refresh the Lint Gate header ([#166](https://source.tanstack.com/@lhajoosten/lint-gate/pull/166)) by [@lhajoosten](https://source.tanstack.com/@lhajoosten)
+
+### 🔧 Internal maintenance
+
+- Update clap from 4.5.50 to 4.6.10 ([#153](https://source.tanstack.com/@lhajoosten/lint-gate/pull/153)) by [@up-keep-bot&#91;bot&#93;](https://source.tanstack.com/@up-keep-bot%5Bbot%5D)
+- update the isolated pnpm resolver to 12.31.0 ([#156](https://source.tanstack.com/@lhajoosten/lint-gate/pull/156)) by [@lhajoosten](https://source.tanstack.com/@lhajoosten)
+- enforce strict lint and add read-only project reports ([#159](https://source.tanstack.com/@lhajoosten/lint-gate/pull/159)) by [@lhajoosten](https://source.tanstack.com/@lhajoosten)
+- prepare verified native release drafts on protected main ([#163](https://source.tanstack.com/@lhajoosten/lint-gate/pull/163)) by [@lhajoosten](https://source.tanstack.com/@lhajoosten)
+- prepare Docker Hub revision tags and image descriptions ([#165](https://source.tanstack.com/@lhajoosten/lint-gate/pull/165)) by [@lhajoosten](https://source.tanstack.com/@lhajoosten)
+
 ## v0.10.0
 
 ### ✨ Features

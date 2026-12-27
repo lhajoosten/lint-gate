@@ -1,39 +1,105 @@
 {
   "schema": 1,
-  "producer": "1319b2c6e9e7fc74cd2d63184635aef99546ddc7",
-  "publishImage": false,
+  "provider": "source",
+  "producer": "ad5099e0f71f23de9371bf17f9ff12fc6487536a",
   "repository": "lhajoosten/lint-gate",
   "branch": "main",
-  "baseline": "4ba0814b300e834d2dc3624b2b428783730a8f8a",
-  "source": "db3ef57f3e3ba0a2da18eb9ceea92d1e2151113a",
-  "previousVersion": "0.9.2",
+  "baseline": "46985640ae8b4c897cfd718cc71e74c7ab5e04a2",
+  "source": "017c11a6067db16d721b56813731c214582b3efc",
+  "previousVersion": "0.10.0",
   "changes": [
     {
-      "number": 149,
-      "title": "feat(architecture): install dependencies and report incomplete scans",
+      "number": 153,
+      "title": "chore(deps): Update clap from 4.5.50 to 4.6.10",
+      "author": "up-keep-bot[bot]",
+      "requiredAction": null
+    },
+    {
+      "number": 155,
+      "title": "feat(source): add native Lint Gate pilot integration",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 151,
-      "title": "ci(release): retire completed history recovery",
+      "number": 156,
+      "title": "build: update the isolated pnpm resolver to 12.31.0",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 157,
+      "title": "feat(source): wire the isolated Lint Gate pilot service",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 158,
+      "title": "fix(source): bind advisory writes to one approved picked target",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 159,
+      "title": "ci(source): enforce strict lint and add read-only project reports",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 160,
+      "title": "fix(source): compare architecture violations across committed trees",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 161,
+      "title": "fix(parser): support TypeScript tuple labels and inline import queries",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 162,
+      "title": "fix(source): restore release previews and retire the legacy input log",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 163,
+      "title": "ci(source): prepare verified native release drafts on protected main",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 165,
+      "title": "ci(source): prepare Docker Hub revision tags and image descriptions",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 166,
+      "title": "docs(readme): refresh the Lint Gate header",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 167,
+      "title": "fix(source): verify refreshed drafts against both release plans",
       "author": "lhajoosten",
       "requiredAction": null
     }
   ],
-  "version": "0.10.0",
+  "version": "0.11.0",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "63bdaa84393a93399c75b5f67435bb6a9d8d2c1b235cad830201420bdd80a35e"
+      "sha256": "99ea186adf1b000404b940efd0e8a2cf180d94bb1388d2aaf99f6f6605d1adbb"
     },
     {
       "path": "Cargo.lock",
-      "sha256": "4db001cd59b17ac492773caa3e4086c3db8d3085e287d39abaf4e50aee958771"
+      "sha256": "58f3429769ea69d5e65ae69a68e79bdf653c3e0d60b969eae83942c449e21b36"
     },
     {
       "path": "Cargo.toml",
-      "sha256": "7912f2cc097efe4af3eb06ea57f850f4faf9b486e6f205d882334f0b74453221"
+      "sha256": "c8dbf6a7df9fdae36dfb83214a890aa286376d9de47bd2c260c029d2c797f6b7"
     }
   ]
 }
