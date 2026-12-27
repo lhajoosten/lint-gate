@@ -255,3 +255,40 @@ test('five grants require explicit pilot approval and allow only the two current
   })), /binding/)
   assert.equal(calls.filter(call => call.startsWith('PUT ')).length, 1)
 })
+
+test('shared picked grants retain a single advisory target and require exact operator scope', async () => {
+  const configured = [scope.fullName, 'owner/second']
+  let repos: unknown = []
+  const paths: string[] = []
+  const send: typeof fetch = async (url, opts) => {
+    const path = new URL(String(url)).pathname
+    paths.push(path)
+    if (path === '/api/v1/app/installs/install1/token') {
+      return Response.json({ ...grant(), actions: fiveActions, repos })
+    }
+    if (path === '/api/v1/repos/owner/repo') return Response.json({ id: scope.repository })
+    if (path === '/api/v1/repos/owner/repo/pulls/7') return Response.json(pull)
+    assert.equal(opts?.method, 'PUT')
+    assert.equal(path, '/api/v1/repos/owner/repo/pulls/7/app-card/status')
+    return new Response(null, { status: 204 })
+  }
+  const make = (pickedRepositories: string[]) => new SourceControl(scope, 'tsk_fixture', send,
+    async () => advertised(), { allowed: scope, publishAdvisory: true, pickedRepositories })
+  for (const invalid of [[], ['owner/second'], [scope.fullName, scope.fullName],
+    [scope.fullName, 'owner/REPO'], [scope.fullName, 'foreign/second'], [scope.fullName, 'owner/../bad']]) {
+    assert.throws(() => make(invalid), /binding/)
+  }
+  const control = make(configured)
+  configured.push('owner/third')
+  for (const bad of ['all', configured, [scope.fullName], [scope.fullName, scope.fullName],
+    [scope.fullName, 'foreign/second'], [scope.fullName, 'owner/third']]) {
+    repos = bad
+    await assert.rejects(control.write(publishing, pending), /binding/)
+  }
+  assert.ok(paths.every(path => path === '/api/v1/app/installs/install1/token'))
+  repos = ['owner/second', scope.fullName]
+  await control.write(publishing, pending)
+  await assert.rejects(control.write({ ...publishing, repository: 'second' }, pending), /binding/)
+  assert.equal(paths.filter(path => path.endsWith('/status')).length, 1)
+  assert.ok(paths.every(path => !path.includes('/second')))
+})

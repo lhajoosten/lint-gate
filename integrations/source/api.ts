@@ -11,6 +11,7 @@ type Credential = Readonly<{ value: string; expiresAt: number }>
 type DisposablePilot = Readonly<{
   allowed: Binding & Readonly<{ fullName: string }>
   publishAdvisory: boolean
+  pickedRepositories?: readonly string[]
 }>
 export const id = /^[A-Za-z0-9_-]{1,128}$/
 const name = /^[A-Za-z0-9_-][A-Za-z0-9_.-]*\/[A-Za-z0-9_-][A-Za-z0-9_.-]*$/
@@ -77,6 +78,7 @@ export class SourceControl implements ControlPlane {
   readonly #appSecret: string
   #credential?: Credential
   readonly #pilot?: DisposablePilot
+  readonly #picked: readonly string[]
   readonly #send: typeof fetch
   readonly #refs: ReadRefs
 
@@ -88,6 +90,14 @@ export class SourceControl implements ControlPlane {
         pilot.allowed.fullName !== config.fullName || typeof pilot.publishAdvisory !== 'boolean')) {
       throw new DeliveryError('binding')
     }
+    // A picked installation may serve several repositories. Each process
+    // remains bound to one target, even when the token covers the whole set.
+    const picked = pilot?.pickedRepositories === undefined ? [config.fullName] : pilot.pickedRepositories
+    const owner = config.fullName.split('/')[0] + '/'
+    if (!Array.isArray(picked) || picked.length > 500 || !picked.includes(config.fullName) ||
+        picked.some(repo => typeof repo !== 'string' || !name.test(repo) || !repo.startsWith(owner)) ||
+        new Set(picked.map(repo => repo.toLowerCase())).size !== picked.length) throw new DeliveryError('binding')
+    this.#picked = Object.freeze([...picked])
     this.#pilot = pilot && Object.freeze({ allowed: Object.freeze({ ...pilot.allowed }),
       publishAdvisory: pilot.publishAdvisory })
     this.config = Object.freeze({ ...config })
@@ -111,10 +121,12 @@ export class SourceControl implements ControlPlane {
       if (error instanceof DeliveryError && error.message === 'unauthorized') throw new DeliveryError('denied')
       throw error
     })
-    // The exchange returns the granted installation scope. Require a picked
-    // installation limited to this repository and the requested permissions.
+    // Compare the entire grant with operator configuration. Never infer the
+    // allowlist from the token response or accept account-wide access.
     const actions = this.#pilot ? pilotActions : minimalActions
-    if (!Array.isArray(result.repos) || result.repos.length !== 1 || result.repos[0] !== this.config.fullName ||
+    const repos = result.repos
+    if (!Array.isArray(repos) || repos.length !== this.#picked.length ||
+        !this.#picked.every(repo => repos.includes(repo)) ||
         !Array.isArray(result.actions) || result.actions.length !== actions.length ||
         !actions.every(action => (result.actions as unknown[]).includes(action)) ||
         typeof result.token !== 'string' || !/^[A-Za-z0-9._~-]{1,8192}$/.test(result.token)) throw new DeliveryError('binding')
