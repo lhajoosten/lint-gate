@@ -1,105 +1,63 @@
 {
   "schema": 1,
   "provider": "source",
-  "producer": "ad5099e0f71f23de9371bf17f9ff12fc6487536a",
+  "producer": "5617b2937294fbc14115e480da5f0401fbe7cd4e",
   "repository": "lhajoosten/lint-gate",
   "branch": "main",
-  "baseline": "46985640ae8b4c897cfd718cc71e74c7ab5e04a2",
-  "source": "017c11a6067db16d721b56813731c214582b3efc",
-  "previousVersion": "0.10.0",
+  "baseline": "fd2a9f2042f76336001f8eac2266d7495d567ef0",
+  "source": "70ccee07e4f9a89ecb74ed7126b0fc52903df144",
+  "previousVersion": "0.11.0",
   "changes": [
     {
-      "number": 153,
-      "title": "chore(deps): Update clap from 4.5.50 to 4.6.10",
-      "author": "up-keep-bot[bot]",
-      "requiredAction": null
-    },
-    {
-      "number": 155,
-      "title": "feat(source): add native Lint Gate pilot integration",
+      "number": 168,
+      "title": "docs(architecture): add verified architecture diagram",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 156,
-      "title": "build: update the isolated pnpm resolver to 12.31.0",
+      "number": 169,
+      "title": "fix(source): publish reviewed releases and verify Docker Hub delivery",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 157,
-      "title": "feat(source): wire the isolated Lint Gate pilot service",
+      "number": 170,
+      "title": "fix(source): separate protected image builds from Docker Hub delivery",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 158,
-      "title": "fix(source): bind advisory writes to one approved picked target",
+      "number": 171,
+      "title": "fix(source): publish verified release images with one command",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 159,
-      "title": "ci(source): enforce strict lint and add read-only project reports",
+      "number": 173,
+      "title": "fix(ci): stage the pinned Lint Gate scanner for offline bot checks",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 160,
-      "title": "fix(source): compare architecture violations across committed trees",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 161,
-      "title": "fix(parser): support TypeScript tuple labels and inline import queries",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 162,
-      "title": "fix(source): restore release previews and retire the legacy input log",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 163,
-      "title": "ci(source): prepare verified native release drafts on protected main",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 165,
-      "title": "ci(source): prepare Docker Hub revision tags and image descriptions",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 166,
-      "title": "docs(readme): refresh the Lint Gate header",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 167,
-      "title": "fix(source): verify refreshed drafts against both release plans",
+      "number": 174,
+      "title": "refactor(ci): use one shared Rolling Release workflow",
       "author": "lhajoosten",
       "requiredAction": null
     }
   ],
-  "version": "0.11.0",
+  "version": "0.11.1",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "99ea186adf1b000404b940efd0e8a2cf180d94bb1388d2aaf99f6f6605d1adbb"
+      "sha256": "3c70cb9c15373e8ec3a6c2fae1c2a7d58b3798d6ea609a82f5a12fe67f00e2b8"
     },
     {
       "path": "Cargo.lock",
-      "sha256": "58f3429769ea69d5e65ae69a68e79bdf653c3e0d60b969eae83942c449e21b36"
+      "sha256": "10d4dd017b2dfa3da50714ed9bac3ec1f3f907807286e67718dcdec84f31874a"
     },
     {
       "path": "Cargo.toml",
-      "sha256": "c8dbf6a7df9fdae36dfb83214a890aa286376d9de47bd2c260c029d2c797f6b7"
+      "sha256": "aa2f70e79abe5d36a83e07812694c8e2b8ef5448a818aff61d0848ac6766c022"
     }
   ]
 }

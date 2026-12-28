@@ -2,6 +2,23 @@
 
 <!-- release-log:pending:v1 sha256:62e6a04c819cc7ae795011be4b388124f6df6f4b358ea5d2b73abef9f14c1341 -->
 
+## v0.11.1
+
+### 🐛 Fixes
+
+- publish reviewed releases and verify Docker Hub delivery ([#169](https://source.tanstack.com/@lhajoosten/lint-gate/pull/169)) by [@lhajoosten](https://source.tanstack.com/@lhajoosten)
+- separate protected image builds from Docker Hub delivery ([#170](https://source.tanstack.com/@lhajoosten/lint-gate/pull/170)) by [@lhajoosten](https://source.tanstack.com/@lhajoosten)
+- publish verified release images with one command ([#171](https://source.tanstack.com/@lhajoosten/lint-gate/pull/171)) by [@lhajoosten](https://source.tanstack.com/@lhajoosten)
+- stage the pinned Lint Gate scanner for offline bot checks ([#173](https://source.tanstack.com/@lhajoosten/lint-gate/pull/173)) by [@lhajoosten](https://source.tanstack.com/@lhajoosten)
+
+### 📚 Documentation
+
+- add verified architecture diagram ([#168](https://source.tanstack.com/@lhajoosten/lint-gate/pull/168)) by [@lhajoosten](https://source.tanstack.com/@lhajoosten)
+
+### 🔧 Internal maintenance
+
+- use one shared Rolling Release workflow ([#174](https://source.tanstack.com/@lhajoosten/lint-gate/pull/174)) by [@lhajoosten](https://source.tanstack.com/@lhajoosten)
+
 ## v0.11.0
 
 ### ✨ Features
