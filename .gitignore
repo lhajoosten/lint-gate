@@ -1,3 +1,5 @@
 /target/
 __pycache__/
 /architecture-engine/node_modules/
+.source/.modules/
+.source/tsconfig.json
