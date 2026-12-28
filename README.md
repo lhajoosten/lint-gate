@@ -6,6 +6,14 @@ Lint Gate checks proposed changes against the policy on the base branch. Reviewe
 
 Use `"mode": "strict"` to block errors. Warnings and informational findings alone pass. If the scanner cannot verify the comparison, the required check fails. Make the check mandatory in branch protection after verifying a clean PR and a deliberate violation.
 
+[Docker Hub versions](https://hub.docker.com/r/lhajoosten/lint-gate/tags) | [Source releases](https://source.tanstack.com/@lhajoosten/lint-gate/releases)
+
+For Linux amd64, choose a published version from Docker Hub and match it to the Source release.
+
+```sh
+docker pull lhajoosten/lint-gate:v0.11.0
+```
+
 [Architecture diagram](docs/architecture-diagram.md).
 
 ## Choose a provider
@@ -45,7 +53,7 @@ Use the Linux amd64 image from a [verified release](docs/marketplace-release.md#
 ```sh
 docker run --rm --network none --read-only --tmpfs /tmp \
   --user "$(id -u):$(id -g)" -v "$PWD:/workspace:ro" \
-  ghcr.io/lhajoosten/lint-gate@sha256:REPLACE_WITH_VERIFIED_DIGEST scan --format text
+  docker.io/lhajoosten/lint-gate@sha256:REPLACE_WITH_VERIFIED_DIGEST scan --format text
 ```
 
 For pull requests, copy [the container workflow](examples/container.yml) into `.github/workflows/`, pin the image digest, and commit a policy on the base branch first. It runs `github-scan --comment` on a clean PR merge checkout using the trusted base policy. The built-in workflow token updates one **github-actions[bot]** comment with the outcome, counts, up to ten findings and a link to the run. The comment separates introduced, worsened, improved, fixed, removed and unchanged findings. A missing comparison is marked unavailable. No App installation or private key is needed. Serialize runs per PR as shown to avoid duplicate first comments.
