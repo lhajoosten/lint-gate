@@ -8,7 +8,7 @@ description = "Tree-sitter quality gate for source complexity and duplication"
 
 [dependencies]
 clap = { version = "=4.6.10", features = ["derive"] }
-globset = "=0.4.18"
+globset = "=0.4.22"
 regex = "=1.13.2"
 ring = "=0.17.14"
 serde = { version = "=1.0.228", features = ["derive"] }
