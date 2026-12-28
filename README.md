@@ -6,6 +6,8 @@ Lint Gate checks proposed changes against the policy on the base branch. Reviewe
 
 Use `"mode": "strict"` to block errors. Warnings and informational findings alone pass. If the scanner cannot verify the comparison, the required check fails. Make the check mandatory in branch protection after verifying a clean PR and a deliberate violation.
 
+[Architecture diagram](docs/architecture-diagram.md).
+
 ## Choose a provider
 
 | Provider | Required check | Authentication |

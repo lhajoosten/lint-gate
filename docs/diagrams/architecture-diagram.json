@@ -1,0 +1,309 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Lint Gate — quality enforcement",
+    "subtitle": "Source main · fd2a9f2 · trusted policy → deterministic analysis → native verdict",
+    "locale": "en",
+    "output": "lint-gate.html",
+    "visual_preset": "blueprint",
+    "quality_profile": "showcase",
+    "feedback_links": false,
+    "views": [
+      {
+        "id": "evidence",
+        "label": "Trusted comparison",
+        "focus": [
+          "native-ci",
+          "tree",
+          "policy"
+        ],
+        "note": "PR policy and baseline come from the trusted base commit; Source verifies its independently computed merge."
+      },
+      {
+        "id": "analysis",
+        "label": "Deterministic analysis",
+        "focus": [
+          "policy",
+          "scan",
+          "dependency",
+          "verdict"
+        ],
+        "note": "Syntax tree scoring and optional architecture checks converge on one normalized report."
+      },
+      {
+        "id": "enforcement",
+        "label": "Enforcement & feedback",
+        "focus": [
+          "verdict",
+          "native-gate",
+          "report",
+          "advisory"
+        ],
+        "note": "Native exit codes enforce policy. Optional provider app feedback is advisory and independently verifies evidence."
+      }
+    ],
+    "legend": {
+      "entries": {
+        "database": {
+          "label": "Report artifact"
+        },
+        "frontend": {
+          "label": "Entry point"
+        },
+        "external": {
+          "label": "Advisory delivery"
+        }
+      }
+    }
+  },
+  "layout": {
+    "mode": "grid",
+    "gapX": 82,
+    "gapY": 96,
+    "cellW": 184,
+    "cellH": 78
+  },
+  "components": [
+    {
+      "id": "native-ci",
+      "type": "frontend",
+      "label": "Native CI",
+      "sublabel": "Source + GitHub",
+      "row": 0,
+      "col": 0,
+      "detail": "Source: README.md:9–35; docs/source-integration.md:8–17. Source uses an admin-managed hidden job; GitHub uses its reusable Actions workflow. Neither authoritative scan needs an app key.",
+      "size": [
+        150,
+        68
+      ]
+    },
+    {
+      "id": "local",
+      "type": "frontend",
+      "label": "Local CLI",
+      "sublabel": "Scan · compare · gate",
+      "row": 2,
+      "col": 0,
+      "detail": "Source: src/main.rs:62–98,699–725. The Rust executable exposes standalone scan, committed comparison and optional combined source/changed-line coverage gate commands.",
+      "size": [
+        150,
+        68
+      ]
+    },
+    {
+      "id": "tree",
+      "type": "backend",
+      "label": "Verified revisions",
+      "sublabel": "Base + candidate tree",
+      "row": 0,
+      "col": 1,
+      "detail": "Source: src/source.rs:35–129; src/main.rs:587–626; README.md:30–35. Source independently reproduces a Git merge and verifies a supplied candidate's parents and tree; GitHub uses its synthetic merge tree. Both scan committed blobs.",
+      "size": [
+        150,
+        68
+      ]
+    },
+    {
+      "id": "policy",
+      "type": "security",
+      "label": "Trusted policy",
+      "sublabel": "Limits · severity · baseline",
+      "row": 1,
+      "col": 1,
+      "detail": "Source: src/main.rs:168–212,531–544,587–609; src/policy.rs:124–169. Compare uses the trusted base policy and applicable baseline. A local scan can select its own configuration; strict, baseline and report-only dispositions are distinct.",
+      "size": [
+        150,
+        68
+      ]
+    },
+    {
+      "id": "scan",
+      "type": "backend",
+      "label": "Tree-sitter scanner",
+      "sublabel": "AST + metric rules",
+      "row": 0,
+      "col": 2,
+      "detail": "Source: src/scan.rs:37–69,101–144,225–273; src/analyzer.rs:43–77. Discover selected languages and paths, parse syntax trees, score callable complexity, depth, line and parameter counts, duplication and control-flow rules. Empty scans or parse failures may produce diagnostics.",
+      "size": [
+        150,
+        68
+      ]
+    },
+    {
+      "id": "dependency",
+      "type": "backend",
+      "label": "Architecture engine",
+      "sublabel": "Optional dependency graph",
+      "row": 2,
+      "col": 2,
+      "detail": "Source: src/architecture.rs:576–629; docs/source-integration.md:102–106. The pinned dependency-cruiser executable evaluates configured JavaScript/TypeScript graph boundaries. Source compares independent committed trees under the same base rules; unresolved or unavailable analysis fails closed.",
+      "size": [
+        150,
+        68
+      ]
+    },
+    {
+      "id": "verdict",
+      "type": "backend",
+      "label": "Policy evaluation",
+      "sublabel": "Findings + diagnostics",
+      "row": 1,
+      "col": 3,
+      "detail": "Source: src/main.rs:267–333,408–517,523–579. Findings carry stable rule IDs, severity, thresholds and enforcement disposition. Complete comparisons pair base and candidate findings; strict blocks retained and new errors, warnings alone report.",
+      "size": [
+        150,
+        68
+      ]
+    },
+    {
+      "id": "native-gate",
+      "type": "security",
+      "label": "Required CI gate",
+      "sublabel": "0 pass · 1 block · 2 fail",
+      "row": 0,
+      "col": 4,
+      "detail": "Source: src/main.rs:317–332; src/source.rs:114–129; README.md:13–33,233–237; docs/source-integration.md:95–99. Native checks enforce exit status. Source requires complete strict comparison on current revisions; incomplete analysis fails. Configure required check names in branch protection.",
+      "size": [
+        150,
+        68
+      ]
+    },
+    {
+      "id": "report",
+      "type": "database",
+      "label": "Lint report",
+      "sublabel": "JSON · text · deltas",
+      "row": 1,
+      "col": 4,
+      "detail": "Source: src/main.rs:277–315,804–809; README.md:223–237. JSON includes findings, diagnostics, revision comparison, ranges and evidence; text output is also available locally. Changed-line coverage may be combined through gate with consumer-provided LCOV (README.md:259).",
+      "size": [
+        150,
+        68
+      ]
+    },
+    {
+      "id": "advisory",
+      "type": "external",
+      "label": "App feedback",
+      "sublabel": "Checks · PR summaries",
+      "row": 2,
+      "col": 4,
+      "detail": "Source: docs/github-app-check.md:3–10,43–55; docs/source-integration.md:51–74. GitHub app check and conversations, or Source app card and head status, are advisory. Independent rescans and freshness checks authorize publication; hosted Source delivery must be separately verified. They cannot substitute for native enforcement.",
+      "size": [
+        150,
+        68
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "ci-rev",
+      "from": "native-ci",
+      "to": "tree",
+      "label": "Exact revisions",
+      "detail": "README.md:9–35; docs/source-integration.md:8–17",
+      "variant": "emphasis"
+    },
+    {
+      "id": "tree-policy",
+      "from": "tree",
+      "to": "policy",
+      "label": "Base policy",
+      "detail": "src/main.rs:587–609"
+    },
+    {
+      "id": "tree-scan",
+      "from": "tree",
+      "to": "scan",
+      "label": "Committed trees",
+      "detail": "src/main.rs:545–570,587–609",
+      "variant": "emphasis"
+    },
+    {
+      "id": "local-policy",
+      "from": "local",
+      "to": "policy",
+      "label": "Selected config",
+      "detail": "src/main.rs:168–212,351–376"
+    },
+    {
+      "id": "policy-scan",
+      "from": "policy",
+      "to": "scan",
+      "label": "Enabled rules",
+      "detail": "src/scan.rs:225–273"
+    },
+    {
+      "id": "policy-deps",
+      "from": "policy",
+      "to": "dependency",
+      "label": "Pinned rules",
+      "detail": "src/architecture.rs:576–607"
+    },
+    {
+      "id": "scan-result",
+      "from": "scan",
+      "to": "verdict",
+      "label": "Scored findings",
+      "detail": "src/main.rs:408–517,523–570",
+      "variant": "emphasis"
+    },
+    {
+      "id": "graph-result",
+      "from": "dependency",
+      "to": "verdict",
+      "label": "Graph violations",
+      "detail": "src/main.rs:571–579; src/architecture.rs:608–629"
+    },
+    {
+      "id": "enforce",
+      "from": "verdict",
+      "to": "native-gate",
+      "label": "Exit status",
+      "detail": "src/main.rs:317–333; src/source.rs:114–129",
+      "variant": "emphasis"
+    },
+    {
+      "id": "report",
+      "from": "verdict",
+      "to": "report",
+      "label": "Structured output",
+      "detail": "src/main.rs:804–809"
+    },
+    {
+      "id": "advisory-evidence",
+      "from": "report",
+      "to": "advisory",
+      "label": "Verified evidence",
+      "detail": "docs/github-app-check.md:43–55; docs/source-integration.md:63–74",
+      "variant": "dashed"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Trust the base",
+      "items": [
+        "PRs cannot weaken their own gate: compare against the base branch policy and applicable baseline.",
+        "The native Source job independently validates its candidate merge before scanning."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Strict means blocking",
+      "items": [
+        "Errors block in strict mode even when retained from the base. Warnings alone pass; pass disables a rule.",
+        "Incomplete analysis exits 2. A skipped or unavailable check is not positive enforcement evidence."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "One outcome, separate feedback",
+      "items": [
+        "The native CI job authoritatively passes or fails. Optional app annotations and cards never replace required checks.",
+        "Source code pin: fd2a9f2042f76336001f8eac2266d7495d567ef0. Optional hosted publication is a separate proof."
+      ]
+    }
+  ]
+}
