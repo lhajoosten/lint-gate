@@ -72,8 +72,8 @@ Lint Gate uses the App-compatible workflows for its own CI. The scanner uploads 
 
 To upgrade the pilot, select a [signed release](marketplace-release.md#container-publication) and update all three references in one PR. Keep the version comments alongside the full SHA.
 
-- In [the scanner caller](../.github/workflows/own-source-complexity.yml), update `complexity.uses`.
-- In [the App caller](../.github/workflows/own-app-check.yml), update `advisory.uses` and `advisory.with.scanner-workflow`. The latter must exactly match the scanner caller’s `uses` value.
+- In [the scanner caller](examples/github/own-source-complexity.yml), update `complexity.uses`.
+- In [the App caller](examples/github/own-app-check.yml), update `advisory.uses` and `advisory.with.scanner-workflow`. The latter must exactly match the scanner caller’s `uses` value.
 
 Check that the scan installs the expected GHCR digest and uploads the App report. The publisher uses the default branch’s trusted configuration and skips feedback on a migration PR when the scanner SHA differs. After merge, check a fresh PR for the advisory check, independent rescan and conversation update. Each installation should log the verified digest. An inaccessible image can trigger a source build. Invalid provenance stops installation.
 

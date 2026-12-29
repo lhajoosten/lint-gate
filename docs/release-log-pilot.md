@@ -10,7 +10,7 @@ The Action adapter was run locally against a clean archive of Release Log commit
 
 The synthetic function produced an error annotation with its file, line, callable name, score, and limit. The existing TypeScript debt includes a directly returned arrow in `createTextGenerator`. It received a unique return-site identity within the factory. The regression and generated baseline were tested in temporary directories. [Release Log pilot revision](https://github.com/lhajoosten/rolling-release/tree/3929887fbbb8309a55ad819a3d4f0063928a5340)
 
-## Integrate with Quality
+## Historical GitHub Quality integration
 
 Release Log is public. GitHub's cross-repository sharing for private Actions covers eligible private consumers. Hosted adoption requires an Action distribution accessible to the public workflow, pinned by SHA. [GitHub private Action access](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository#managing-access-for-a-private-repository)
 
