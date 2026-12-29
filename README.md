@@ -6,7 +6,7 @@ Lint Gate checks proposed changes against the policy on the base branch. Reviewe
 
 Use `"mode": "strict"` to block errors. Warnings and informational findings alone pass. If the scanner cannot verify the comparison, the required check fails. Make the check mandatory in branch protection after verifying a clean PR and a deliberate violation.
 
-[Release workflow](https://source.tanstack.com/@lhajoosten/rolling-release/blob/main/docs/source-self-consumer.md) | [Docker Hub versions](https://hub.docker.com/r/lhajoosten/lint-gate/tags) | [Source releases](https://source.tanstack.com/@lhajoosten/lint-gate/releases)
+[Release workflow](https://source.tanstack.com/@lhajoosten/rolling-release/blob/708f7d540a9614c2ec0f301c0422f4cb074b310d/docs/source-self-consumer.md) | [Docker Hub versions](https://hub.docker.com/r/lhajoosten/lint-gate/tags) | [Source releases](https://source.tanstack.com/@lhajoosten/lint-gate/releases)
 
 For Linux amd64, choose a published version from Docker Hub and match it to the Source release.
 
