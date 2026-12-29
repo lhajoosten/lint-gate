@@ -1,0 +1,24 @@
+{
+  "after": "b246fcaa15ff3d352c43a5021077bddd01243cdcd992c914e551f091e27a4772",
+  "analyzed_including_external": 216,
+  "builtin_config_sha256": "49a423ab5f48b7cd2f3061304b5ef1c3662d3685532115294c3cfd1550355ab1",
+  "builtins_kept": {
+    "forbidden": 7,
+    "protected": 6
+  },
+  "custom_contracts_omitted": 1,
+  "dependencies": 1252,
+  "internal_modules": 160,
+  "omitted_migrations": 48,
+  "preview_exit": {
+    "builtins": 2,
+    "original": 2
+  },
+  "python_files": 208,
+  "source_config_sha256": "4a0b95d3c29a96ed988bc8a16651dfd038da0956c6ecfea36ebcc5bc8ea000ec",
+  "tree": "8575e620dbd058150c2ea9da1d57d610cf1acabb",
+  "versions": {
+    "grimp": "3.21",
+    "import-linter": "2.18"
+  }
+}

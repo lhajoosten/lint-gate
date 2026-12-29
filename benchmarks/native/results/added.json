@@ -1,0 +1,430 @@
+{
+  "base": "d13555373562bb9f8718069c3e6bc600db6aabda",
+  "candidate": "d1adb706e9333de93438766ad834d29874e893e8",
+  "lcov_sha256": "7954e18cc43d5703ff4ee8289d4228ceccdeebc8538aed150b5d5f6e662ae104",
+  "total": {
+    "added": 4776,
+    "executable": 3092,
+    "covered": 3074,
+    "branches": 996,
+    "taken": 958
+  },
+  "files": {
+    "src/analyzer.rs": {
+      "added": 45,
+      "executable": 38,
+      "covered": 37,
+      "branches": 14,
+      "taken": 13,
+      "missed_lines": [
+        323
+      ],
+      "missed_branches": [
+        457
+      ]
+    },
+    "src/architecture.rs": {
+      "added": 9,
+      "executable": 8,
+      "covered": 8,
+      "branches": 0,
+      "taken": 0,
+      "missed_lines": [],
+      "missed_branches": []
+    },
+    "src/check/cargo.rs": {
+      "added": 366,
+      "executable": 209,
+      "covered": 209,
+      "branches": 64,
+      "taken": 62,
+      "missed_lines": [],
+      "missed_branches": [
+        124,
+        340
+      ]
+    },
+    "src/check/cargo/inventory.rs": {
+      "added": 121,
+      "executable": 80,
+      "covered": 79,
+      "branches": 32,
+      "taken": 32,
+      "missed_lines": [
+        89
+      ],
+      "missed_branches": []
+    },
+    "src/check/evidence.rs": {
+      "added": 183,
+      "executable": 103,
+      "covered": 103,
+      "branches": 50,
+      "taken": 50,
+      "missed_lines": [],
+      "missed_branches": []
+    },
+    "src/check/graph.rs": {
+      "added": 278,
+      "executable": 223,
+      "covered": 221,
+      "branches": 98,
+      "taken": 90,
+      "missed_lines": [
+        27,
+        125
+      ],
+      "missed_branches": [
+        26,
+        57,
+        124,
+        161,
+        176,
+        224,
+        249,
+        262
+      ]
+    },
+    "src/check/import_linter.rs": {
+      "added": 294,
+      "executable": 246,
+      "covered": 245,
+      "branches": 68,
+      "taken": 67,
+      "missed_lines": [
+        277
+      ],
+      "missed_branches": [
+        276
+      ]
+    },
+    "src/check/import_linter/contracts.rs": {
+      "added": 199,
+      "executable": 98,
+      "covered": 97,
+      "branches": 56,
+      "taken": 53,
+      "missed_lines": [
+        191
+      ],
+      "missed_branches": [
+        112,
+        120,
+        122
+      ]
+    },
+    "src/check/import_linter/named.rs": {
+      "added": 198,
+      "executable": 154,
+      "covered": 154,
+      "branches": 42,
+      "taken": 41,
+      "missed_lines": [],
+      "missed_branches": [
+        28
+      ]
+    },
+    "src/check/manifest.rs": {
+      "added": 144,
+      "executable": 82,
+      "covered": 82,
+      "branches": 28,
+      "taken": 28,
+      "missed_lines": [],
+      "missed_branches": []
+    },
+    "src/check/mod.rs": {
+      "added": 172,
+      "executable": 95,
+      "covered": 95,
+      "branches": 16,
+      "taken": 16,
+      "missed_lines": [],
+      "missed_branches": []
+    },
+    "src/check/native.rs": {
+      "added": 411,
+      "executable": 212,
+      "covered": 210,
+      "branches": 54,
+      "taken": 52,
+      "missed_lines": [
+        17,
+        76
+      ],
+      "missed_branches": [
+        276,
+        293
+      ]
+    },
+    "src/check/plan.rs": {
+      "added": 572,
+      "executable": 367,
+      "covered": 365,
+      "branches": 130,
+      "taken": 128,
+      "missed_lines": [
+        353,
+        405
+      ],
+      "missed_branches": [
+        227,
+        254
+      ]
+    },
+    "src/check/profile.rs": {
+      "added": 256,
+      "executable": 148,
+      "covered": 148,
+      "branches": 50,
+      "taken": 49,
+      "missed_lines": [],
+      "missed_branches": [
+        125
+      ]
+    },
+    "src/check/report.rs": {
+      "added": 305,
+      "executable": 190,
+      "covered": 190,
+      "branches": 26,
+      "taken": 23,
+      "missed_lines": [],
+      "missed_branches": [
+        71,
+        71,
+        71
+      ]
+    },
+    "src/check/type_coverage.rs": {
+      "added": 202,
+      "executable": 138,
+      "covered": 137,
+      "branches": 46,
+      "taken": 46,
+      "missed_lines": [
+        74
+      ],
+      "missed_branches": []
+    },
+    "src/check/typescript.rs": {
+      "added": 212,
+      "executable": 137,
+      "covered": 137,
+      "branches": 62,
+      "taken": 62,
+      "missed_lines": [],
+      "missed_branches": []
+    },
+    "src/committed.rs": {
+      "added": 284,
+      "executable": 203,
+      "covered": 199,
+      "branches": 56,
+      "taken": 53,
+      "missed_lines": [
+        43,
+        49,
+        155,
+        190
+      ],
+      "missed_branches": [
+        42,
+        151,
+        238
+      ]
+    },
+    "src/comparison.rs": {
+      "added": 2,
+      "executable": 1,
+      "covered": 1,
+      "branches": 4,
+      "taken": 4,
+      "missed_lines": [],
+      "missed_branches": []
+    },
+    "src/contracts/adapters.rs": {
+      "added": 1,
+      "executable": 1,
+      "covered": 1,
+      "branches": 0,
+      "taken": 0,
+      "missed_lines": [],
+      "missed_branches": []
+    },
+    "src/contracts/http.rs": {
+      "added": 7,
+      "executable": 6,
+      "covered": 6,
+      "branches": 4,
+      "taken": 4,
+      "missed_lines": [],
+      "missed_branches": []
+    },
+    "src/contracts/mod.rs": {
+      "added": 40,
+      "executable": 32,
+      "covered": 32,
+      "branches": 4,
+      "taken": 4,
+      "missed_lines": [],
+      "missed_branches": []
+    },
+    "src/coverage.rs": {
+      "added": 15,
+      "executable": 13,
+      "covered": 13,
+      "branches": 2,
+      "taken": 2,
+      "missed_lines": [],
+      "missed_branches": []
+    },
+    "src/github/app_report.rs": {
+      "added": 17,
+      "executable": 17,
+      "covered": 17,
+      "branches": 18,
+      "taken": 15,
+      "missed_lines": [],
+      "missed_branches": [
+        237,
+        239,
+        247
+      ]
+    },
+    "src/github/publisher/conversation.rs": {
+      "added": 1,
+      "executable": 1,
+      "covered": 1,
+      "branches": 2,
+      "taken": 2,
+      "missed_lines": [],
+      "missed_branches": []
+    },
+    "src/github/render.rs": {
+      "added": 13,
+      "executable": 10,
+      "covered": 10,
+      "branches": 0,
+      "taken": 0,
+      "missed_lines": [],
+      "missed_branches": []
+    },
+    "src/github/repository.rs": {
+      "added": 11,
+      "executable": 6,
+      "covered": 6,
+      "branches": 0,
+      "taken": 0,
+      "missed_lines": [],
+      "missed_branches": []
+    },
+    "src/grammar.rs": {
+      "added": 1,
+      "executable": 0,
+      "covered": 0,
+      "branches": 0,
+      "taken": 0,
+      "missed_lines": [],
+      "missed_branches": []
+    },
+    "src/main.rs": {
+      "added": 60,
+      "executable": 31,
+      "covered": 31,
+      "branches": 4,
+      "taken": 4,
+      "missed_lines": [],
+      "missed_branches": []
+    },
+    "src/model.rs": {
+      "added": 3,
+      "executable": 0,
+      "covered": 0,
+      "branches": 0,
+      "taken": 0,
+      "missed_lines": [],
+      "missed_branches": []
+    },
+    "src/policy.rs": {
+      "added": 56,
+      "executable": 43,
+      "covered": 43,
+      "branches": 24,
+      "taken": 23,
+      "missed_lines": [],
+      "missed_branches": [
+        252
+      ]
+    },
+    "src/preview.rs": {
+      "added": 1,
+      "executable": 1,
+      "covered": 1,
+      "branches": 0,
+      "taken": 0,
+      "missed_lines": [],
+      "missed_branches": []
+    },
+    "src/scan.rs": {
+      "added": 132,
+      "executable": 101,
+      "covered": 101,
+      "branches": 16,
+      "taken": 15,
+      "missed_lines": [],
+      "missed_branches": [
+        230
+      ]
+    },
+    "src/scan/memo.rs": {
+      "added": 108,
+      "executable": 56,
+      "covered": 55,
+      "branches": 14,
+      "taken": 12,
+      "missed_lines": [
+        84
+      ],
+      "missed_branches": [
+        60,
+        82
+      ]
+    },
+    "src/source.rs": {
+      "added": 4,
+      "executable": 2,
+      "covered": 2,
+      "branches": 0,
+      "taken": 0,
+      "missed_lines": [],
+      "missed_branches": []
+    },
+    "src/text.rs": {
+      "added": 15,
+      "executable": 14,
+      "covered": 12,
+      "branches": 0,
+      "taken": 0,
+      "missed_lines": [
+        106,
+        107
+      ],
+      "missed_branches": []
+    },
+    "src/timing.rs": {
+      "added": 38,
+      "executable": 26,
+      "covered": 26,
+      "branches": 12,
+      "taken": 8,
+      "missed_lines": [],
+      "missed_branches": [
+        42,
+        43,
+        58,
+        66
+      ]
+    }
+  }
+}

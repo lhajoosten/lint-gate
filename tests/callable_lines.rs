@@ -322,7 +322,7 @@ fn nesting_and_parameter_limits_are_independent_across_languages() {
     assert_eq!(code, 1, "{report}");
     let findings = report["findings"].as_array().unwrap();
     assert_eq!(findings.len(), 8, "{report}");
-    for pair in findings.chunks_exact(2) {
+    for pair in findings.as_chunks::<2>().0 {
         assert_eq!(pair[0]["rule"], "nesting-depth");
         assert_eq!(pair[0]["score"], 2, "{pair:?}");
         assert_eq!(pair[1]["rule"], "parameter-count");

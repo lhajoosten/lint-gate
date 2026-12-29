@@ -1,7 +1,5 @@
 use serde::{Deserialize, Serialize};
-use tree_sitter::{Language as Grammar, Node, Parser, Tree};
-
-mod cpp;
+use tree_sitter::{Language as Grammar, Node};
 
 pub const ANONYMOUS: &str = "<anonymous>";
 
@@ -12,7 +10,6 @@ pub enum Language {
     Typescript,
     Tsx,
     Python,
-    Cpp,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
@@ -40,7 +37,6 @@ impl Language {
             "ts" | "mts" | "cts" => Some(Self::Typescript),
             "tsx" => Some(Self::Tsx),
             "py" | "pyi" => Some(Self::Python),
-            "cpp" | "cc" | "cxx" | "C" | "hpp" | "hh" | "hxx" | "h" => Some(Self::Cpp),
             _ => None,
         }
     }
@@ -51,22 +47,10 @@ impl Language {
             Self::Typescript => tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into(),
             Self::Tsx => tree_sitter_typescript::LANGUAGE_TSX.into(),
             Self::Python => tree_sitter_python::LANGUAGE.into(),
-            Self::Cpp => tree_sitter_cpp::LANGUAGE.into(),
-        }
-    }
-
-    pub fn parse(self, parser: &mut Parser, source: &str) -> Option<Tree> {
-        if self == Self::Cpp {
-            cpp::parse(parser, source)
-        } else {
-            parser.parse(source, None)
         }
     }
 
     pub fn callable(self, node: Node<'_>, source: &str) -> Option<Scope> {
-        if self == Self::Cpp {
-            return cpp::callable(node, source);
-        }
         let kind = callable_kind(self, node)?;
         let name = field(node, "name", source)
             .or_else(|| binding(node, source))
@@ -76,7 +60,6 @@ impl Language {
 
     pub fn container(self, node: Node<'_>, source: &str) -> Option<Scope> {
         match (self, node.kind()) {
-            (Self::Cpp, _) => cpp::container(node, source),
             (Self::Rust, "impl_item") => {
                 let target = field(node, "type", source)?;
                 let name = match field(node, "trait", source) {
@@ -101,99 +84,13 @@ impl Language {
         }
     }
 
-    pub fn body(self, node: Node<'_>) -> Option<Node<'_>> {
-        if self == Self::Cpp {
-            cpp::body(node)
-        } else {
-            node.child_by_field_name("body")
-        }
-    }
-
-    pub fn lambda_captures(self, node: Node<'_>) -> Option<Node<'_>> {
-        if self == Self::Cpp && node.kind() == "lambda_expression" {
-            node.child_by_field_name("captures")
-        } else {
-            None
-        }
-    }
-
-    pub fn parameter_count(self, node: Node<'_>, source: &str) -> u64 {
-        if self == Self::Cpp {
-            cpp::parameter_count(node, source)
-        } else {
-            parameter_count(node)
-        }
-    }
-
-    pub fn boolean_parameter_count(self, node: Node<'_>, source: &str) -> u64 {
-        if self == Self::Cpp {
-            cpp::boolean_parameter_count(node, source)
-        } else {
-            0
-        }
-    }
-
-    pub fn macro_replacement<'a>(self, node: Node<'_>, source: &'a str) -> Option<&'a str> {
-        if self == Self::Cpp {
-            cpp::macro_replacement(node, source)
-        } else {
-            None
-        }
-    }
-
-    pub fn conditional_scope(self, node: Node<'_>, source: &str) -> Option<Scope> {
-        if self == Self::Cpp {
-            cpp::conditional_scope(node, source)
-        } else {
-            None
-        }
-    }
-
-    pub fn conditional_decision(self, node: Node<'_>) -> Option<Decision> {
-        if self == Self::Cpp {
-            cpp::conditional_decision(node)
-        } else {
-            None
-        }
-    }
-
-    pub fn modified_decision(self, node: Node<'_>) -> Option<Decision> {
-        match (self, node.kind()) {
-            (Self::Cpp, "switch_statement") => Some(Decision::Branch),
-            (Self::Cpp, "case_statement") => None,
-            (Self::Cpp, _) => self.decision(node),
-            _ => None,
-        }
-    }
-
     pub fn decision(self, node: Node<'_>) -> Option<Decision> {
         match self {
             Self::Rust => rust_decision(node),
             Self::Python => python_decision(node),
-            Self::Cpp => cpp::decision(node),
             Self::Typescript | Self::Tsx => typescript_decision(node),
         }
     }
-}
-
-fn parameter_count(node: Node<'_>) -> u64 {
-    let Some(parameters) = node.child_by_field_name("parameters") else {
-        return u64::from(node.child_by_field_name("parameter").is_some());
-    };
-    parameters
-        .named_children(&mut parameters.walk())
-        .filter(|item| !item.is_extra())
-        .filter(|item| {
-            !matches!(
-                item.kind(),
-                "positional_separator" | "keyword_separator" | "attributes" | "attribute_item"
-            )
-        })
-        .filter(|item| {
-            item.child_by_field_name("pattern")
-                .is_none_or(|pattern| pattern.kind() != "this")
-        })
-        .count() as u64
 }
 
 fn callable_kind(language: Language, node: Node<'_>) -> Option<&'static str> {
@@ -323,7 +220,6 @@ fn binding<'a>(mut node: Node<'_>, source: &'a str) -> Option<&'a str> {
             }
             "return_statement" | "return_expression" => return Some("<return>"),
             "variable_declarator" => ("value", "name"),
-            "init_declarator" => ("value", "declarator"),
             "let_declaration" => ("value", "pattern"),
             "assignment" | "assignment_expression" => ("right", "left"),
             "pair" => ("value", "key"),

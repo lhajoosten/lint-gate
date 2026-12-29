@@ -1,7 +1,9 @@
 mod analyzer;
 mod architecture;
 mod baseline_review;
+mod check;
 mod cognitive;
+mod committed;
 mod comparison;
 mod contracts;
 mod coverage;
@@ -10,7 +12,6 @@ mod empty_handler;
 mod finally;
 mod github;
 mod grammar;
-mod macro_control_flow;
 mod model;
 mod policy;
 mod preview;
@@ -24,8 +25,8 @@ use crate::baseline_review::review_baseline;
 use crate::duplication::{Duplication, Match, Pair};
 use crate::grammar::ANONYMOUS;
 use crate::model::{
-    Callable, Diagnostic, EmptyHandler, ErrorKind, FinallyExit, Identity, MacroControlFlow,
-    Position, Rule, SCORING_VERSION,
+    Callable, Diagnostic, EmptyHandler, ErrorKind, FinallyExit, Identity, Position, Rule,
+    SCORING_VERSION,
 };
 use crate::policy::{Baseline, BaselineScores, Mode, Policy, Severity};
 use clap::{Args, Parser, Subcommand, ValueEnum};
@@ -66,19 +67,10 @@ enum Command {
     #[command(flatten)]
     Contract(contracts::Command),
 
-    /// Measure changed-line coverage using a consumer-produced LCOV tracefile.
-    Coverage(CoverageInput),
-    /// Gate source quality and changed-line coverage on the same pair of commits.
-    Gate {
-        #[command(flatten)]
-        input: CoverageInput,
-        /// Emit Actions annotations, summary and job outputs for a pull request.
-        #[arg(long)]
-        github: bool,
-        /// Maintain the same-repository PR comment using GITHUB_TOKEN.
-        #[arg(long, requires = "github")]
-        comment: bool,
-    },
+    /// Verify the committed comparison, required native engines and signed test evidence.
+    Check(check::Input),
+    #[command(flatten)]
+    Evidence(CoverageCommand),
     /// Scan an independently verified Source pull request merge commit.
     SourceScan(source::Input),
     /// Scan source and write a report to stdout.
@@ -130,6 +122,23 @@ enum Command {
     Validate {
         #[command(flatten)]
         settings: Settings,
+    },
+}
+
+#[derive(Subcommand)]
+enum CoverageCommand {
+    /// Measure changed-line coverage using a consumer-produced LCOV tracefile.
+    Coverage(CoverageInput),
+    /// Gate source quality and changed-line coverage on the same pair of commits.
+    Gate {
+        #[command(flatten)]
+        input: CoverageInput,
+        /// Emit Actions annotations, summary and job outputs for a pull request.
+        #[arg(long)]
+        github: bool,
+        /// Maintain the same-repository PR comment using GITHUB_TOKEN.
+        #[arg(long, requires = "github")]
+        comment: bool,
     },
 }
 
@@ -238,7 +247,6 @@ enum Detail {
     Duplication(Duplication),
     FinallyExit(FinallyExit),
     EmptyHandler(EmptyHandler),
-    MacroControlFlow(MacroControlFlow),
     Architecture(architecture::Finding),
 }
 
@@ -248,7 +256,6 @@ impl Detail {
             Self::Complexity(item) => (&item.identity.path, item.range.start, item.rule),
             Self::FinallyExit(item) => (&item.identity.path, item.range.start, item.rule),
             Self::EmptyHandler(item) => (&item.identity.path, item.range.start, item.rule),
-            Self::MacroControlFlow(item) => (&item.identity.path, item.range.start, item.rule),
             Self::Duplication(item) => (
                 &item.occurrences[0].path,
                 item.occurrences[0].range.start,
@@ -306,7 +313,7 @@ impl Report {
 
     fn set_policy(&mut self, policy: &Policy) {
         self.mode = Some(policy.mode);
-        if policy.finally_exit || policy.empty_handler || policy.macro_control_flow {
+        if policy.finally_exit || policy.empty_handler {
             self.format_version = 3;
         }
         if policy.architecture.is_some() {
@@ -379,7 +386,6 @@ fn scan(
 struct ScoredTree<'a> {
     finally_exits: Vec<FinallyExit>,
     empty_handlers: Vec<EmptyHandler>,
-    macro_control_flow: Vec<MacroControlFlow>,
     callables: Vec<Callable>,
     scope_counts: &'a BTreeMap<Identity, usize>,
     matches: Vec<Match<'a>>,
@@ -397,7 +403,6 @@ impl<'a> ScoredTree<'a> {
         Self {
             finally_exits: std::mem::take(&mut analysis.finally_exits),
             empty_handlers: std::mem::take(&mut analysis.empty_handlers),
-            macro_control_flow: std::mem::take(&mut analysis.macro_control_flow),
             callables: std::mem::take(&mut analysis.callables),
             scope_counts: &analysis.scope_counts,
             matches,
@@ -453,15 +458,6 @@ impl<'a> ScoredTree<'a> {
                 limit: None,
                 severity,
                 status: unscored_status(policy, Rule::EmptyHandler),
-            }));
-        let severity = policy.severity(Rule::MacroControlFlow);
-        report
-            .findings
-            .extend(self.macro_control_flow.into_iter().map(|item| Finding {
-                detail: Detail::MacroControlFlow(item),
-                limit: None,
-                severity,
-                status: unscored_status(policy, Rule::MacroControlFlow),
             }));
         report
             .findings
@@ -542,21 +538,13 @@ fn compare(
     report.set_policy(&policy);
     comparison.set_policy(&policy);
     let baseline = settings.baseline(policy.mode)?;
-    let mut scanned = scan::scan(
-        &settings.input.root,
-        &[],
-        &policy,
-        scan::Capture {
-            explain,
-            ..Default::default()
-        },
-    );
+    let (mut scanned, scan_base) = scan::candidate(&settings.input.root, &policy, explain);
     let candidate = ScoredTree::new(&mut scanned, &policy, report);
     if !report.diagnostics.is_empty() {
         comparison.unavailable("candidate_analysis_failed");
     } else if let Some(root) = base_root {
         let mut base_report = Report::new();
-        let mut scanned = scan::scan(root, &[], &policy, Default::default());
+        let mut scanned = scan_base(root);
         let base = ScoredTree::new(&mut scanned, &policy, &mut base_report);
         if base_report.diagnostics.is_empty() {
             comparison.compare(&base, &candidate, &policy, &baseline);
@@ -591,14 +579,27 @@ fn committed_comparison(
     candidate_revision: &str,
     architecture_input: ArchitectureInput<'_>,
 ) -> Result<Report, Box<dyn std::error::Error>> {
-    use github::repository;
-
     let temp = tempfile::tempdir()?;
+    let trees = committed::Pair::load(repository, base_revision, candidate_revision)?;
+    let policy_read = timing::span("base_policy");
+    committed::read(repository, |reader| {
+        reader.copy_policy(&trees.base, temp.path())
+    })?;
+    drop(policy_read);
+    materialized_comparison(repository, &trees, architecture_input, &temp)
+}
+
+fn materialized_comparison(
+    repository: &Path,
+    trees: &committed::Pair,
+    architecture_input: ArchitectureInput<'_>,
+    temp: &tempfile::TempDir,
+) -> Result<Report, Box<dyn std::error::Error>> {
     let base = temp.path().join("base");
     let root = temp.path().join("candidate");
-    repository::copy_policy(repository, base_revision, temp.path())?;
-    repository::materialize_base(repository, Some(base_revision), &base)?;
-    repository::materialize_base(repository, Some(candidate_revision), &root)?;
+    let materialization = timing::span("materialize_commits");
+    trees.materialize(repository, &base, &root)?;
+    drop(materialization);
     let settings = Settings {
         input: ConfigInput {
             root,
@@ -608,8 +609,8 @@ fn committed_comparison(
     };
     let mut report = Report::new();
     let mut comparison = comparison::Comparison::new(
-        Some(base_revision.to_owned()),
-        Some(candidate_revision.to_owned()),
+        Some(trees.base.revision.clone()),
+        Some(trees.candidate.revision.clone()),
     );
     if let Err(error) = compare(
         settings,
@@ -696,11 +697,9 @@ fn write_json(mut output: impl Write, value: &impl Serialize) -> io::Result<()> 
     writeln!(output)
 }
 
-fn run(command: Command) -> io::Result<u8> {
+fn run_coverage(command: CoverageCommand) -> io::Result<u8> {
     match command {
-        Command::Github(command) => Ok(run_github(command)),
-        Command::Contract(command) => contracts::run(command),
-        Command::Coverage(input) => coverage::run(
+        CoverageCommand::Coverage(input) => coverage::run(
             &input.root,
             &input.base,
             &input.candidate,
@@ -708,13 +707,22 @@ fn run(command: Command) -> io::Result<u8> {
             &input.lcov,
             &input.source_prefix,
         ),
-        Command::Gate {
+        CoverageCommand::Gate {
             input,
             github,
             comment,
         } => Ok(github::evidence::action(|| {
             github::gate::run(input, github, comment)
         })),
+    }
+}
+
+fn run(command: Command) -> io::Result<u8> {
+    match command {
+        Command::Github(command) => Ok(run_github(command)),
+        Command::Check(input) => check::run(input),
+        Command::Contract(command) => contracts::run(command),
+        Command::Evidence(command) => run_coverage(command),
         Command::Scan {
             explain,
             settings,

@@ -1,0 +1,3298 @@
+{
+  "static": "5d9f0cf8109f1b12e328184194d44b3d2ce2820cdb5f54898553725b83ee0dd6",
+  "queue": "132765233624d7b697c96c73a7afc34fb7f24950a4eeab2b2c29746aef4df71b",
+  "pr": [
+    {
+      "load_before": [
+        6.59130859375,
+        8.26171875,
+        7.30615234375
+      ],
+      "sha256": {
+        "before": "5d9f0cf8109f1b12e328184194d44b3d2ce2820cdb5f54898553725b83ee0dd6",
+        "after": "132765233624d7b697c96c73a7afc34fb7f24950a4eeab2b2c29746aef4df71b"
+      },
+      "columns": [
+        "wall_ms",
+        "cpu_ms",
+        "max_rss_kib"
+      ],
+      "lint-gate": {
+        "tree": "e0e17e180a8ed860f2d0a15293c363d5c8d40740",
+        "candidate_tree": "060a4a34fbdb4d714dbe9864dc55cf7f0b924b61",
+        "path": "src/analyzer.rs",
+        "original_sha256": "cc7bc91ae9853d8ff7b7f1162d81feb08d94431c1cb0bc00ae83f88fe6a859b2",
+        "changed_sha256": "1f26a83a8e4b5f4fadb86131a368bf2d0766a7c643fb57b8cdcd94684181a184",
+        "samples": {
+          "command": [
+            "lint-gate",
+            "source-scan",
+            "--root",
+            ".",
+            "--base",
+            "cd210f995ea4ab0301ba9a328d580bdc144ddbb1",
+            "--head",
+            "51e67c08733f073a430eab37ffd8238c662891ab"
+          ],
+          "before": [
+            [
+              421.046216,
+              601.321,
+              15928
+            ],
+            [
+              354.007757,
+              553.802,
+              15584
+            ],
+            [
+              567.909008,
+              760.246,
+              15184
+            ],
+            [
+              501.18861,
+              620.312,
+              15444
+            ],
+            [
+              329.661907,
+              495.685,
+              15156
+            ],
+            [
+              481.625156,
+              715.12,
+              15864
+            ]
+          ],
+          "after": [
+            [
+              225.126023,
+              425.673,
+              16200
+            ],
+            [
+              368.429945,
+              643.913,
+              16636
+            ],
+            [
+              415.11354,
+              791.004,
+              16268
+            ],
+            [
+              436.721571,
+              637.14,
+              16544
+            ],
+            [
+              506.392374,
+              735.083,
+              16740
+            ],
+            [
+              334.603278,
+              510.919,
+              16184
+            ]
+          ],
+          "files": 34,
+          "findings": 1,
+          "stdout_sha256": "3fc438a3e7a805b2ae38148d9e11f79b87f752a82b4aa29bee753e75fd8508b4",
+          "exit": 1,
+          "observed": [
+            [
+              "src/analyzer.rs",
+              "cyclomatic-complexity",
+              "blocking"
+            ]
+          ],
+          "categories": [
+            "new"
+          ],
+          "before_profile": {
+            "format_version": 1,
+            "total_ns": 503805416,
+            "stages_ns": {
+              "base_policy": 3604385,
+              "discovery": 8104196,
+              "inventory_commits": 45430805,
+              "materialize_commits": 165455631,
+              "parsing": 208513075,
+              "repository_matching": 4972,
+              "scoring_and_token_collection": 127601390,
+              "source_candidate": 24416139,
+              "source_reading": 4324687
+            }
+          },
+          "after_profile": {
+            "format_version": 1,
+            "total_ns": 216958896,
+            "stages_ns": {
+              "base_policy": 3650188,
+              "discovery": 754416,
+              "inventory_commits": 7741245,
+              "materialize_commits": 63165286,
+              "parsing": 156592987,
+              "repository_matching": 3704,
+              "scoring_and_token_collection": 114067001,
+              "source_candidate": 27085545,
+              "source_reading": 3911063
+            }
+          }
+        }
+      },
+      "load_after": [
+        5.51220703125,
+        7.78466796875,
+        7.18505859375
+      ],
+      "rivet": {
+        "tree": "3c5858901fcbea73012bdc3b2e9fce16537aa7c1",
+        "candidate_tree": "dcd118b454c3f5cde130ccb90b099bd9535b261a",
+        "path": "src/changed.rs",
+        "original_sha256": "3208c2f658a724041071ce4ce7788afa4b2dcc165880cb4463920996492ea235",
+        "changed_sha256": "79b87a1b2d983b59693dd4d148889cfd053d1f95e813fb065f05a74655fee7c9",
+        "samples": {
+          "command": [
+            "lint-gate",
+            "source-scan",
+            "--root",
+            ".",
+            "--base",
+            "0fcd63337223e06cf4b46425cdeaabb8f466ec2e",
+            "--head",
+            "8b7851c91e541320c1e3de847bc9751bc9bd0868"
+          ],
+          "before": [
+            [
+              539.853425,
+              1008.001,
+              19768
+            ],
+            [
+              315.922377,
+              600.651,
+              19480
+            ],
+            [
+              491.869896,
+              957.652,
+              19592
+            ],
+            [
+              451.159871,
+              786.006,
+              19212
+            ],
+            [
+              459.335468,
+              851.308,
+              19128
+            ],
+            [
+              498.928137,
+              1051.725,
+              19504
+            ]
+          ],
+          "after": [
+            [
+              356.499669,
+              722.019,
+              19484
+            ],
+            [
+              325.626416,
+              659.347,
+              19032
+            ],
+            [
+              437.098321,
+              869.867,
+              19192
+            ],
+            [
+              397.741616,
+              783.394,
+              19844
+            ],
+            [
+              277.950659,
+              526.901,
+              19544
+            ],
+            [
+              318.239027,
+              774.18,
+              19152
+            ]
+          ],
+          "files": 66,
+          "findings": 1,
+          "stdout_sha256": "8089f3b8a3e04c979ad97ddab22bc9e4041b3429de576d108339626b932fcaa4",
+          "exit": 1,
+          "observed": [
+            [
+              "src/changed.rs",
+              "cyclomatic-complexity",
+              "blocking"
+            ]
+          ],
+          "categories": [
+            "new"
+          ],
+          "before_profile": {
+            "format_version": 1,
+            "total_ns": 504391886,
+            "stages_ns": {
+              "base_policy": 23154866,
+              "discovery": 617140,
+              "inventory_commits": 11614180,
+              "materialize_commits": 109292655,
+              "parsing": 488415124,
+              "repository_matching": 3834,
+              "scoring_and_token_collection": 153612684,
+              "source_candidate": 26777033,
+              "source_reading": 8783504
+            }
+          },
+          "after_profile": {
+            "format_version": 1,
+            "total_ns": 285274558,
+            "stages_ns": {
+              "base_policy": 2730320,
+              "discovery": 2011005,
+              "inventory_commits": 33950383,
+              "materialize_commits": 56076524,
+              "parsing": 324303939,
+              "repository_matching": 2797,
+              "scoring_and_token_collection": 106720399,
+              "source_candidate": 26807966,
+              "source_reading": 6489259
+            }
+          }
+        }
+      },
+      "python-sample": {
+        "tree": "f831e00cc0b1245c3f6f1bfec6c02cc93e3e5c3b",
+        "candidate_tree": "eaaf6d56710585e650e356d09e5b750b69aeac84",
+        "path": "src/sample_change.py",
+        "original_sha256": "1fd19841fc90196314efd1bbfeacc2dcb531e24da4497046d0b8ae32270a4154",
+        "changed_sha256": "adcf2ba22e604b927f6f0cdc9931308659a6664e93cd83b03ee682e942bb7af2",
+        "samples": {
+          "command": [
+            "lint-gate",
+            "source-scan",
+            "--root",
+            ".",
+            "--base",
+            "1bb6a1bf2fece6b99e9e050d10c06a5937843912",
+            "--head",
+            "0d549cb2bd11de1e02d48a4a52dc59e6aa33d228"
+          ],
+          "before": [
+            [
+              167.34541,
+              264.483,
+              9296
+            ],
+            [
+              121.914851,
+              176.13,
+              9332
+            ],
+            [
+              122.473506,
+              158.617,
+              9232
+            ],
+            [
+              79.289004,
+              113.399,
+              9284
+            ],
+            [
+              167.843847,
+              170.508,
+              9364
+            ],
+            [
+              90.936271,
+              123.257,
+              9432
+            ]
+          ],
+          "after": [
+            [
+              91.012609,
+              119.298,
+              9812
+            ],
+            [
+              136.872066,
+              174.771,
+              9556
+            ],
+            [
+              161.538662,
+              176.813,
+              9464
+            ],
+            [
+              87.345471,
+              132.6,
+              9692
+            ],
+            [
+              170.400508,
+              230.063,
+              9976
+            ],
+            [
+              85.615927,
+              128.183,
+              9712
+            ]
+          ],
+          "files": 28,
+          "findings": 1,
+          "stdout_sha256": "824365385d49e84ba766b3abd8b5cdf58bad0f142b2af82c46b832b3f4c1e624",
+          "exit": 1,
+          "observed": [
+            [
+              "src/sample_change.py",
+              "cyclomatic-complexity",
+              "blocking"
+            ]
+          ],
+          "categories": [
+            "new"
+          ],
+          "before_profile": {
+            "format_version": 1,
+            "total_ns": 151240842,
+            "stages_ns": {
+              "base_policy": 2621613,
+              "discovery": 618563,
+              "inventory_commits": 9118746,
+              "materialize_commits": 8742760,
+              "parsing": 97874358,
+              "repository_matching": 2807,
+              "scoring_and_token_collection": 35744963,
+              "source_candidate": 35132696,
+              "source_reading": 1744588
+            }
+          },
+          "after_profile": {
+            "format_version": 1,
+            "total_ns": 125225838,
+            "stages_ns": {
+              "base_policy": 10335470,
+              "discovery": 563195,
+              "inventory_commits": 22463275,
+              "materialize_commits": 10653244,
+              "parsing": 61395482,
+              "repository_matching": 2654,
+              "scoring_and_token_collection": 14296905,
+              "source_candidate": 20335028,
+              "source_reading": 992309
+            }
+          }
+        }
+      },
+      "product-tree": {
+        "tree": "8575e620dbd058150c2ea9da1d57d610cf1acabb",
+        "candidate_tree": "d186bbb18e37e9bef40072ca44d1c6f7a20c5f5f",
+        "path": "frontend/src/core/components/Feedback.tsx",
+        "original_sha256": "07821b91da2b442c37df53ea09962b588b3a7c0f8c96e80aa35e952bbfde4ff9",
+        "changed_sha256": "d7cd3ca61db16668a13f5f727e8be17cf739789daf5d00a65c4c0610dc2dc044",
+        "samples": {
+          "command": [
+            "lint-gate",
+            "source-scan",
+            "--root",
+            ".",
+            "--base",
+            "04d190dec3813815a2a71031bbdef76ca3dd8e8f",
+            "--head",
+            "73463cc8838eca7747a114c4a6d4ed86e6dd6807"
+          ],
+          "before": [
+            [
+              1271.932441,
+              2438.531,
+              46912
+            ],
+            [
+              1994.199296,
+              2928.353,
+              46600
+            ],
+            [
+              2485.30969,
+              5634.158,
+              46228
+            ],
+            [
+              2775.102786,
+              5601.167,
+              46452
+            ],
+            [
+              4785.113009,
+              7442.374,
+              46684
+            ],
+            [
+              2049.976566,
+              4784.379,
+              46324
+            ]
+          ],
+          "after": [
+            [
+              997.334946,
+              2404.437,
+              40800
+            ],
+            [
+              1703.610123,
+              4245.107,
+              42072
+            ],
+            [
+              1827.322558,
+              4922.988,
+              43036
+            ],
+            [
+              1986.584127,
+              5270.51,
+              40492
+            ],
+            [
+              1440.378819,
+              3156.821,
+              43224
+            ],
+            [
+              1140.963331,
+              3250.894,
+              40912
+            ]
+          ],
+          "files": 579,
+          "findings": 1,
+          "stdout_sha256": "9b8be5fd7e58bc6d237297fedb83301832b7d6bf0b08a11c3b291c20be9b9d9f",
+          "exit": 1,
+          "observed": [
+            [
+              "frontend/src/core/components/Feedback.tsx",
+              "cyclomatic-complexity",
+              "blocking"
+            ]
+          ],
+          "categories": [
+            "new"
+          ],
+          "before_profile": {
+            "format_version": 1,
+            "total_ns": 1797420262,
+            "stages_ns": {
+              "base_policy": 7021730,
+              "discovery": 2801997,
+              "inventory_commits": 27773536,
+              "materialize_commits": 476036590,
+              "parsing": 1618118359,
+              "repository_matching": 4443,
+              "scoring_and_token_collection": 1401549239,
+              "source_candidate": 37993924,
+              "source_reading": 51050406
+            }
+          },
+          "after_profile": {
+            "format_version": 1,
+            "total_ns": 1293978064,
+            "stages_ns": {
+              "base_policy": 2489900,
+              "discovery": 66642066,
+              "inventory_commits": 30003434,
+              "materialize_commits": 417603016,
+              "parsing": 1025032420,
+              "repository_matching": 3508,
+              "scoring_and_token_collection": 1090531810,
+              "source_candidate": 21365220,
+              "source_reading": 45148966
+            }
+          }
+        }
+      }
+    },
+    {
+      "load_before": [
+        6.81787109375,
+        7.7568359375,
+        7.2216796875
+      ],
+      "sha256": {
+        "before": "132765233624d7b697c96c73a7afc34fb7f24950a4eeab2b2c29746aef4df71b",
+        "after": "5d9f0cf8109f1b12e328184194d44b3d2ce2820cdb5f54898553725b83ee0dd6"
+      },
+      "columns": [
+        "wall_ms",
+        "cpu_ms",
+        "max_rss_kib"
+      ],
+      "lint-gate": {
+        "tree": "e0e17e180a8ed860f2d0a15293c363d5c8d40740",
+        "candidate_tree": "060a4a34fbdb4d714dbe9864dc55cf7f0b924b61",
+        "path": "src/analyzer.rs",
+        "original_sha256": "cc7bc91ae9853d8ff7b7f1162d81feb08d94431c1cb0bc00ae83f88fe6a859b2",
+        "changed_sha256": "1f26a83a8e4b5f4fadb86131a368bf2d0766a7c643fb57b8cdcd94684181a184",
+        "samples": {
+          "command": [
+            "lint-gate",
+            "source-scan",
+            "--root",
+            ".",
+            "--base",
+            "cd210f995ea4ab0301ba9a328d580bdc144ddbb1",
+            "--head",
+            "51e67c08733f073a430eab37ffd8238c662891ab"
+          ],
+          "before": [
+            [
+              463.138134,
+              665.966,
+              16912
+            ],
+            [
+              272.388982,
+              455.685,
+              16604
+            ],
+            [
+              446.582007,
+              860.016,
+              16636
+            ],
+            [
+              509.053894,
+              653.541,
+              16648
+            ],
+            [
+              442.876882,
+              700.939,
+              16472
+            ],
+            [
+              489.595607,
+              701.308,
+              16916
+            ]
+          ],
+          "after": [
+            [
+              302.001823,
+              469.167,
+              15720
+            ],
+            [
+              592.714896,
+              759.41,
+              16028
+            ],
+            [
+              752.131191,
+              876.493,
+              15592
+            ],
+            [
+              955.410481,
+              1197.593,
+              15192
+            ],
+            [
+              349.597184,
+              533.089,
+              16160
+            ],
+            [
+              634.824722,
+              867.683,
+              15932
+            ]
+          ],
+          "files": 34,
+          "findings": 1,
+          "stdout_sha256": "3fc438a3e7a805b2ae38148d9e11f79b87f752a82b4aa29bee753e75fd8508b4",
+          "exit": 1,
+          "observed": [
+            [
+              "src/analyzer.rs",
+              "cyclomatic-complexity",
+              "blocking"
+            ]
+          ],
+          "categories": [
+            "new"
+          ],
+          "before_profile": {
+            "format_version": 1,
+            "total_ns": 783066129,
+            "stages_ns": {
+              "base_policy": 3849550,
+              "discovery": 4467400,
+              "inventory_commits": 19360415,
+              "materialize_commits": 332674458,
+              "parsing": 423052757,
+              "repository_matching": 1672,
+              "scoring_and_token_collection": 366061128,
+              "source_candidate": 126472410,
+              "source_reading": 7568320
+            }
+          },
+          "after_profile": {
+            "format_version": 1,
+            "total_ns": 637708067,
+            "stages_ns": {
+              "base_policy": 4771126,
+              "discovery": 1350227,
+              "inventory_commits": 25406126,
+              "materialize_commits": 134420637,
+              "parsing": 420085516,
+              "repository_matching": 3625,
+              "scoring_and_token_collection": 268779781,
+              "source_candidate": 25582847,
+              "source_reading": 2431238
+            }
+          }
+        }
+      },
+      "load_after": [
+        7.4560546875,
+        7.72216796875,
+        7.23974609375
+      ],
+      "rivet": {
+        "tree": "3c5858901fcbea73012bdc3b2e9fce16537aa7c1",
+        "candidate_tree": "dcd118b454c3f5cde130ccb90b099bd9535b261a",
+        "path": "src/changed.rs",
+        "original_sha256": "3208c2f658a724041071ce4ce7788afa4b2dcc165880cb4463920996492ea235",
+        "changed_sha256": "79b87a1b2d983b59693dd4d148889cfd053d1f95e813fb065f05a74655fee7c9",
+        "samples": {
+          "command": [
+            "lint-gate",
+            "source-scan",
+            "--root",
+            ".",
+            "--base",
+            "0fcd63337223e06cf4b46425cdeaabb8f466ec2e",
+            "--head",
+            "8b7851c91e541320c1e3de847bc9751bc9bd0868"
+          ],
+          "before": [
+            [
+              536.722339,
+              832.585,
+              19660
+            ],
+            [
+              343.029237,
+              740.08,
+              18112
+            ],
+            [
+              480.02976,
+              847.449,
+              19304
+            ],
+            [
+              469.486365,
+              801.854,
+              19544
+            ],
+            [
+              692.923735,
+              1540.723,
+              19152
+            ],
+            [
+              678.658471,
+              1357.784,
+              19216
+            ]
+          ],
+          "after": [
+            [
+              1420.069512,
+              2031.078,
+              19468
+            ],
+            [
+              831.954266,
+              1043.303,
+              19292
+            ],
+            [
+              1229.06347,
+              1861.094,
+              19632
+            ],
+            [
+              612.918109,
+              1293.168,
+              19624
+            ],
+            [
+              321.390513,
+              556.195,
+              19736
+            ],
+            [
+              255.552301,
+              583.012,
+              19640
+            ]
+          ],
+          "files": 66,
+          "findings": 1,
+          "stdout_sha256": "8089f3b8a3e04c979ad97ddab22bc9e4041b3429de576d108339626b932fcaa4",
+          "exit": 1,
+          "observed": [
+            [
+              "src/changed.rs",
+              "cyclomatic-complexity",
+              "blocking"
+            ]
+          ],
+          "categories": [
+            "new"
+          ],
+          "before_profile": {
+            "format_version": 1,
+            "total_ns": 422539569,
+            "stages_ns": {
+              "base_policy": 3309843,
+              "discovery": 823115,
+              "inventory_commits": 8973203,
+              "materialize_commits": 91877065,
+              "parsing": 590760071,
+              "repository_matching": 2849,
+              "scoring_and_token_collection": 197158601,
+              "source_candidate": 48657906,
+              "source_reading": 9593396
+            }
+          },
+          "after_profile": {
+            "format_version": 1,
+            "total_ns": 785530690,
+            "stages_ns": {
+              "base_policy": 7920485,
+              "discovery": 5902759,
+              "inventory_commits": 21639085,
+              "materialize_commits": 363666012,
+              "parsing": 414923421,
+              "repository_matching": 2740,
+              "scoring_and_token_collection": 159912788,
+              "source_candidate": 75575967,
+              "source_reading": 9526370
+            }
+          }
+        }
+      },
+      "python-sample": {
+        "tree": "f831e00cc0b1245c3f6f1bfec6c02cc93e3e5c3b",
+        "candidate_tree": "eaaf6d56710585e650e356d09e5b750b69aeac84",
+        "path": "src/sample_change.py",
+        "original_sha256": "1fd19841fc90196314efd1bbfeacc2dcb531e24da4497046d0b8ae32270a4154",
+        "changed_sha256": "adcf2ba22e604b927f6f0cdc9931308659a6664e93cd83b03ee682e942bb7af2",
+        "samples": {
+          "command": [
+            "lint-gate",
+            "source-scan",
+            "--root",
+            ".",
+            "--base",
+            "1bb6a1bf2fece6b99e9e050d10c06a5937843912",
+            "--head",
+            "0d549cb2bd11de1e02d48a4a52dc59e6aa33d228"
+          ],
+          "before": [
+            [
+              221.900778,
+              214.441,
+              9684
+            ],
+            [
+              246.624899,
+              253.361,
+              9592
+            ],
+            [
+              250.497288,
+              290.182,
+              9620
+            ],
+            [
+              196.688561,
+              295.249,
+              9704
+            ],
+            [
+              190.535857,
+              287.553,
+              9820
+            ],
+            [
+              187.631715,
+              275.135,
+              9400
+            ]
+          ],
+          "after": [
+            [
+              299.886509,
+              355.553,
+              9488
+            ],
+            [
+              286.933202,
+              310.577,
+              9552
+            ],
+            [
+              362.244221,
+              395.967,
+              9576
+            ],
+            [
+              603.522852,
+              699.25,
+              9496
+            ],
+            [
+              352.97736,
+              327.216,
+              9272
+            ],
+            [
+              236.783323,
+              285.202,
+              9472
+            ]
+          ],
+          "files": 28,
+          "findings": 1,
+          "stdout_sha256": "824365385d49e84ba766b3abd8b5cdf58bad0f142b2af82c46b832b3f4c1e624",
+          "exit": 1,
+          "observed": [
+            [
+              "src/sample_change.py",
+              "cyclomatic-complexity",
+              "blocking"
+            ]
+          ],
+          "categories": [
+            "new"
+          ],
+          "before_profile": {
+            "format_version": 1,
+            "total_ns": 115019149,
+            "stages_ns": {
+              "base_policy": 5682741,
+              "discovery": 321547,
+              "inventory_commits": 13661317,
+              "materialize_commits": 23560328,
+              "parsing": 64977310,
+              "repository_matching": 1769,
+              "scoring_and_token_collection": 20692802,
+              "source_candidate": 26422302,
+              "source_reading": 1151641
+            }
+          },
+          "after_profile": {
+            "format_version": 1,
+            "total_ns": 205997026,
+            "stages_ns": {
+              "base_policy": 6508444,
+              "discovery": 1554745,
+              "inventory_commits": 15112623,
+              "materialize_commits": 29990109,
+              "parsing": 82997985,
+              "repository_matching": 3168,
+              "scoring_and_token_collection": 32569184,
+              "source_candidate": 80000637,
+              "source_reading": 1522711
+            }
+          }
+        }
+      },
+      "product-tree": {
+        "tree": "8575e620dbd058150c2ea9da1d57d610cf1acabb",
+        "candidate_tree": "d186bbb18e37e9bef40072ca44d1c6f7a20c5f5f",
+        "path": "frontend/src/core/components/Feedback.tsx",
+        "original_sha256": "07821b91da2b442c37df53ea09962b588b3a7c0f8c96e80aa35e952bbfde4ff9",
+        "changed_sha256": "d7cd3ca61db16668a13f5f727e8be17cf739789daf5d00a65c4c0610dc2dc044",
+        "samples": {
+          "command": [
+            "lint-gate",
+            "source-scan",
+            "--root",
+            ".",
+            "--base",
+            "04d190dec3813815a2a71031bbdef76ca3dd8e8f",
+            "--head",
+            "73463cc8838eca7747a114c4a6d4ed86e6dd6807"
+          ],
+          "before": [
+            [
+              2467.413481,
+              4599.267,
+              42320
+            ],
+            [
+              1643.489948,
+              3959.863,
+              42936
+            ],
+            [
+              1154.704721,
+              2898.176,
+              41428
+            ],
+            [
+              1317.548345,
+              2973.225,
+              42864
+            ],
+            [
+              975.314985,
+              2590.243,
+              41160
+            ],
+            [
+              1829.182806,
+              4953.883,
+              40624
+            ]
+          ],
+          "after": [
+            [
+              4156.410702,
+              7309.804,
+              46852
+            ],
+            [
+              3417.692705,
+              4686.094,
+              46700
+            ],
+            [
+              1905.391993,
+              3776.685,
+              46964
+            ],
+            [
+              3300.618601,
+              5146.106,
+              46452
+            ],
+            [
+              3996.226709,
+              5691.939,
+              46784
+            ],
+            [
+              2937.497648,
+              4025.773,
+              46620
+            ]
+          ],
+          "files": 579,
+          "findings": 1,
+          "stdout_sha256": "9b8be5fd7e58bc6d237297fedb83301832b7d6bf0b08a11c3b291c20be9b9d9f",
+          "exit": 1,
+          "observed": [
+            [
+              "frontend/src/core/components/Feedback.tsx",
+              "cyclomatic-complexity",
+              "blocking"
+            ]
+          ],
+          "categories": [
+            "new"
+          ],
+          "before_profile": {
+            "format_version": 1,
+            "total_ns": 2393684079,
+            "stages_ns": {
+              "base_policy": 15862556,
+              "discovery": 10247119,
+              "inventory_commits": 20956862,
+              "materialize_commits": 583132449,
+              "parsing": 2215461338,
+              "repository_matching": 3720,
+              "scoring_and_token_collection": 2521392364,
+              "source_candidate": 41864653,
+              "source_reading": 80169167
+            }
+          },
+          "after_profile": {
+            "format_version": 1,
+            "total_ns": 4413675896,
+            "stages_ns": {
+              "base_policy": 8337159,
+              "discovery": 18369736,
+              "inventory_commits": 13344515,
+              "materialize_commits": 563377029,
+              "parsing": 3128598435,
+              "repository_matching": 33517,
+              "scoring_and_token_collection": 2834776398,
+              "source_candidate": 34502600,
+              "source_reading": 101129159
+            }
+          }
+        }
+      }
+    }
+  ],
+  "scanner": [
+    {
+      "host": "Linux-6.18.64-x86_64-with-glibc2.41",
+      "cpu_count": 9,
+      "load_before": [
+        5.71142578125,
+        7.78857421875,
+        7.189453125
+      ],
+      "sha256": {
+        "before": "5d9f0cf8109f1b12e328184194d44b3d2ce2820cdb5f54898553725b83ee0dd6",
+        "after": "132765233624d7b697c96c73a7afc34fb7f24950a4eeab2b2c29746aef4df71b"
+      },
+      "samples": [
+        "wall_ms",
+        "cpu_ms",
+        "max_rss_kib"
+      ],
+      "warm_repeats": 5,
+      "lint-gate": {
+        "tree": "e0e17e180a8ed860f2d0a15293c363d5c8d40740",
+        "policy_sha256": "c7874b633fabffea7e3d2b99a9ca1faf44d1fe988acd4e75a98f9e999f4c24bf",
+        "startup": {
+          "command": [
+            "lint-gate",
+            "--version"
+          ],
+          "before": [
+            [
+              3.458891,
+              2.414,
+              3976
+            ],
+            [
+              9.909646,
+              8.812,
+              3964
+            ],
+            [
+              39.971533,
+              39.793,
+              4104
+            ],
+            [
+              5.716676,
+              4.56,
+              4040
+            ],
+            [
+              8.280872,
+              8.109,
+              3720
+            ],
+            [
+              5.206964,
+              4.003,
+              3660
+            ]
+          ],
+          "after": [
+            [
+              4.113951,
+              3.694,
+              3976
+            ],
+            [
+              3.321285,
+              2.696,
+              3848
+            ],
+            [
+              41.10368,
+              40.937,
+              4104
+            ],
+            [
+              6.449871,
+              6.281,
+              4224
+            ],
+            [
+              9.223449,
+              9.014,
+              4288
+            ],
+            [
+              9.669266,
+              9.387,
+              3976
+            ]
+          ]
+        },
+        "scan": {
+          "command": [
+            "lint-gate",
+            "scan",
+            "--root",
+            "."
+          ],
+          "before": [
+            [
+              320.576311,
+              493.721,
+              14664
+            ],
+            [
+              285.453811,
+              546.196,
+              14492
+            ],
+            [
+              305.095414,
+              503.246,
+              14644
+            ],
+            [
+              107.271841,
+              221.054,
+              14620
+            ],
+            [
+              122.922322,
+              279.554,
+              14484
+            ],
+            [
+              138.093317,
+              305.05,
+              14576
+            ]
+          ],
+          "after": [
+            [
+              257.752031,
+              515.802,
+              15004
+            ],
+            [
+              147.868117,
+              400.676,
+              14460
+            ],
+            [
+              138.767338,
+              416.254,
+              14796
+            ],
+            [
+              82.419281,
+              266.358,
+              15072
+            ],
+            [
+              139.112984,
+              352.192,
+              15504
+            ],
+            [
+              120.065225,
+              336.583,
+              14928
+            ]
+          ],
+          "files": 34,
+          "findings": 0,
+          "stdout_sha256": "c4b39dd20d3c4636bc2376271bdf4418a65139d7c6a495add749f8d19bbde7f8",
+          "exit": 0,
+          "before_profile": {
+            "format_version": 1,
+            "total_ns": 141435628,
+            "stages_ns": {
+              "discovery": 6990139,
+              "parsing": 158445585,
+              "repository_matching": 2098,
+              "scoring_and_token_collection": 112310487,
+              "source_reading": 5951359
+            }
+          },
+          "after_profile": {
+            "format_version": 1,
+            "total_ns": 109897194,
+            "stages_ns": {
+              "discovery": 1336335,
+              "parsing": 165495524,
+              "repository_matching": 1924,
+              "scoring_and_token_collection": 124883707,
+              "source_reading": 6618262
+            }
+          }
+        },
+        "compare": {
+          "command": [
+            "lint-gate",
+            "compare",
+            "--root",
+            ".",
+            "--base-root",
+            ".",
+            "--explain"
+          ],
+          "before": [
+            [
+              449.378409,
+              630.64,
+              15716
+            ],
+            [
+              197.094666,
+              343.84,
+              15700
+            ],
+            [
+              177.000184,
+              385.43,
+              15648
+            ],
+            [
+              273.779366,
+              401.228,
+              15604
+            ],
+            [
+              151.894489,
+              300.565,
+              15720
+            ],
+            [
+              406.119597,
+              568.902,
+              15452
+            ]
+          ],
+          "after": [
+            [
+              110.016202,
+              306.098,
+              16024
+            ],
+            [
+              192.640252,
+              367.504,
+              15664
+            ],
+            [
+              150.7643,
+              442.684,
+              15796
+            ],
+            [
+              118.359762,
+              357.045,
+              15964
+            ],
+            [
+              190.508278,
+              543.355,
+              16292
+            ],
+            [
+              307.480295,
+              767.763,
+              17048
+            ]
+          ],
+          "files": 34,
+          "findings": 0,
+          "stdout_sha256": "eb814a53783b439eec68b4ea965f30ed627e7682e03c9075be92d49c32a68e84",
+          "exit": 0,
+          "before_profile": {
+            "format_version": 1,
+            "total_ns": 131524289,
+            "stages_ns": {
+              "discovery": 3182902,
+              "parsing": 143916291,
+              "repository_matching": 2205,
+              "scoring_and_token_collection": 83883515,
+              "source_reading": 2385096
+            }
+          },
+          "after_profile": {
+            "format_version": 1,
+            "total_ns": 180848906,
+            "stages_ns": {
+              "discovery": 1703531,
+              "parsing": 207169684,
+              "repository_matching": 2231,
+              "scoring_and_token_collection": 132452219,
+              "source_reading": 3857136
+            }
+          }
+        }
+      },
+      "load_after": [
+        6.81787109375,
+        7.7568359375,
+        7.2216796875
+      ],
+      "rivet": {
+        "tree": "3c5858901fcbea73012bdc3b2e9fce16537aa7c1",
+        "policy_sha256": "1f793d238df94b4c6cf43d637b6556de89124792d5d35cc68c768696a013901e",
+        "startup": {
+          "command": [
+            "lint-gate",
+            "--version"
+          ],
+          "before": [
+            [
+              2.193746,
+              2.037,
+              3976
+            ],
+            [
+              7.374815,
+              5.777,
+              4168
+            ],
+            [
+              8.992135,
+              4.018,
+              4000
+            ],
+            [
+              2.370015,
+              2.273,
+              3964
+            ],
+            [
+              24.132693,
+              23.937,
+              4168
+            ],
+            [
+              7.465504,
+              5.798,
+              3964
+            ]
+          ],
+          "after": [
+            [
+              1.824526,
+              1.669,
+              3912
+            ],
+            [
+              1.999026,
+              1.835,
+              4052
+            ],
+            [
+              2.232308,
+              2.129,
+              4040
+            ],
+            [
+              2.588603,
+              2.344,
+              4104
+            ],
+            [
+              6.958408,
+              6.844,
+              4232
+            ],
+            [
+              17.935762,
+              14.858,
+              3972
+            ]
+          ]
+        },
+        "scan": {
+          "command": [
+            "lint-gate",
+            "scan",
+            "--root",
+            "."
+          ],
+          "before": [
+            [
+              150.770455,
+              372.518,
+              17680
+            ],
+            [
+              302.905655,
+              564.797,
+              17612
+            ],
+            [
+              288.230317,
+              731.127,
+              17728
+            ],
+            [
+              588.022114,
+              1047.573,
+              17176
+            ],
+            [
+              688.990371,
+              1379.095,
+              17672
+            ],
+            [
+              1633.343561,
+              1973.85,
+              17456
+            ]
+          ],
+          "after": [
+            [
+              140.788416,
+              442.719,
+              18364
+            ],
+            [
+              124.905753,
+              406.197,
+              17628
+            ],
+            [
+              276.754584,
+              809.96,
+              17616
+            ],
+            [
+              605.730738,
+              1712.875,
+              17108
+            ],
+            [
+              548.183647,
+              1723.821,
+              17464
+            ],
+            [
+              256.264017,
+              924.943,
+              17424
+            ]
+          ],
+          "files": 66,
+          "findings": 0,
+          "stdout_sha256": "e02bf284313d63339838ce9bbd7309b360c6445670430e00a03816d6f4b79ca1",
+          "exit": 0,
+          "before_profile": {
+            "format_version": 1,
+            "total_ns": 225136998,
+            "stages_ns": {
+              "discovery": 4354978,
+              "parsing": 363313055,
+              "repository_matching": 1920,
+              "scoring_and_token_collection": 165383113,
+              "source_reading": 17978657
+            }
+          },
+          "after_profile": {
+            "format_version": 1,
+            "total_ns": 345054713,
+            "stages_ns": {
+              "discovery": 411765,
+              "parsing": 870426002,
+              "repository_matching": 2245,
+              "scoring_and_token_collection": 333869151,
+              "source_reading": 17325130
+            }
+          }
+        },
+        "compare": {
+          "command": [
+            "lint-gate",
+            "compare",
+            "--root",
+            ".",
+            "--base-root",
+            ".",
+            "--explain"
+          ],
+          "before": [
+            [
+              438.066675,
+              746.177,
+              19292
+            ],
+            [
+              1150.502286,
+              2043.66,
+              19220
+            ],
+            [
+              644.018234,
+              1229.748,
+              19256
+            ],
+            [
+              814.934091,
+              1620.345,
+              19364
+            ],
+            [
+              937.793531,
+              2131.938,
+              19116
+            ],
+            [
+              990.673195,
+              1627.525,
+              19356
+            ]
+          ],
+          "after": [
+            [
+              237.816373,
+              646.142,
+              19112
+            ],
+            [
+              404.060596,
+              1226.275,
+              19472
+            ],
+            [
+              357.940396,
+              940.661,
+              19336
+            ],
+            [
+              389.518157,
+              901.107,
+              18684
+            ],
+            [
+              712.293016,
+              1863.339,
+              18904
+            ],
+            [
+              710.130425,
+              2067.515,
+              19804
+            ]
+          ],
+          "files": 66,
+          "findings": 0,
+          "stdout_sha256": "d25fe4eeec2a42371d98a7cc6fe22cbc0b083b79d9f5437c937792177af377f3",
+          "exit": 0,
+          "before_profile": {
+            "format_version": 1,
+            "total_ns": 1220321463,
+            "stages_ns": {
+              "discovery": 26298569,
+              "parsing": 1660029242,
+              "repository_matching": 4050,
+              "scoring_and_token_collection": 641571994,
+              "source_reading": 30486658
+            }
+          },
+          "after_profile": {
+            "format_version": 1,
+            "total_ns": 411216309,
+            "stages_ns": {
+              "discovery": 10118603,
+              "parsing": 689157585,
+              "repository_matching": 3765,
+              "scoring_and_token_collection": 293438442,
+              "source_reading": 17448863
+            }
+          }
+        }
+      },
+      "python-sample": {
+        "tree": "f831e00cc0b1245c3f6f1bfec6c02cc93e3e5c3b",
+        "policy_sha256": "1f793d238df94b4c6cf43d637b6556de89124792d5d35cc68c768696a013901e",
+        "startup": {
+          "command": [
+            "lint-gate",
+            "--version"
+          ],
+          "before": [
+            [
+              8.284931,
+              7.897,
+              3912
+            ],
+            [
+              6.240965,
+              2.361,
+              4040
+            ],
+            [
+              6.571114,
+              6.426,
+              4168
+            ],
+            [
+              10.972003,
+              10.734,
+              4152
+            ],
+            [
+              8.489177,
+              8.304,
+              3932
+            ],
+            [
+              4.432022,
+              2.974,
+              3996
+            ]
+          ],
+          "after": [
+            [
+              7.770119,
+              7.602,
+              3972
+            ],
+            [
+              14.635673,
+              14.436,
+              3940
+            ],
+            [
+              9.400736,
+              5.429,
+              3932
+            ],
+            [
+              12.954081,
+              10.075,
+              4232
+            ],
+            [
+              6.785714,
+              6.021,
+              4092
+            ],
+            [
+              8.221943,
+              7.691,
+              4012
+            ]
+          ]
+        },
+        "scan": {
+          "command": [
+            "lint-gate",
+            "scan",
+            "--root",
+            "."
+          ],
+          "before": [
+            [
+              103.058077,
+              207.058,
+              8792
+            ],
+            [
+              157.134582,
+              187.414,
+              8428
+            ],
+            [
+              259.160862,
+              394.829,
+              8932
+            ],
+            [
+              211.16313,
+              402.09,
+              8800
+            ],
+            [
+              192.367921,
+              382.675,
+              8972
+            ],
+            [
+              34.148019,
+              81.432,
+              8852
+            ]
+          ],
+          "after": [
+            [
+              163.58566,
+              352.379,
+              8804
+            ],
+            [
+              101.337135,
+              189.777,
+              9008
+            ],
+            [
+              76.142247,
+              192.393,
+              8248
+            ],
+            [
+              254.436026,
+              626.198,
+              9052
+            ],
+            [
+              102.397453,
+              201.602,
+              9140
+            ],
+            [
+              53.410046,
+              103.039,
+              9044
+            ]
+          ],
+          "files": 28,
+          "findings": 0,
+          "stdout_sha256": "7c2aee22cb6acf6014e05fee8da9f5e30aa76480337f2dc982e365d993644b71",
+          "exit": 0,
+          "before_profile": {
+            "format_version": 1,
+            "total_ns": 61308844,
+            "stages_ns": {
+              "discovery": 243040,
+              "parsing": 101600147,
+              "repository_matching": 1744,
+              "scoring_and_token_collection": 23515837,
+              "source_reading": 1485578
+            }
+          },
+          "after_profile": {
+            "format_version": 1,
+            "total_ns": 41416526,
+            "stages_ns": {
+              "discovery": 201786,
+              "parsing": 77128110,
+              "repository_matching": 1056,
+              "scoring_and_token_collection": 27669257,
+              "source_reading": 1864362
+            }
+          }
+        },
+        "compare": {
+          "command": [
+            "lint-gate",
+            "compare",
+            "--root",
+            ".",
+            "--base-root",
+            ".",
+            "--explain"
+          ],
+          "before": [
+            [
+              72.164384,
+              111.426,
+              9108
+            ],
+            [
+              164.390657,
+              172.351,
+              9216
+            ],
+            [
+              46.104673,
+              83.918,
+              9296
+            ],
+            [
+              91.666446,
+              161.104,
+              9316
+            ],
+            [
+              62.630028,
+              141.46,
+              8676
+            ],
+            [
+              54.813332,
+              115.663,
+              9420
+            ]
+          ],
+          "after": [
+            [
+              76.036432,
+              170.872,
+              9384
+            ],
+            [
+              60.453773,
+              116.359,
+              9368
+            ],
+            [
+              62.9918,
+              152.73,
+              9360
+            ],
+            [
+              55.997698,
+              151.58,
+              9476
+            ],
+            [
+              71.085022,
+              125.202,
+              9656
+            ],
+            [
+              35.867568,
+              65.942,
+              9240
+            ]
+          ],
+          "files": 28,
+          "findings": 0,
+          "stdout_sha256": "e1fb49436283a8957fe060b56781e45dde777569a471d400dceec97d452ae549",
+          "exit": 0,
+          "before_profile": {
+            "format_version": 1,
+            "total_ns": 53963773,
+            "stages_ns": {
+              "discovery": 485242,
+              "parsing": 78297270,
+              "repository_matching": 3947,
+              "scoring_and_token_collection": 17761775,
+              "source_reading": 1208667
+            }
+          },
+          "after_profile": {
+            "format_version": 1,
+            "total_ns": 85098480,
+            "stages_ns": {
+              "discovery": 599091,
+              "parsing": 125183246,
+              "repository_matching": 2837,
+              "scoring_and_token_collection": 40666298,
+              "source_reading": 2534168
+            }
+          }
+        }
+      },
+      "product-tree": {
+        "tree": "8575e620dbd058150c2ea9da1d57d610cf1acabb",
+        "policy_sha256": "bf39d9265e5b6e005c1dcb689a235602b449a930101e0fe76bc8877fa0c90d40",
+        "startup": {
+          "command": [
+            "lint-gate",
+            "--version"
+          ],
+          "before": [
+            [
+              4.931417,
+              0.962,
+              3720
+            ],
+            [
+              3.74131,
+              1.609,
+              3720
+            ],
+            [
+              2.978771,
+              2.835,
+              4220
+            ],
+            [
+              4.061947,
+              2.198,
+              3920
+            ],
+            [
+              4.741693,
+              4.488,
+              4248
+            ],
+            [
+              2.057309,
+              1.947,
+              3944
+            ]
+          ],
+          "after": [
+            [
+              8.077554,
+              2.974,
+              4168
+            ],
+            [
+              2.524218,
+              2.203,
+              4088
+            ],
+            [
+              1.978752,
+              1.831,
+              4292
+            ],
+            [
+              2.248001,
+              2.13,
+              4088
+            ],
+            [
+              3.300027,
+              2.978,
+              3952
+            ],
+            [
+              2.646931,
+              2.446,
+              4056
+            ]
+          ]
+        },
+        "scan": {
+          "command": [
+            "lint-gate",
+            "scan",
+            "--root",
+            "."
+          ],
+          "before": [
+            [
+              1084.329347,
+              2947.627,
+              30960
+            ],
+            [
+              1319.384662,
+              3241.625,
+              30772
+            ],
+            [
+              2015.791094,
+              3354.408,
+              30972
+            ],
+            [
+              1358.245696,
+              2753.038,
+              31024
+            ],
+            [
+              842.280821,
+              2149.709,
+              30976
+            ],
+            [
+              709.512041,
+              2249.045,
+              30924
+            ]
+          ],
+          "after": [
+            [
+              527.539133,
+              1865.159,
+              28048
+            ],
+            [
+              582.844999,
+              2176.956,
+              28132
+            ],
+            [
+              1275.052,
+              3689.918,
+              27476
+            ],
+            [
+              722.079214,
+              2666.072,
+              28368
+            ],
+            [
+              834.275731,
+              2871.936,
+              26596
+            ],
+            [
+              735.413827,
+              2632.177,
+              28176
+            ]
+          ],
+          "files": 579,
+          "findings": 0,
+          "stdout_sha256": "b7a98482ad2aa4c933f0fc3e2d6c12d57715700a723b45e415bed7759d2c5d67",
+          "exit": 0,
+          "before_profile": {
+            "format_version": 1,
+            "total_ns": 1875118448,
+            "stages_ns": {
+              "discovery": 7184669,
+              "parsing": 1463602241,
+              "repository_matching": 2298,
+              "scoring_and_token_collection": 1699176771,
+              "source_reading": 97852424
+            }
+          },
+          "after_profile": {
+            "format_version": 1,
+            "total_ns": 608496950,
+            "stages_ns": {
+              "discovery": 5151258,
+              "parsing": 1036277157,
+              "repository_matching": 1421,
+              "scoring_and_token_collection": 1086458433,
+              "source_reading": 47918455
+            }
+          }
+        },
+        "compare": {
+          "command": [
+            "lint-gate",
+            "compare",
+            "--root",
+            ".",
+            "--base-root",
+            ".",
+            "--explain"
+          ],
+          "before": [
+            [
+              2483.604945,
+              4698.873,
+              46456
+            ],
+            [
+              2434.39125,
+              3930.33,
+              46172
+            ],
+            [
+              1969.245452,
+              3541.378,
+              46320
+            ],
+            [
+              1622.903482,
+              3643.083,
+              46060
+            ],
+            [
+              2594.406939,
+              5788.432,
+              46112
+            ],
+            [
+              2054.087015,
+              3865.718,
+              46336
+            ]
+          ],
+          "after": [
+            [
+              1528.228432,
+              5186.191,
+              40520
+            ],
+            [
+              1253.755697,
+              3430.242,
+              41872
+            ],
+            [
+              896.817942,
+              3011.489,
+              39520
+            ],
+            [
+              1463.666784,
+              4325.792,
+              45068
+            ],
+            [
+              1459.212141,
+              3887.855,
+              41296
+            ],
+            [
+              925.096805,
+              3188.006,
+              39836
+            ]
+          ],
+          "files": 579,
+          "findings": 0,
+          "stdout_sha256": "a13eb0a75e0953235127c4fa5c8fdadfda1219442f11a77783c89c71b9ce0b9a",
+          "exit": 0,
+          "before_profile": {
+            "format_version": 1,
+            "total_ns": 2497435448,
+            "stages_ns": {
+              "discovery": 8410948,
+              "parsing": 1761710844,
+              "repository_matching": 288460,
+              "scoring_and_token_collection": 2224855811,
+              "source_reading": 73952848
+            }
+          },
+          "after_profile": {
+            "format_version": 1,
+            "total_ns": 763698332,
+            "stages_ns": {
+              "discovery": 5376438,
+              "parsing": 1140146164,
+              "repository_matching": 16161,
+              "scoring_and_token_collection": 1340338435,
+              "source_reading": 40618556
+            }
+          }
+        }
+      }
+    },
+    {
+      "host": "Linux-6.18.64-x86_64-with-glibc2.41",
+      "cpu_count": 9,
+      "load_before": [
+        7.4560546875,
+        7.72216796875,
+        7.23974609375
+      ],
+      "sha256": {
+        "before": "132765233624d7b697c96c73a7afc34fb7f24950a4eeab2b2c29746aef4df71b",
+        "after": "5d9f0cf8109f1b12e328184194d44b3d2ce2820cdb5f54898553725b83ee0dd6"
+      },
+      "samples": [
+        "wall_ms",
+        "cpu_ms",
+        "max_rss_kib"
+      ],
+      "warm_repeats": 5,
+      "lint-gate": {
+        "tree": "e0e17e180a8ed860f2d0a15293c363d5c8d40740",
+        "policy_sha256": "c7874b633fabffea7e3d2b99a9ca1faf44d1fe988acd4e75a98f9e999f4c24bf",
+        "startup": {
+          "command": [
+            "lint-gate",
+            "--version"
+          ],
+          "before": [
+            [
+              14.552272,
+              11.843,
+              4052
+            ],
+            [
+              15.279563,
+              7.079,
+              3936
+            ],
+            [
+              17.759189,
+              15.057,
+              3956
+            ],
+            [
+              11.671367,
+              10.711,
+              4104
+            ],
+            [
+              5.497492,
+              5.104,
+              4112
+            ],
+            [
+              11.630563,
+              4.517,
+              3912
+            ]
+          ],
+          "after": [
+            [
+              4.883514,
+              4.685,
+              3908
+            ],
+            [
+              7.414252,
+              6.32,
+              4104
+            ],
+            [
+              31.713883,
+              15.302,
+              4012
+            ],
+            [
+              14.801691,
+              13.713,
+              4100
+            ],
+            [
+              3.924592,
+              3.762,
+              3892
+            ],
+            [
+              12.063529,
+              7.978,
+              3976
+            ]
+          ]
+        },
+        "scan": {
+          "command": [
+            "lint-gate",
+            "scan",
+            "--root",
+            "."
+          ],
+          "before": [
+            [
+              173.09025,
+              464.709,
+              15508
+            ],
+            [
+              433.364854,
+              1228.094,
+              14928
+            ],
+            [
+              309.208248,
+              815.139,
+              14916
+            ],
+            [
+              191.847583,
+              533.71,
+              14920
+            ],
+            [
+              141.403256,
+              351.257,
+              15188
+            ],
+            [
+              289.842163,
+              714.185,
+              15044
+            ]
+          ],
+          "after": [
+            [
+              268.89998,
+              679.063,
+              14272
+            ],
+            [
+              513.204555,
+              890.457,
+              14356
+            ],
+            [
+              536.24088,
+              1093.434,
+              14392
+            ],
+            [
+              230.732374,
+              393.597,
+              14564
+            ],
+            [
+              185.003619,
+              460.324,
+              14392
+            ],
+            [
+              255.65496,
+              699.903,
+              14352
+            ]
+          ],
+          "files": 34,
+          "findings": 0,
+          "stdout_sha256": "c4b39dd20d3c4636bc2376271bdf4418a65139d7c6a495add749f8d19bbde7f8",
+          "exit": 0,
+          "before_profile": {
+            "format_version": 1,
+            "total_ns": 233218884,
+            "stages_ns": {
+              "discovery": 4539601,
+              "parsing": 394407878,
+              "repository_matching": 1542,
+              "scoring_and_token_collection": 251887117,
+              "source_reading": 8534658
+            }
+          },
+          "after_profile": {
+            "format_version": 1,
+            "total_ns": 276641829,
+            "stages_ns": {
+              "discovery": 37462072,
+              "parsing": 378283555,
+              "repository_matching": 2359,
+              "scoring_and_token_collection": 266826147,
+              "source_reading": 16151684
+            }
+          }
+        },
+        "compare": {
+          "command": [
+            "lint-gate",
+            "compare",
+            "--root",
+            ".",
+            "--base-root",
+            ".",
+            "--explain"
+          ],
+          "before": [
+            [
+              238.916861,
+              626.785,
+              15640
+            ],
+            [
+              267.647393,
+              610.112,
+              16128
+            ],
+            [
+              210.342365,
+              587.966,
+              15512
+            ],
+            [
+              186.340924,
+              403.076,
+              16744
+            ],
+            [
+              367.836317,
+              773.169,
+              16184
+            ],
+            [
+              195.807592,
+              453.719,
+              16544
+            ]
+          ],
+          "after": [
+            [
+              278.267864,
+              560.262,
+              15356
+            ],
+            [
+              272.774772,
+              544.063,
+              15356
+            ],
+            [
+              260.760001,
+              582.727,
+              15540
+            ],
+            [
+              744.801475,
+              1133.933,
+              15500
+            ],
+            [
+              570.15574,
+              819.902,
+              15768
+            ],
+            [
+              345.620127,
+              578.962,
+              15468
+            ]
+          ],
+          "files": 34,
+          "findings": 0,
+          "stdout_sha256": "eb814a53783b439eec68b4ea965f30ed627e7682e03c9075be92d49c32a68e84",
+          "exit": 0,
+          "before_profile": {
+            "format_version": 1,
+            "total_ns": 197705157,
+            "stages_ns": {
+              "discovery": 10522120,
+              "parsing": 265763801,
+              "repository_matching": 3345,
+              "scoring_and_token_collection": 150112992,
+              "source_reading": 6372218
+            }
+          },
+          "after_profile": {
+            "format_version": 1,
+            "total_ns": 540881855,
+            "stages_ns": {
+              "discovery": 6712658,
+              "parsing": 549606267,
+              "repository_matching": 3584,
+              "scoring_and_token_collection": 296087229,
+              "source_reading": 6781247
+            }
+          }
+        }
+      },
+      "load_after": [
+        8.189453125,
+        7.85205078125,
+        7.328125
+      ],
+      "rivet": {
+        "tree": "3c5858901fcbea73012bdc3b2e9fce16537aa7c1",
+        "policy_sha256": "1f793d238df94b4c6cf43d637b6556de89124792d5d35cc68c768696a013901e",
+        "startup": {
+          "command": [
+            "lint-gate",
+            "--version"
+          ],
+          "before": [
+            [
+              4.671898,
+              4.456,
+              4288
+            ],
+            [
+              2.690023,
+              2.578,
+              3976
+            ],
+            [
+              3.536658,
+              3.229,
+              4088
+            ],
+            [
+              2.836021,
+              2.607,
+              4236
+            ],
+            [
+              5.197678,
+              4.71,
+              4104
+            ],
+            [
+              3.229735,
+              2.881,
+              3788
+            ]
+          ],
+          "after": [
+            [
+              3.092998,
+              2.502,
+              3976
+            ],
+            [
+              2.697323,
+              2.515,
+              3972
+            ],
+            [
+              2.608565,
+              2.352,
+              3940
+            ],
+            [
+              3.518819,
+              3.264,
+              4048
+            ],
+            [
+              3.040262,
+              2.1,
+              4220
+            ],
+            [
+              4.163593,
+              3.968,
+              3940
+            ]
+          ]
+        },
+        "scan": {
+          "command": [
+            "lint-gate",
+            "scan",
+            "--root",
+            "."
+          ],
+          "before": [
+            [
+              242.127274,
+              597.406,
+              17808
+            ],
+            [
+              283.616079,
+              730.468,
+              18064
+            ],
+            [
+              135.736673,
+              424.641,
+              17620
+            ],
+            [
+              235.672518,
+              637.871,
+              17424
+            ],
+            [
+              182.203418,
+              608.528,
+              17624
+            ],
+            [
+              261.842409,
+              784.567,
+              18144
+            ]
+          ],
+          "after": [
+            [
+              300.170163,
+              528.801,
+              17896
+            ],
+            [
+              472.808047,
+              705.27,
+              17592
+            ],
+            [
+              386.593652,
+              621.492,
+              17904
+            ],
+            [
+              455.093517,
+              741.121,
+              17716
+            ],
+            [
+              376.152404,
+              577.68,
+              17792
+            ],
+            [
+              887.882092,
+              1283.788,
+              18048
+            ]
+          ],
+          "files": 66,
+          "findings": 0,
+          "stdout_sha256": "e02bf284313d63339838ce9bbd7309b360c6445670430e00a03816d6f4b79ca1",
+          "exit": 0,
+          "before_profile": {
+            "format_version": 1,
+            "total_ns": 258629766,
+            "stages_ns": {
+              "discovery": 1072527,
+              "parsing": 550649367,
+              "repository_matching": 1918,
+              "scoring_and_token_collection": 208099151,
+              "source_reading": 28713237
+            }
+          },
+          "after_profile": {
+            "format_version": 1,
+            "total_ns": 497903317,
+            "stages_ns": {
+              "discovery": 435590,
+              "parsing": 734080000,
+              "repository_matching": 2000,
+              "scoring_and_token_collection": 260232787,
+              "source_reading": 6330504
+            }
+          }
+        },
+        "compare": {
+          "command": [
+            "lint-gate",
+            "compare",
+            "--root",
+            ".",
+            "--base-root",
+            ".",
+            "--explain"
+          ],
+          "before": [
+            [
+              195.462448,
+              516.929,
+              19088
+            ],
+            [
+              308.341874,
+              749.186,
+              19424
+            ],
+            [
+              361.017514,
+              828.312,
+              18608
+            ],
+            [
+              157.265425,
+              470.169,
+              19144
+            ],
+            [
+              151.983466,
+              443.388,
+              19032
+            ],
+            [
+              327.854365,
+              799.8,
+              20072
+            ]
+          ],
+          "after": [
+            [
+              462.290728,
+              708.164,
+              19024
+            ],
+            [
+              316.611202,
+              534.615,
+              19408
+            ],
+            [
+              334.505589,
+              613.486,
+              19796
+            ],
+            [
+              319.099997,
+              540.993,
+              19576
+            ],
+            [
+              439.262221,
+              761.693,
+              19200
+            ],
+            [
+              349.97355,
+              749.224,
+              19232
+            ]
+          ],
+          "files": 66,
+          "findings": 0,
+          "stdout_sha256": "d25fe4eeec2a42371d98a7cc6fe22cbc0b083b79d9f5437c937792177af377f3",
+          "exit": 0,
+          "before_profile": {
+            "format_version": 1,
+            "total_ns": 471204087,
+            "stages_ns": {
+              "discovery": 17639442,
+              "parsing": 899455295,
+              "repository_matching": 2924,
+              "scoring_and_token_collection": 168160381,
+              "source_reading": 36440175
+            }
+          },
+          "after_profile": {
+            "format_version": 1,
+            "total_ns": 595018103,
+            "stages_ns": {
+              "discovery": 4421271,
+              "parsing": 684259351,
+              "repository_matching": 4794,
+              "scoring_and_token_collection": 264166424,
+              "source_reading": 24570046
+            }
+          }
+        }
+      },
+      "python-sample": {
+        "tree": "f831e00cc0b1245c3f6f1bfec6c02cc93e3e5c3b",
+        "policy_sha256": "1f793d238df94b4c6cf43d637b6556de89124792d5d35cc68c768696a013901e",
+        "startup": {
+          "command": [
+            "lint-gate",
+            "--version"
+          ],
+          "before": [
+            [
+              3.541061,
+              2.435,
+              4104
+            ],
+            [
+              2.372134,
+              2.262,
+              3848
+            ],
+            [
+              3.215014,
+              2.938,
+              4104
+            ],
+            [
+              5.723449,
+              5.603,
+              4056
+            ],
+            [
+              3.439597,
+              3.141,
+              3848
+            ],
+            [
+              6.910137,
+              3.775,
+              3948
+            ]
+          ],
+          "after": [
+            [
+              4.864917,
+              2.182,
+              4232
+            ],
+            [
+              2.772567,
+              2.323,
+              3788
+            ],
+            [
+              6.199113,
+              2.447,
+              3848
+            ],
+            [
+              5.564448,
+              5.319,
+              3912
+            ],
+            [
+              2.211197,
+              2.087,
+              3720
+            ],
+            [
+              1.621099,
+              1.423,
+              3888
+            ]
+          ]
+        },
+        "scan": {
+          "command": [
+            "lint-gate",
+            "scan",
+            "--root",
+            "."
+          ],
+          "before": [
+            [
+              26.108805,
+              77.063,
+              8784
+            ],
+            [
+              56.144531,
+              119.426,
+              9168
+            ],
+            [
+              53.184404,
+              133.237,
+              8952
+            ],
+            [
+              68.498303,
+              123.453,
+              8972
+            ],
+            [
+              60.048288,
+              104.899,
+              8836
+            ],
+            [
+              75.899965,
+              158.253,
+              9056
+            ]
+          ],
+          "after": [
+            [
+              42.594795,
+              76.624,
+              9076
+            ],
+            [
+              68.815727,
+              117.085,
+              8880
+            ],
+            [
+              69.669905,
+              132.164,
+              8400
+            ],
+            [
+              144.660828,
+              213.327,
+              8780
+            ],
+            [
+              44.774724,
+              64.077,
+              8820
+            ],
+            [
+              257.48343,
+              244.049,
+              8780
+            ]
+          ],
+          "files": 28,
+          "findings": 0,
+          "stdout_sha256": "7c2aee22cb6acf6014e05fee8da9f5e30aa76480337f2dc982e365d993644b71",
+          "exit": 0,
+          "before_profile": {
+            "format_version": 1,
+            "total_ns": 51655701,
+            "stages_ns": {
+              "discovery": 2728547,
+              "parsing": 104924985,
+              "repository_matching": 1006,
+              "scoring_and_token_collection": 31002300,
+              "source_reading": 1152339
+            }
+          },
+          "after_profile": {
+            "format_version": 1,
+            "total_ns": 40669126,
+            "stages_ns": {
+              "discovery": 3162913,
+              "parsing": 67631273,
+              "repository_matching": 1135,
+              "scoring_and_token_collection": 15442843,
+              "source_reading": 2308127
+            }
+          }
+        },
+        "compare": {
+          "command": [
+            "lint-gate",
+            "compare",
+            "--root",
+            ".",
+            "--base-root",
+            ".",
+            "--explain"
+          ],
+          "before": [
+            [
+              53.199397,
+              147.593,
+              9428
+            ],
+            [
+              74.880595,
+              150.519,
+              9748
+            ],
+            [
+              68.798759,
+              149.134,
+              9312
+            ],
+            [
+              75.35442,
+              113.982,
+              9608
+            ],
+            [
+              127.655903,
+              241.549,
+              9400
+            ],
+            [
+              80.806101,
+              144.559,
+              8804
+            ]
+          ],
+          "after": [
+            [
+              73.993914,
+              123.266,
+              9408
+            ],
+            [
+              121.401103,
+              179.444,
+              9188
+            ],
+            [
+              56.757416,
+              110.785,
+              9424
+            ],
+            [
+              156.133385,
+              236.809,
+              9164
+            ],
+            [
+              116.730858,
+              217.653,
+              9160
+            ],
+            [
+              181.793684,
+              236.159,
+              9336
+            ]
+          ],
+          "files": 28,
+          "findings": 0,
+          "stdout_sha256": "e1fb49436283a8957fe060b56781e45dde777569a471d400dceec97d452ae549",
+          "exit": 0,
+          "before_profile": {
+            "format_version": 1,
+            "total_ns": 45271760,
+            "stages_ns": {
+              "discovery": 1288055,
+              "parsing": 82467470,
+              "repository_matching": 2959,
+              "scoring_and_token_collection": 38837871,
+              "source_reading": 1496751
+            }
+          },
+          "after_profile": {
+            "format_version": 1,
+            "total_ns": 101469061,
+            "stages_ns": {
+              "discovery": 614825,
+              "parsing": 120276850,
+              "repository_matching": 6525,
+              "scoring_and_token_collection": 42937758,
+              "source_reading": 1215995
+            }
+          }
+        }
+      },
+      "product-tree": {
+        "tree": "8575e620dbd058150c2ea9da1d57d610cf1acabb",
+        "policy_sha256": "bf39d9265e5b6e005c1dcb689a235602b449a930101e0fe76bc8877fa0c90d40",
+        "startup": {
+          "command": [
+            "lint-gate",
+            "--version"
+          ],
+          "before": [
+            [
+              17.453342,
+              12.447,
+              4104
+            ],
+            [
+              4.654867,
+              4.388,
+              4088
+            ],
+            [
+              23.063971,
+              20.0,
+              4068
+            ],
+            [
+              10.047372,
+              9.185,
+              4220
+            ],
+            [
+              70.253783,
+              57.107,
+              3844
+            ],
+            [
+              2.591894,
+              2.424,
+              3892
+            ]
+          ],
+          "after": [
+            [
+              2.390001,
+              2.179,
+              3660
+            ],
+            [
+              7.908591,
+              7.455,
+              3976
+            ],
+            [
+              4.694177,
+              4.519,
+              4152
+            ],
+            [
+              7.989184,
+              7.588,
+              4104
+            ],
+            [
+              4.482181,
+              4.325,
+              3912
+            ],
+            [
+              5.135284,
+              1.246,
+              4056
+            ]
+          ]
+        },
+        "scan": {
+          "command": [
+            "lint-gate",
+            "scan",
+            "--root",
+            "."
+          ],
+          "before": [
+            [
+              782.270012,
+              2719.309,
+              26884
+            ],
+            [
+              784.392428,
+              2526.55,
+              27596
+            ],
+            [
+              841.269998,
+              2719.989,
+              27828
+            ],
+            [
+              820.322214,
+              2752.034,
+              27216
+            ],
+            [
+              1292.216975,
+              3881.336,
+              28468
+            ],
+            [
+              1615.407849,
+              5473.731,
+              28240
+            ]
+          ],
+          "after": [
+            [
+              2056.558612,
+              4641.32,
+              30964
+            ],
+            [
+              2057.815092,
+              4341.951,
+              30860
+            ],
+            [
+              2491.7338,
+              3911.135,
+              30900
+            ],
+            [
+              2323.807051,
+              4836.233,
+              30856
+            ],
+            [
+              3038.436036,
+              6136.125,
+              31048
+            ],
+            [
+              3483.58727,
+              6175.721,
+              30864
+            ]
+          ],
+          "files": 579,
+          "findings": 0,
+          "stdout_sha256": "b7a98482ad2aa4c933f0fc3e2d6c12d57715700a723b45e415bed7759d2c5d67",
+          "exit": 0,
+          "before_profile": {
+            "format_version": 1,
+            "total_ns": 1371047536,
+            "stages_ns": {
+              "discovery": 34928610,
+              "parsing": 2178047620,
+              "repository_matching": 1875,
+              "scoring_and_token_collection": 2297640852,
+              "source_reading": 98510531
+            }
+          },
+          "after_profile": {
+            "format_version": 1,
+            "total_ns": 2933390835,
+            "stages_ns": {
+              "discovery": 17960700,
+              "parsing": 3222773593,
+              "repository_matching": 2215,
+              "scoring_and_token_collection": 3291807710,
+              "source_reading": 193142344
+            }
+          }
+        },
+        "compare": {
+          "command": [
+            "lint-gate",
+            "compare",
+            "--root",
+            ".",
+            "--base-root",
+            ".",
+            "--explain"
+          ],
+          "before": [
+            [
+              2069.8099,
+              6460.757,
+              43876
+            ],
+            [
+              1811.710985,
+              5308.271,
+              40880
+            ],
+            [
+              1695.254393,
+              4480.35,
+              39504
+            ],
+            [
+              2174.524458,
+              5946.46,
+              41140
+            ],
+            [
+              1630.081613,
+              5050.027,
+              40304
+            ],
+            [
+              2624.86105,
+              7265.485,
+              41768
+            ]
+          ],
+          "after": [
+            [
+              1563.474451,
+              4144.638,
+              46452
+            ],
+            [
+              2997.21771,
+              5479.149,
+              46248
+            ],
+            [
+              1638.003828,
+              3544.756,
+              45708
+            ],
+            [
+              2807.512498,
+              5863.319,
+              46308
+            ],
+            [
+              4961.541825,
+              10063.681,
+              46436
+            ],
+            [
+              4288.315722,
+              8333.576,
+              46204
+            ]
+          ],
+          "files": 579,
+          "findings": 0,
+          "stdout_sha256": "a13eb0a75e0953235127c4fa5c8fdadfda1219442f11a77783c89c71b9ce0b9a",
+          "exit": 0,
+          "before_profile": {
+            "format_version": 1,
+            "total_ns": 2573379573,
+            "stages_ns": {
+              "discovery": 24872819,
+              "parsing": 4058083467,
+              "repository_matching": 23005,
+              "scoring_and_token_collection": 3912606486,
+              "source_reading": 162611583
+            }
+          },
+          "after_profile": {
+            "format_version": 1,
+            "total_ns": 3122131212,
+            "stages_ns": {
+              "discovery": 15178062,
+              "parsing": 3182397760,
+              "repository_matching": 3789,
+              "scoring_and_token_collection": 2996729211,
+              "source_reading": 177700574
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -56,7 +56,7 @@ pub(super) fn evaluate(policy: Policy, value: Value, report: &mut Report) -> Res
     Ok(())
 }
 
-fn validate_policy(policy: &Policy) -> Result<(), String> {
+pub(super) fn validate_policy(policy: &Policy) -> Result<(), String> {
     if policy.scenarios.is_empty() {
         return Err("no HTTP scenarios declared".into());
     }
@@ -101,12 +101,12 @@ fn compare(expected: &Scenario, response: &Response, report: &mut Report) {
             expected.discriminator
         ));
     }
-    if let Some(status) = response.body.get("status") {
-        if !schema_equal(status, &Value::from(response.status)) {
-            report
-                .failures
-                .push(format!("{prefix}: $.status disagrees with HTTP status"));
-        }
+    if let Some(status) = response.body.get("status")
+        && !schema_equal(status, &Value::from(response.status))
+    {
+        report
+            .failures
+            .push(format!("{prefix}: $.status disagrees with HTTP status"));
     }
     let mut fields = Vec::new();
     expected.schema.check(&response.body, "$", &mut fields);

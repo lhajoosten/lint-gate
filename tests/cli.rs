@@ -923,3 +923,61 @@ fn explanations_group_decisions_without_changing_scores() {
     }
     assert_eq!(explained, scan(&[]));
 }
+
+#[test]
+fn text_keeps_each_python_rule_at_its_reported_location() {
+    let tools = common::without_python();
+    let tree = tempfile::tempdir().unwrap();
+    let root = tree.path();
+    fs::write(
+        root.join(".lint-action.json"),
+        json!({
+            "mode":"strict", "limits":{}, "empty_handler":true,
+            "callable_line_limits":{"python":1}, "parameter_limits":{"python":1},
+            "nesting_limits":{"python":1},
+            "severities":{"empty-handler":"error"}
+        })
+        .to_string(),
+    )
+    .unwrap();
+    fs::write(
+        root.join("service.py"),
+        "def update(source, target):\n    if source:\n        if target:\n            try:\n                target.write(source)\n            except Exception:\n                pass\n",
+    ).unwrap();
+    let run = |format| {
+        let output = common::command(&tools)
+            .current_dir(root)
+            .args(["scan", "--format", format])
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(1), "{output:?}");
+        assert!(output.stderr.is_empty());
+        output.stdout
+    };
+    let report: Value = serde_json::from_slice(&run("json")).unwrap();
+    let text = String::from_utf8(run("text")).unwrap();
+    for rule in [
+        "empty-handler",
+        "parameter-count",
+        "nesting-depth",
+        "callable-lines",
+    ] {
+        let finding = report["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|f| f["rule"] == rule)
+            .unwrap_or_else(|| panic!("{rule}: {report}"));
+        assert_eq!(finding["path"], "service.py");
+        assert_eq!(finding["status"], "blocking");
+        let start = &finding["range"]["start"];
+        let location = format!(
+            "service.py:{}:{}: blocking {rule}:",
+            start["line"], start["column"]
+        );
+        assert!(
+            text.lines().any(|line| line.starts_with(&location)),
+            "{location}: {text}"
+        );
+    }
+}

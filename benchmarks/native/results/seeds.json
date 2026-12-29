@@ -1,0 +1,2036 @@
+{
+  "columns": [
+    "exit",
+    "wall_ms",
+    "cpu_ms",
+    "max_rss_kib"
+  ],
+  "before": "36c716a2a31c64546b7cf60816e3c7ddf8048b982dede6e8dc7810c353d3edcc",
+  "after": "b246fcaa15ff3d352c43a5021077bddd01243cdcd992c914e551f091e27a4772",
+  "worker": "9b14bd6f9fc904700cc9b193cfabebae4c3b792f728be5041898d2f68c3d1f6e",
+  "native-python-healthy": {
+    "base": "f77d50eaafed1184d8446e59b635ca71036612ce",
+    "head": "f77d50eaafed1184d8446e59b635ca71036612ce",
+    "load_before": [
+      8.92138671875,
+      7.2568359375,
+      8.71826171875
+    ],
+    "before_input_sha256": "60ba6376d4527f2ca1cbedae514ebaffba4fe25cabf0d4b1435423f4d6095789",
+    "after_input_sha256": "60ba6376d4527f2ca1cbedae514ebaffba4fe25cabf0d4b1435423f4d6095789",
+    "job_ms": [
+      {
+        "import-linter": 4362,
+        "ruff": 101,
+        "ty": 271
+      },
+      {
+        "import-linter": 2674,
+        "ruff": 328,
+        "ty": 150
+      },
+      {
+        "import-linter": 3166,
+        "ruff": 155,
+        "ty": 197
+      },
+      {
+        "import-linter": 8573,
+        "ruff": 222,
+        "ty": 268
+      }
+    ],
+    "labels": {
+      "native": 0,
+      "native_observations": [],
+      "existing": 0,
+      "combined": 0,
+      "false_positives": 0,
+      "expected": []
+    },
+    "stages": {
+      "format_version": 1,
+      "total_ns": 342993756,
+      "stages_ns": {
+        "committed_comparison": 25242853,
+        "discovery": 194096,
+        "evidence_verification": 241700,
+        "inventory_commits": 25004373,
+        "materialize_commits": 21048840,
+        "parsing": 1163836,
+        "repository_matching": 1206,
+        "scoring_and_token_collection": 1761807,
+        "source_reading": 63191,
+        "trusted_plan": 285401595
+      }
+    },
+    "samples": {
+      "existing": [
+        [
+          0,
+          11.851481,
+          10.111,
+          5832
+        ],
+        [
+          0,
+          34.010001,
+          17.949,
+          5968
+        ],
+        [
+          0,
+          34.600753,
+          23.439,
+          5836
+        ],
+        [
+          0,
+          52.75505,
+          31.609,
+          5880
+        ]
+      ],
+      "plan": [
+        [
+          0,
+          71.784538,
+          68.244,
+          6776
+        ],
+        [
+          0,
+          109.182215,
+          84.88,
+          6656
+        ],
+        [
+          0,
+          150.572419,
+          118.058,
+          6864
+        ],
+        [
+          0,
+          184.414338,
+          133.945,
+          6724
+        ]
+      ],
+      "native": [
+        [
+          0,
+          5003.525673,
+          5115.206,
+          28344
+        ],
+        [
+          0,
+          3192.913166,
+          3413.303,
+          28304
+        ],
+        [
+          0,
+          4529.811956,
+          4579.849,
+          28572
+        ],
+        [
+          0,
+          9353.123354,
+          8169.698,
+          28508
+        ]
+      ],
+      "test_signature": [
+        [
+          0,
+          146.353581,
+          102.871,
+          4480
+        ],
+        [
+          0,
+          50.485632,
+          45.777,
+          4480
+        ],
+        [
+          0,
+          51.003953,
+          31.608,
+          4480
+        ],
+        [
+          0,
+          13.897994,
+          13.746,
+          4480
+        ]
+      ],
+      "verify": [
+        [
+          0,
+          226.927426,
+          164.652,
+          7352
+        ],
+        [
+          0,
+          292.256789,
+          201.763,
+          7580
+        ],
+        [
+          0,
+          407.022167,
+          258.054,
+          7140
+        ],
+        [
+          0,
+          316.638772,
+          236.582,
+          7372
+        ]
+      ],
+      "combined_wall_ms": [
+        5678.066776,
+        3680.828055,
+        5237.288675,
+        9924.091091
+      ],
+      "combined_cpu_ms": [
+        5642.217999999999,
+        3788.412000000002,
+        5058.558999999999,
+        8609.600999999999
+      ],
+      "combined_peak_command_kib": [
+        28344,
+        28304,
+        28572,
+        28508
+      ]
+    },
+    "load_after": [
+      9.44140625,
+      7.51171875,
+      8.7548828125
+    ]
+  },
+  "native-python-violations": {
+    "base": "f77d50eaafed1184d8446e59b635ca71036612ce",
+    "head": "a69b70ceda010da5e4aab2dd9840872200bb91e7",
+    "load_before": [
+      9.44140625,
+      7.51171875,
+      8.7548828125
+    ],
+    "before_input_sha256": "60ba6376d4527f2ca1cbedae514ebaffba4fe25cabf0d4b1435423f4d6095789",
+    "after_input_sha256": "2494c063e9b328555f712d50a0fe24a09c2e2f03231bfe75d2e541fafebf7033",
+    "job_ms": [
+      {
+        "import-linter": 5646,
+        "ruff": 301,
+        "ty": 310
+      },
+      {
+        "import-linter": 5209,
+        "ruff": 139,
+        "ty": 214
+      },
+      {
+        "import-linter": 2593,
+        "ruff": 205,
+        "ty": 55
+      },
+      {
+        "import-linter": 1894,
+        "ruff": 153,
+        "ty": 120
+      }
+    ],
+    "labels": {
+      "native": 4,
+      "native_observations": [
+        [
+          "import-linter",
+          "Only adapters import OS",
+          "src/orders/model/data.py"
+        ],
+        [
+          "import-linter",
+          "Only adapters import OS",
+          "src/orders/service/data.py"
+        ],
+        [
+          "import-linter",
+          "Respect layers",
+          "src/orders/model/data.py"
+        ],
+        [
+          "import-linter",
+          "Respect layers",
+          "src/orders/service/data.py"
+        ]
+      ],
+      "existing": 0,
+      "combined": 4,
+      "false_positives": 0,
+      "expected": [
+        [
+          "import-linter",
+          "Only adapters import OS",
+          "src/orders/model/data.py"
+        ],
+        [
+          "import-linter",
+          "Only adapters import OS",
+          "src/orders/service/data.py"
+        ],
+        [
+          "import-linter",
+          "Respect layers",
+          "src/orders/model/data.py"
+        ],
+        [
+          "import-linter",
+          "Respect layers",
+          "src/orders/service/data.py"
+        ]
+      ]
+    },
+    "stages": {
+      "format_version": 1,
+      "total_ns": 83967780,
+      "stages_ns": {
+        "committed_comparison": 32755990,
+        "discovery": 198212,
+        "evidence_verification": 326696,
+        "inventory_commits": 11682106,
+        "materialize_commits": 30784832,
+        "parsing": 151713,
+        "repository_matching": 2250,
+        "scoring_and_token_collection": 29957,
+        "source_reading": 1209629,
+        "trusted_plan": 47434528
+      }
+    },
+    "samples": {
+      "existing": [
+        [
+          0,
+          14.706701,
+          12.752,
+          5948
+        ],
+        [
+          0,
+          55.89463,
+          46.291,
+          5980
+        ],
+        [
+          0,
+          18.317809,
+          10.069,
+          5932
+        ],
+        [
+          0,
+          16.537379,
+          15.043,
+          5816
+        ]
+      ],
+      "plan": [
+        [
+          0,
+          86.968764,
+          69.126,
+          6716
+        ],
+        [
+          0,
+          277.293488,
+          181.633,
+          6780
+        ],
+        [
+          0,
+          115.579811,
+          98.245,
+          6724
+        ],
+        [
+          0,
+          99.66726,
+          89.835,
+          6812
+        ]
+      ],
+      "native": [
+        [
+          0,
+          6337.990068,
+          5054.753,
+          28252
+        ],
+        [
+          0,
+          6122.95471,
+          5242.241,
+          27992
+        ],
+        [
+          0,
+          3164.309837,
+          3369.495,
+          28380
+        ],
+        [
+          0,
+          2346.901168,
+          2643.398,
+          28084
+        ]
+      ],
+      "test_signature": [
+        [
+          0,
+          31.572759,
+          22.313,
+          4480
+        ],
+        [
+          0,
+          28.179871,
+          24.654,
+          4480
+        ],
+        [
+          0,
+          24.348566,
+          20.36,
+          4480
+        ],
+        [
+          0,
+          33.042912,
+          30.855,
+          4480
+        ]
+      ],
+      "verify": [
+        [
+          1,
+          763.593629,
+          502.888,
+          7420
+        ],
+        [
+          1,
+          160.134221,
+          122.714,
+          7328
+        ],
+        [
+          1,
+          107.539594,
+          88.933,
+          7384
+        ],
+        [
+          1,
+          94.443226,
+          84.988,
+          7348
+        ]
+      ],
+      "combined_wall_ms": [
+        7496.150598,
+        6692.707061,
+        3450.674834,
+        2592.765224
+      ],
+      "combined_cpu_ms": [
+        5870.638000000003,
+        5648.835000000003,
+        3608.4950000000026,
+        2869.541999999994
+      ],
+      "combined_peak_command_kib": [
+        28252,
+        27992,
+        28380,
+        28084
+      ]
+    },
+    "load_after": [
+      11.3095703125,
+      8.1015625,
+      8.92431640625
+    ]
+  },
+  "native-protected-healthy": {
+    "base": "0e9248f57b1d339b2a82be933359d03380c8af2d",
+    "head": "0e9248f57b1d339b2a82be933359d03380c8af2d",
+    "load_before": [
+      11.3095703125,
+      8.1015625,
+      8.92431640625
+    ],
+    "before_input_sha256": "11c0dc304f4994c80c937d6cb70b8397cbb7a1bb5ff45f26822c1a3f931ba126",
+    "after_input_sha256": "11c0dc304f4994c80c937d6cb70b8397cbb7a1bb5ff45f26822c1a3f931ba126",
+    "job_ms": [
+      {
+        "import-linter": 2791,
+        "ty": 239
+      },
+      {
+        "import-linter": 2859,
+        "ty": 281
+      },
+      {
+        "import-linter": 1805,
+        "ty": 316
+      },
+      {
+        "import-linter": 2222,
+        "ty": 78
+      }
+    ],
+    "labels": {
+      "native": 0,
+      "native_observations": [],
+      "existing": 0,
+      "combined": 0,
+      "false_positives": 0,
+      "expected": []
+    },
+    "stages": {
+      "format_version": 1,
+      "total_ns": 120180389,
+      "stages_ns": {
+        "committed_comparison": 23105541,
+        "discovery": 272679,
+        "evidence_verification": 2454207,
+        "inventory_commits": 34710988,
+        "materialize_commits": 10745483,
+        "parsing": 6717299,
+        "repository_matching": 2627,
+        "scoring_and_token_collection": 34681,
+        "source_reading": 249836,
+        "trusted_plan": 92757023
+      }
+    },
+    "samples": {
+      "existing": [
+        [
+          0,
+          28.785355,
+          14.461,
+          5940
+        ],
+        [
+          0,
+          16.898498,
+          16.348,
+          5884
+        ],
+        [
+          0,
+          58.106366,
+          55.066,
+          5680
+        ],
+        [
+          0,
+          19.309734,
+          19.133,
+          5812
+        ]
+      ],
+      "plan": [
+        [
+          0,
+          95.170781,
+          84.017,
+          6656
+        ],
+        [
+          0,
+          133.3703,
+          123.219,
+          6556
+        ],
+        [
+          0,
+          140.331377,
+          112.19,
+          6544
+        ],
+        [
+          0,
+          156.286961,
+          131.719,
+          6652
+        ]
+      ],
+      "native": [
+        [
+          0,
+          3937.809431,
+          3960.034,
+          28244
+        ],
+        [
+          0,
+          3696.184383,
+          3823.897,
+          28300
+        ],
+        [
+          0,
+          2858.522219,
+          3063.541,
+          28300
+        ],
+        [
+          0,
+          2669.974637,
+          2539.289,
+          28308
+        ]
+      ],
+      "test_signature": [
+        [
+          0,
+          38.501092,
+          34.585,
+          4480
+        ],
+        [
+          0,
+          27.870254,
+          27.004,
+          4480
+        ],
+        [
+          0,
+          43.563339,
+          29.39,
+          4480
+        ],
+        [
+          0,
+          46.518444,
+          42.651,
+          4480
+        ]
+      ],
+      "verify": [
+        [
+          0,
+          138.885325,
+          114.216,
+          7248
+        ],
+        [
+          0,
+          166.393717,
+          137.367,
+          7572
+        ],
+        [
+          0,
+          196.224849,
+          177.068,
+          7460
+        ],
+        [
+          0,
+          223.165506,
+          197.685,
+          7712
+        ]
+      ],
+      "combined_wall_ms": [
+        4242.008062,
+        4055.700293,
+        3263.115391,
+        3459.896933
+      ],
+      "combined_cpu_ms": [
+        4225.014999999999,
+        4134.739999999998,
+        3405.4479999999894,
+        3280.1489999999976
+      ],
+      "combined_peak_command_kib": [
+        28244,
+        28300,
+        28300,
+        28308
+      ]
+    },
+    "load_after": [
+      10.513671875,
+      8.08056640625,
+      8.90380859375
+    ]
+  },
+  "native-protected-violations": {
+    "base": "0e9248f57b1d339b2a82be933359d03380c8af2d",
+    "head": "d3a0d6e833335d1dcdc5b428ddaa8300aff6e2dc",
+    "load_before": [
+      10.513671875,
+      8.08056640625,
+      8.90380859375
+    ],
+    "before_input_sha256": "11c0dc304f4994c80c937d6cb70b8397cbb7a1bb5ff45f26822c1a3f931ba126",
+    "after_input_sha256": "d3520716a0d389efc7910e26063cbedf9909941eae6fba5e9f588fe139c21ace",
+    "job_ms": [
+      {
+        "import-linter": 778,
+        "ty": 94
+      },
+      {
+        "import-linter": 2540,
+        "ty": 125
+      },
+      {
+        "import-linter": 3876,
+        "ty": 172
+      },
+      {
+        "import-linter": 3438,
+        "ty": 176
+      }
+    ],
+    "labels": {
+      "native": 2,
+      "native_observations": [
+        [
+          "import-linter",
+          "Only model",
+          "src/orders/data.py"
+        ],
+        [
+          "import-linter",
+          "Only model",
+          "src/orders/shared/data.py"
+        ]
+      ],
+      "existing": 0,
+      "combined": 2,
+      "false_positives": 0,
+      "expected": [
+        [
+          "import-linter",
+          "Only model",
+          "src/orders/data.py"
+        ],
+        [
+          "import-linter",
+          "Only model",
+          "src/orders/shared/data.py"
+        ]
+      ]
+    },
+    "stages": {
+      "format_version": 1,
+      "total_ns": 90698404,
+      "stages_ns": {
+        "committed_comparison": 18917372,
+        "discovery": 189400,
+        "evidence_verification": 2905336,
+        "inventory_commits": 11346081,
+        "materialize_commits": 11054895,
+        "parsing": 169318,
+        "repository_matching": 3308,
+        "scoring_and_token_collection": 35453,
+        "source_reading": 84198,
+        "trusted_plan": 67924091
+      }
+    },
+    "samples": {
+      "existing": [
+        [
+          0,
+          12.359911,
+          11.723,
+          5884
+        ],
+        [
+          0,
+          9.904092,
+          4.934,
+          5776
+        ],
+        [
+          0,
+          6.403425,
+          6.109,
+          5904
+        ],
+        [
+          0,
+          5.867279,
+          3.652,
+          5924
+        ]
+      ],
+      "plan": [
+        [
+          0,
+          184.864186,
+          142.956,
+          6848
+        ],
+        [
+          0,
+          95.40606,
+          81.498,
+          6680
+        ],
+        [
+          0,
+          104.84787,
+          66.718,
+          6612
+        ],
+        [
+          0,
+          148.933041,
+          144.086,
+          6868
+        ]
+      ],
+      "native": [
+        [
+          0,
+          1054.24237,
+          1118.904,
+          28296
+        ],
+        [
+          0,
+          3729.589,
+          3712.482,
+          27744
+        ],
+        [
+          0,
+          4523.142077,
+          4574.284,
+          28088
+        ],
+        [
+          0,
+          4302.047626,
+          4218.462,
+          28116
+        ]
+      ],
+      "test_signature": [
+        [
+          0,
+          33.469368,
+          33.178,
+          4480
+        ],
+        [
+          0,
+          25.338439,
+          22.868,
+          4480
+        ],
+        [
+          0,
+          9.489716,
+          9.189,
+          4480
+        ],
+        [
+          0,
+          52.587561,
+          46.099,
+          4480
+        ]
+      ],
+      "verify": [
+        [
+          1,
+          189.064875,
+          164.821,
+          7404
+        ],
+        [
+          1,
+          107.406483,
+          80.374,
+          7308
+        ],
+        [
+          1,
+          174.291962,
+          128.902,
+          7360
+        ],
+        [
+          1,
+          189.525533,
+          121.048,
+          7568
+        ]
+      ],
+      "combined_wall_ms": [
+        1488.551275,
+        3990.228181,
+        4843.986261,
+        4716.481272
+      ],
+      "combined_cpu_ms": [
+        1486.997000000003,
+        3927.9199999999983,
+        4814.599999999984,
+        4557.091
+      ],
+      "combined_peak_command_kib": [
+        28296,
+        27744,
+        28088,
+        28116
+      ]
+    },
+    "load_after": [
+      9.888671875,
+      8.060546875,
+      8.88427734375
+    ]
+  },
+  "clean-healthy": {
+    "base": "6e6a6a7c2460f3c119b00a25d7d17b5956e0c907",
+    "head": "6e6a6a7c2460f3c119b00a25d7d17b5956e0c907",
+    "load_before": [
+      9.888671875,
+      8.060546875,
+      8.88427734375
+    ],
+    "before_input_sha256": "1916ac1e366a5c7daed26df544b4a1bb80f82353ee5451cde67caa36d559b15f",
+    "after_input_sha256": "1916ac1e366a5c7daed26df544b4a1bb80f82353ee5451cde67caa36d559b15f",
+    "job_ms": [
+      {
+        "cargo-metadata": 1807,
+        "clippy": 3499,
+        "dependency-cruiser": 11133,
+        "import-linter": 5158,
+        "oxlint": 4173,
+        "ruff": 54,
+        "ty": 224
+      },
+      {
+        "cargo-metadata": 439,
+        "clippy": 3022,
+        "dependency-cruiser": 3519,
+        "import-linter": 5194,
+        "oxlint": 3789,
+        "ruff": 67,
+        "ty": 326
+      },
+      {
+        "cargo-metadata": 587,
+        "clippy": 1281,
+        "dependency-cruiser": 1479,
+        "import-linter": 795,
+        "oxlint": 3054,
+        "ruff": 25,
+        "ty": 51
+      },
+      {
+        "cargo-metadata": 1036,
+        "clippy": 1768,
+        "dependency-cruiser": 5078,
+        "import-linter": 3790,
+        "oxlint": 3405,
+        "ruff": 119,
+        "ty": 413
+      }
+    ],
+    "labels": {
+      "native": 0,
+      "native_observations": [],
+      "existing": 0,
+      "combined": 0,
+      "false_positives": 0,
+      "expected": []
+    },
+    "stages": {
+      "format_version": 1,
+      "total_ns": 344590162,
+      "stages_ns": {
+        "committed_comparison": 164747576,
+        "discovery": 5095042,
+        "evidence_verification": 28769998,
+        "inventory_commits": 32390488,
+        "materialize_commits": 149401467,
+        "parsing": 3918021,
+        "repository_matching": 3832,
+        "scoring_and_token_collection": 136140,
+        "source_reading": 178252,
+        "trusted_plan": 150272485
+      }
+    },
+    "samples": {
+      "existing": [
+        [
+          0,
+          25.710436,
+          17.109,
+          8572
+        ],
+        [
+          0,
+          8.128239,
+          7.668,
+          8508
+        ],
+        [
+          0,
+          224.827716,
+          200.96,
+          8364
+        ],
+        [
+          0,
+          19.803743,
+          18.984,
+          8236
+        ]
+      ],
+      "plan": [
+        [
+          0,
+          102.064928,
+          89.69,
+          6984
+        ],
+        [
+          0,
+          65.582329,
+          58.526,
+          6696
+        ],
+        [
+          0,
+          126.267922,
+          103.46,
+          6868
+        ],
+        [
+          0,
+          87.684153,
+          75.872,
+          6460
+        ]
+      ],
+      "native": [
+        [
+          0,
+          14401.457693,
+          23812.971,
+          91208
+        ],
+        [
+          0,
+          8876.843227,
+          18228.469,
+          96912
+        ],
+        [
+          0,
+          5456.172788,
+          7917.431,
+          92036
+        ],
+        [
+          0,
+          10001.610961,
+          16944.691,
+          95908
+        ]
+      ],
+      "test_signature": [
+        [
+          0,
+          34.057802,
+          15.706,
+          4480
+        ],
+        [
+          0,
+          91.688605,
+          91.003,
+          4480
+        ],
+        [
+          0,
+          15.53593,
+          12.881,
+          4480
+        ],
+        [
+          0,
+          116.705482,
+          104.266,
+          4480
+        ]
+      ],
+      "verify": [
+        [
+          0,
+          92.404568,
+          71.813,
+          10056
+        ],
+        [
+          0,
+          256.60393,
+          235.475,
+          9976
+        ],
+        [
+          0,
+          96.757726,
+          95.258,
+          9976
+        ],
+        [
+          0,
+          329.535625,
+          271.418,
+          10020
+        ]
+      ],
+      "combined_wall_ms": [
+        14663.356016,
+        9398.846533,
+        5772.404277,
+        10641.798444
+      ],
+      "combined_cpu_ms": [
+        24025.5,
+        18674.49500000001,
+        8199.152000000002,
+        17470.39900000005
+      ],
+      "combined_peak_command_kib": [
+        91208,
+        96912,
+        92036,
+        95908
+      ]
+    },
+    "load_after": [
+      9.71728515625,
+      8.2421875,
+      8.91162109375
+    ]
+  },
+  "clean-violations": {
+    "base": "6e6a6a7c2460f3c119b00a25d7d17b5956e0c907",
+    "head": "b6cc44649a0722d24d4087a388126b4b6742664d",
+    "load_before": [
+      9.71728515625,
+      8.2421875,
+      8.91162109375
+    ],
+    "before_input_sha256": "1916ac1e366a5c7daed26df544b4a1bb80f82353ee5451cde67caa36d559b15f",
+    "after_input_sha256": "044a8c664c35d4386fc8de087b28e1f9a453d3541be878d09cd1866973e09fe6",
+    "job_ms": [
+      {
+        "cargo-metadata": 586,
+        "clippy": 2575,
+        "dependency-cruiser": 5026,
+        "import-linter": 2282,
+        "oxlint": 3443,
+        "ruff": 142,
+        "ty": 267
+      },
+      {
+        "cargo-metadata": 1401,
+        "clippy": 3189,
+        "dependency-cruiser": 6066,
+        "import-linter": 2652,
+        "oxlint": 2386,
+        "ruff": 70,
+        "ty": 138
+      },
+      {
+        "cargo-metadata": 592,
+        "clippy": 3017,
+        "dependency-cruiser": 8315,
+        "import-linter": 3191,
+        "oxlint": 1954,
+        "ruff": 122,
+        "ty": 133
+      },
+      {
+        "cargo-metadata": 350,
+        "clippy": 1528,
+        "dependency-cruiser": 4952,
+        "import-linter": 3791,
+        "oxlint": 2621,
+        "ruff": 100,
+        "ty": 157
+      }
+    ],
+    "labels": {
+      "native": 11,
+      "native_observations": [
+        [
+          "clippy",
+          "clippy::needless_bool",
+          "rust/service/src/lib.rs"
+        ],
+        [
+          "dependency-cruiser",
+          "lg_5_model_adapter",
+          "web/model/index.ts"
+        ],
+        [
+          "dependency-cruiser",
+          "lg_cycles",
+          "web/adapter/index.ts"
+        ],
+        [
+          "import-linter",
+          "lg_5_model_adapter",
+          "py/orders/model/data.py"
+        ],
+        [
+          "import-linter",
+          "lg_cycles",
+          "py/orders/model"
+        ],
+        [
+          "oxlint",
+          "eslint(no-unused-vars)",
+          "web/service/defect.ts"
+        ],
+        [
+          "oxlint",
+          "typescript(TS2303)",
+          "web/adapter/index.ts"
+        ],
+        [
+          "oxlint",
+          "typescript(TS2303)",
+          "web/model/index.ts"
+        ],
+        [
+          "oxlint",
+          "typescript(TS2322)",
+          "web/service/defect.ts"
+        ],
+        [
+          "ruff",
+          "F401",
+          "py/orders/service/defect.py"
+        ],
+        [
+          "ty",
+          "invalid-assignment",
+          "py/orders/service/defect.py"
+        ]
+      ],
+      "existing": 1,
+      "combined": 14,
+      "false_positives": 0,
+      "expected": [
+        [
+          "cargo-metadata",
+          "lg_5_model_adapter",
+          "rust/model/Cargo.toml"
+        ],
+        [
+          "cargo-metadata",
+          "lg_cycles",
+          "rust/adapter/Cargo.toml"
+        ],
+        [
+          "clippy",
+          "clippy::needless_bool",
+          "rust/service/src/lib.rs"
+        ],
+        [
+          "dependency-cruiser",
+          "lg_5_model_adapter",
+          "web/model/index.ts"
+        ],
+        [
+          "dependency-cruiser",
+          "lg_cycles",
+          "web/adapter/index.ts"
+        ],
+        [
+          "import-linter",
+          "lg_5_model_adapter",
+          "py/orders/model/data.py"
+        ],
+        [
+          "import-linter",
+          "lg_cycles",
+          "py/orders/model"
+        ],
+        [
+          "oxlint",
+          "eslint(no-unused-vars)",
+          "web/service/defect.ts"
+        ],
+        [
+          "oxlint",
+          "typescript(TS2303)",
+          "web/adapter/index.ts"
+        ],
+        [
+          "oxlint",
+          "typescript(TS2303)",
+          "web/model/index.ts"
+        ],
+        [
+          "oxlint",
+          "typescript(TS2322)",
+          "web/service/defect.ts"
+        ],
+        [
+          "ruff",
+          "F401",
+          "py/orders/service/defect.py"
+        ],
+        [
+          "source",
+          "parameter-count",
+          "py/orders/service/defect.py"
+        ],
+        [
+          "ty",
+          "invalid-assignment",
+          "py/orders/service/defect.py"
+        ]
+      ]
+    },
+    "stages": {
+      "format_version": 1,
+      "total_ns": 198190954,
+      "stages_ns": {
+        "committed_comparison": 95918874,
+        "discovery": 363488,
+        "evidence_verification": 4460679,
+        "inventory_commits": 27613659,
+        "materialize_commits": 89060738,
+        "parsing": 5635881,
+        "repository_matching": 2406,
+        "scoring_and_token_collection": 267130,
+        "source_reading": 213687,
+        "trusted_plan": 94866243
+      }
+    },
+    "samples": {
+      "existing": [
+        [
+          1,
+          58.844578,
+          50.247,
+          8764
+        ],
+        [
+          1,
+          98.798318,
+          86.984,
+          8400
+        ],
+        [
+          1,
+          23.823504,
+          22.199,
+          9000
+        ],
+        [
+          1,
+          13.519225,
+          9.504,
+          8688
+        ]
+      ],
+      "plan": [
+        [
+          0,
+          172.735696,
+          159.794,
+          6584
+        ],
+        [
+          0,
+          176.588691,
+          124.226,
+          6452
+        ],
+        [
+          0,
+          111.188176,
+          101.944,
+          6644
+        ],
+        [
+          0,
+          113.666519,
+          86.144,
+          6856
+        ]
+      ],
+      "native": [
+        [
+          0,
+          9901.333032,
+          16182.722,
+          98532
+        ],
+        [
+          0,
+          9335.104865,
+          17681.355,
+          98652
+        ],
+        [
+          0,
+          9673.080861,
+          18316.075,
+          99656
+        ],
+        [
+          0,
+          8942.095217,
+          14581.225,
+          98160
+        ]
+      ],
+      "test_signature": [
+        [
+          0,
+          50.359337,
+          34.827,
+          4352
+        ],
+        [
+          0,
+          20.688559,
+          20.36,
+          4480
+        ],
+        [
+          0,
+          48.173066,
+          45.676,
+          4480
+        ],
+        [
+          0,
+          64.430632,
+          47.248,
+          4480
+        ]
+      ],
+      "verify": [
+        [
+          1,
+          338.717278,
+          246.018,
+          10304
+        ],
+        [
+          1,
+          275.063518,
+          226.993,
+          10480
+        ],
+        [
+          1,
+          356.196496,
+          297.752,
+          10456
+        ],
+        [
+          1,
+          282.49961,
+          217.115,
+          10512
+        ]
+      ],
+      "combined_wall_ms": [
+        10530.140764,
+        9860.925722,
+        10262.527036,
+        9435.117524
+      ],
+      "combined_cpu_ms": [
+        16674.328999999998,
+        18104.655000000028,
+        18815.187999999995,
+        14955.831999999995
+      ],
+      "combined_peak_command_kib": [
+        98532,
+        98652,
+        99656,
+        98160
+      ]
+    },
+    "load_after": [
+      9.5302734375,
+      8.357421875,
+      8.9208984375
+    ]
+  },
+  "modular-healthy": {
+    "base": "4dde6ed3c6c6bb8588ab2c0f2a8784750c3ccbe1",
+    "head": "4dde6ed3c6c6bb8588ab2c0f2a8784750c3ccbe1",
+    "load_before": [
+      9.5302734375,
+      8.357421875,
+      8.9208984375
+    ],
+    "before_input_sha256": "a25da71cbc894ed77555f03faf963e77dca5e3fa8495c9ac892a435a61440828",
+    "after_input_sha256": "a25da71cbc894ed77555f03faf963e77dca5e3fa8495c9ac892a435a61440828",
+    "job_ms": [
+      {
+        "cargo-metadata": 381,
+        "clippy": 1693,
+        "dependency-cruiser": 6781,
+        "import-linter": 2381,
+        "oxlint": 2004,
+        "ruff": 37,
+        "ty": 82
+      },
+      {
+        "cargo-metadata": 962,
+        "clippy": 1649,
+        "dependency-cruiser": 3575,
+        "import-linter": 2029,
+        "oxlint": 1156,
+        "ruff": 62,
+        "ty": 188
+      },
+      {
+        "cargo-metadata": 383,
+        "clippy": 1330,
+        "dependency-cruiser": 2892,
+        "import-linter": 2912,
+        "oxlint": 2243,
+        "ruff": 43,
+        "ty": 145
+      },
+      {
+        "cargo-metadata": 394,
+        "clippy": 2170,
+        "dependency-cruiser": 2295,
+        "import-linter": 1786,
+        "oxlint": 2162,
+        "ruff": 57,
+        "ty": 104
+      }
+    ],
+    "labels": {
+      "native": 0,
+      "native_observations": [],
+      "existing": 0,
+      "combined": 0,
+      "false_positives": 0,
+      "expected": []
+    },
+    "stages": {
+      "format_version": 1,
+      "total_ns": 146527086,
+      "stages_ns": {
+        "committed_comparison": 69501095,
+        "discovery": 2183794,
+        "evidence_verification": 11653413,
+        "inventory_commits": 14188573,
+        "materialize_commits": 54302045,
+        "parsing": 3181874,
+        "repository_matching": 2631,
+        "scoring_and_token_collection": 325547,
+        "source_reading": 198896,
+        "trusted_plan": 63111686
+      }
+    },
+    "samples": {
+      "existing": [
+        [
+          0,
+          12.67525,
+          12.495,
+          8504
+        ],
+        [
+          0,
+          18.662574,
+          15.578,
+          8432
+        ],
+        [
+          0,
+          18.892673,
+          18.084,
+          8480
+        ],
+        [
+          0,
+          13.976723,
+          13.565,
+          8708
+        ]
+      ],
+      "plan": [
+        [
+          0,
+          89.183208,
+          74.279,
+          6696
+        ],
+        [
+          0,
+          81.155509,
+          81.8,
+          6724
+        ],
+        [
+          0,
+          69.867667,
+          67.644,
+          6700
+        ],
+        [
+          0,
+          56.84894,
+          51.519,
+          6680
+        ]
+      ],
+      "native": [
+        [
+          0,
+          8446.60334,
+          15504.158,
+          97268
+        ],
+        [
+          0,
+          5578.372191,
+          11314.164,
+          96116
+        ],
+        [
+          0,
+          6562.23816,
+          11682.835,
+          92224
+        ],
+        [
+          0,
+          5407.858408,
+          10581.11,
+          92292
+        ]
+      ],
+      "test_signature": [
+        [
+          0,
+          40.892901,
+          33.898,
+          4480
+        ],
+        [
+          0,
+          19.858727,
+          19.444,
+          4480
+        ],
+        [
+          0,
+          14.035216,
+          13.273,
+          4480
+        ],
+        [
+          0,
+          36.630027,
+          36.349,
+          4480
+        ]
+      ],
+      "verify": [
+        [
+          0,
+          109.802723,
+          86.401,
+          9872
+        ],
+        [
+          0,
+          107.77649,
+          93.193,
+          10128
+        ],
+        [
+          0,
+          99.583236,
+          90.364,
+          9976
+        ],
+        [
+          0,
+          126.656242,
+          112.693,
+          9964
+        ]
+      ],
+      "combined_wall_ms": [
+        8733.988685,
+        5802.822445,
+        6759.947748,
+        5651.37424
+      ],
+      "combined_cpu_ms": [
+        15746.794999999984,
+        11524.23000000001,
+        11868.089999999967,
+        10803.81899999996
+      ],
+      "combined_peak_command_kib": [
+        97268,
+        96116,
+        92224,
+        92292
+      ]
+    },
+    "load_after": [
+      8.3798828125,
+      8.1806640625,
+      8.84326171875
+    ]
+  },
+  "modular-violations": {
+    "base": "4dde6ed3c6c6bb8588ab2c0f2a8784750c3ccbe1",
+    "head": "6ffd46047e39525d9ba8868a5b0dcd272d34dd7a",
+    "load_before": [
+      8.3798828125,
+      8.1806640625,
+      8.84326171875
+    ],
+    "before_input_sha256": "a25da71cbc894ed77555f03faf963e77dca5e3fa8495c9ac892a435a61440828",
+    "after_input_sha256": "ec34eeee7204a5c93bbc85098225041ba2b5c76737854890f869104fa048cc08",
+    "job_ms": [
+      {
+        "cargo-metadata": 562,
+        "clippy": 1668,
+        "dependency-cruiser": 2019,
+        "import-linter": 1882,
+        "oxlint": 1801,
+        "ruff": 56,
+        "ty": 190
+      },
+      {
+        "cargo-metadata": 721,
+        "clippy": 1974,
+        "dependency-cruiser": 4790,
+        "import-linter": 4131,
+        "oxlint": 3012,
+        "ruff": 41,
+        "ty": 86
+      },
+      {
+        "cargo-metadata": 543,
+        "clippy": 1401,
+        "dependency-cruiser": 4237,
+        "import-linter": 2148,
+        "oxlint": 1974,
+        "ruff": 30,
+        "ty": 85
+      },
+      {
+        "cargo-metadata": 476,
+        "clippy": 1903,
+        "dependency-cruiser": 3621,
+        "import-linter": 2269,
+        "oxlint": 1878,
+        "ruff": 46,
+        "ty": 92
+      }
+    ],
+    "labels": {
+      "native": 7,
+      "native_observations": [
+        [
+          "clippy",
+          "clippy::needless_bool",
+          "rust/service/src/lib.rs"
+        ],
+        [
+          "dependency-cruiser",
+          "lg_7_service_model",
+          "web/service/index.ts"
+        ],
+        [
+          "import-linter",
+          "lg_7_service_model",
+          "py/orders/service/data.py"
+        ],
+        [
+          "oxlint",
+          "eslint(no-unused-vars)",
+          "web/service/defect.ts"
+        ],
+        [
+          "oxlint",
+          "typescript(TS2322)",
+          "web/service/defect.ts"
+        ],
+        [
+          "ruff",
+          "F401",
+          "py/orders/service/defect.py"
+        ],
+        [
+          "ty",
+          "invalid-assignment",
+          "py/orders/service/defect.py"
+        ]
+      ],
+      "existing": 1,
+      "combined": 9,
+      "false_positives": 0,
+      "expected": [
+        [
+          "cargo-metadata",
+          "lg_7_service_model",
+          "rust/service/Cargo.toml"
+        ],
+        [
+          "clippy",
+          "clippy::needless_bool",
+          "rust/service/src/lib.rs"
+        ],
+        [
+          "dependency-cruiser",
+          "lg_7_service_model",
+          "web/service/index.ts"
+        ],
+        [
+          "import-linter",
+          "lg_7_service_model",
+          "py/orders/service/data.py"
+        ],
+        [
+          "oxlint",
+          "eslint(no-unused-vars)",
+          "web/service/defect.ts"
+        ],
+        [
+          "oxlint",
+          "typescript(TS2322)",
+          "web/service/defect.ts"
+        ],
+        [
+          "ruff",
+          "F401",
+          "py/orders/service/defect.py"
+        ],
+        [
+          "source",
+          "parameter-count",
+          "py/orders/service/defect.py"
+        ],
+        [
+          "ty",
+          "invalid-assignment",
+          "py/orders/service/defect.py"
+        ]
+      ]
+    },
+    "stages": {
+      "format_version": 1,
+      "total_ns": 90481818,
+      "stages_ns": {
+        "committed_comparison": 21453314,
+        "discovery": 2913867,
+        "evidence_verification": 9001603,
+        "inventory_commits": 23398619,
+        "materialize_commits": 15354703,
+        "parsing": 1351258,
+        "repository_matching": 2322,
+        "scoring_and_token_collection": 1429696,
+        "source_reading": 326211,
+        "trusted_plan": 57395291
+      }
+    },
+    "samples": {
+      "existing": [
+        [
+          1,
+          14.257227,
+          13.896,
+          8892
+        ],
+        [
+          1,
+          26.832987,
+          26.512,
+          8780
+        ],
+        [
+          1,
+          16.684573,
+          16.178,
+          8084
+        ],
+        [
+          1,
+          14.925576,
+          13.663,
+          8732
+        ]
+      ],
+      "plan": [
+        [
+          0,
+          67.756046,
+          61.198,
+          6460
+        ],
+        [
+          0,
+          104.536266,
+          91.701,
+          6520
+        ],
+        [
+          0,
+          112.331559,
+          93.364,
+          6512
+        ],
+        [
+          0,
+          59.783462,
+          54.52,
+          6724
+        ]
+      ],
+      "native": [
+        [
+          0,
+          5365.642295,
+          10107.959,
+          93668
+        ],
+        [
+          0,
+          9192.679217,
+          15748.21,
+          97132
+        ],
+        [
+          0,
+          6772.388045,
+          12015.73,
+          97672
+        ],
+        [
+          0,
+          6757.921333,
+          11876.198,
+          92096
+        ]
+      ],
+      "test_signature": [
+        [
+          0,
+          57.299055,
+          55.835,
+          4480
+        ],
+        [
+          0,
+          41.186343,
+          40.886,
+          4480
+        ],
+        [
+          0,
+          35.673327,
+          31.571,
+          4480
+        ],
+        [
+          0,
+          18.064603,
+          17.809,
+          4480
+        ]
+      ],
+      "verify": [
+        [
+          1,
+          176.845248,
+          140.591,
+          10240
+        ],
+        [
+          1,
+          156.081536,
+          126.811,
+          10316
+        ],
+        [
+          1,
+          139.680607,
+          124.133,
+          10408
+        ],
+        [
+          1,
+          104.158786,
+          89.642,
+          10348
+        ]
+      ],
+      "combined_wall_ms": [
+        5687.759059,
+        9557.612508,
+        7075.538477,
+        6962.260607
+      ],
+      "combined_cpu_ms": [
+        10385.79999999993,
+        16063.376000000047,
+        12283.092999999935,
+        12058.289999999979
+      ],
+      "combined_peak_command_kib": [
+        93668,
+        97132,
+        97672,
+        92096
+      ]
+    },
+    "load_after": [
+      7.85546875,
+      8.08154296875,
+      8.78857421875
+    ]
+  }
+}

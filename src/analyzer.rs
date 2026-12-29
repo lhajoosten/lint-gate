@@ -1,7 +1,5 @@
 use crate::grammar::{Decision, Language, Scope};
-use crate::model::{
-    Callable, Diagnostic, EmptyHandler, ErrorKind, FinallyExit, Identity, MacroControlFlow, Rule,
-};
+use crate::model::{Callable, Diagnostic, EmptyHandler, ErrorKind, FinallyExit, Identity, Rule};
 use crate::{cognitive, duplication};
 use std::collections::BTreeMap;
 use tree_sitter::{Node, Parser};
@@ -11,15 +9,13 @@ pub struct Analysis {
     pub callables: Vec<Callable>,
     pub finally_exits: Vec<FinallyExit>,
     pub empty_handlers: Vec<EmptyHandler>,
-    pub macro_control_flow: Vec<MacroControlFlow>,
     pub diagnostics: Vec<Diagnostic>,
     pub scope_counts: BTreeMap<Identity, usize>,
     pub duplication: Vec<duplication::Source>,
 }
 
 struct Frame {
-    cyclomatic_index: Option<usize>,
-    modified_index: Option<usize>,
+    cyclomatic_index: usize,
     cognitive_index: Option<usize>,
     depth: u32,
 }
@@ -27,17 +23,13 @@ struct Frame {
 pub struct AnalysisOptions {
     pub duplication_budget: Option<(usize, usize)>,
     pub cyclomatic_enabled: bool,
-    pub modified_enabled: bool,
-    pub conditional_enabled: bool,
     pub explain: bool,
     pub cognitive_enabled: bool,
     pub finally_enabled: bool,
     pub empty_handler_enabled: bool,
-    pub macro_control_flow_enabled: bool,
     pub callable_lines_enabled: bool,
     pub nesting_enabled: bool,
     pub parameters_enabled: bool,
-    pub boolean_parameters_enabled: bool,
 }
 
 pub fn analyze(
@@ -53,8 +45,8 @@ pub fn analyze(
     parser
         .set_language(&language.grammar())
         .map_err(|error| parser_error(&error.to_string()))?;
-    let tree = language
-        .parse(&mut parser, source)
+    let tree = parser
+        .parse(source, None)
         .ok_or_else(|| parser_error("Tree-sitter returned no syntax tree"))?;
     drop(parsing);
     let _analysis = crate::timing::span("scoring_and_token_collection");
@@ -77,19 +69,6 @@ pub fn analyze(
     }
 }
 
-struct ConditionFrame<'tree> {
-    root: Node<'tree>,
-    owner_depth: usize,
-    index: usize,
-}
-
-struct WalkEntry {
-    entered_scope: bool,
-    is_callable: bool,
-    nested: u32,
-    suspended_callable: bool,
-}
-
 struct WalkState<'source, 'tree> {
     path: &'source str,
     language: Language,
@@ -100,9 +79,7 @@ struct WalkState<'source, 'tree> {
     duplicate_source: Option<duplication::Source>,
     scope: Vec<Scope>,
     active: Vec<Frame>,
-    conditions: Vec<ConditionFrame<'tree>>,
-    suspended_callables: Vec<(Frame, Scope)>,
-    entries: Vec<WalkEntry>,
+    entries: Vec<(bool, bool, u32)>,
     ancestors: Vec<Node<'tree>>,
 }
 
@@ -127,8 +104,6 @@ impl<'source, 'tree> WalkState<'source, 'tree> {
             result: Analysis::default(),
             scope: Vec::new(),
             active: Vec::new(),
-            conditions: Vec::new(),
-            suspended_callables: Vec::new(),
             entries: Vec::new(),
             ancestors: Vec::new(),
         }
@@ -136,9 +111,6 @@ impl<'source, 'tree> WalkState<'source, 'tree> {
 
     fn enter(&mut self, node: Node<'tree>) {
         self.collect_parse_error(node);
-        // C++ init-captures are evaluated while constructing a lambda, in the
-        // surrounding callable. Resume the lambda's scope after its captures.
-        let suspended_callable = self.suspend_lambda_for_captures(node);
         let callable = self.language.callable(node, self.source);
         let is_callable = callable.is_some();
         let new_scope = callable.or_else(|| self.language.container(node, self.source));
@@ -147,54 +119,19 @@ impl<'source, 'tree> WalkState<'source, 'tree> {
             self.enter_scope(node, new_scope, is_callable);
         }
         self.collect_control_flow(node);
-        if self.options.macro_control_flow_enabled {
-            self.result
-                .macro_control_flow
-                .extend(crate::macro_control_flow::detect(
-                    self.path,
-                    node,
-                    self.source,
-                    &mut self.result.scope_counts,
-                ));
-        }
-        self.collect_condition(node);
         let nested = self.score_node(node, is_callable);
         self.collect_duplication(node);
-        self.entries.push(WalkEntry {
-            entered_scope,
-            is_callable,
-            nested,
-            suspended_callable,
-        });
+        self.entries.push((entered_scope, is_callable, nested));
         self.ancestors.push(node);
-    }
-
-    fn suspend_lambda_for_captures(&mut self, node: Node<'tree>) -> bool {
-        if self.language != Language::Cpp
-            || node.kind() != "lambda_capture_specifier"
-            || node
-                .parent()
-                .and_then(|parent| self.language.lambda_captures(parent))
-                != Some(node)
-        {
-            return false;
-        }
-        let frame = self.active.pop().expect("capture has a lambda frame");
-        let scope = self.scope.pop().expect("capture has a lambda scope");
-        self.suspended_callables.push((frame, scope));
-        true
     }
 
     fn collect_parse_error(&mut self, node: Node<'tree>) {
         if node.is_error() || node.is_missing() {
-            let mut message = if node.is_missing() {
+            let message = if node.is_missing() {
                 format!("Tree-sitter expected {}", node.kind())
             } else {
                 "Tree-sitter could not parse this syntax".to_owned()
             };
-            if self.language == Language::Cpp {
-                message.push_str("; C++ is parsed without macro expansion or build configuration. Check this syntax or exclude the unsupported source from the policy.");
-            }
             let mut diagnostic =
                 Diagnostic::new(ErrorKind::ParseError, Some(self.path.to_owned()), &message);
             diagnostic.range = Some(node.range().into());
@@ -209,17 +146,11 @@ impl<'source, 'tree> WalkState<'source, 'tree> {
             language: self.language,
             scope: self.scope.clone(),
         };
-        let count = self
+        *self
             .result
             .scope_counts
             .entry(identity.clone())
-            .or_default();
-        // C++ namespaces can be reopened in one file and still name one scope.
-        if self.language == Language::Cpp && node.kind() == "namespace_definition" {
-            *count = 1;
-        } else {
-            *count += 1;
-        }
+            .or_default() += 1;
         if is_callable {
             self.active.push(register_callable(
                 &mut self.result.callables,
@@ -255,82 +186,18 @@ impl<'source, 'tree> WalkState<'source, 'tree> {
         );
     }
 
-    fn collect_condition(&mut self, node: Node<'tree>) {
-        if !self.options.conditional_enabled {
-            return;
-        }
-        let owner_depth = self.active.len();
-        if self
-            .conditions
-            .last()
-            .is_none_or(|frame| frame.owner_depth != owner_depth)
-        {
-            if let Some(condition) = self.language.conditional_scope(node, self.source) {
-                self.start_condition(node, condition, owner_depth);
-            }
-        }
-        if let Some(frame) = self
-            .conditions
-            .last()
-            .filter(|frame| frame.owner_depth == owner_depth)
-        {
-            score_decision(
-                &mut self.result.callables[frame.index],
-                self.language.conditional_decision(node),
-                node,
-                self.options.explain,
-            );
-        }
-    }
-
-    fn start_condition(&mut self, node: Node<'tree>, condition: Scope, owner_depth: usize) {
-        let name = condition.name.clone();
-        let mut scope = self.scope.clone();
-        scope.push(condition);
-        let identity = Identity {
-            path: self.path.to_owned(),
-            language: self.language,
-            scope,
-        };
-        *self
-            .result
-            .scope_counts
-            .entry(identity.clone())
-            .or_default() += 1;
-        self.conditions.push(ConditionFrame {
-            root: node,
-            owner_depth,
-            index: self.result.callables.len(),
-        });
-        self.result.callables.push(Callable {
-            rule: Rule::ConditionalExpressionComplexity,
-            identity,
-            name,
-            range: node.range().into(),
-            score: 1,
-            contributions: Vec::new(),
-        });
-    }
-
     fn score_node(&mut self, node: Node<'tree>, is_callable: bool) -> u32 {
         let Some(frame) = self.active.last_mut() else {
             return 0;
         };
-        if let Some(index) = frame.cyclomatic_index {
-            score_decision(
-                &mut self.result.callables[index],
-                self.language.decision(node),
-                node,
-                self.options.explain,
-            );
-        }
-        if let Some(index) = frame.modified_index {
-            score_decision(
-                &mut self.result.callables[index],
-                self.language.modified_decision(node),
-                node,
-                self.options.explain,
-            );
+        if self.options.cyclomatic_enabled
+            && let Some(decision) = self.language.decision(node)
+        {
+            let metric = &mut self.result.callables[frame.cyclomatic_index];
+            metric.score += 1;
+            if self.options.explain {
+                record_decision(metric, decision, node);
+            }
         }
         let Some(index) = frame.cognitive_index else {
             return 0;
@@ -367,22 +234,10 @@ impl<'source, 'tree> WalkState<'source, 'tree> {
     }
 
     fn exit(&mut self, node: Node<'tree>) {
-        if self
-            .conditions
-            .last()
-            .is_some_and(|frame| frame.root == node)
-        {
-            self.conditions.pop();
-        }
         if let Some(collector) = self.duplicate_source.as_mut() {
             collector.exit(node);
         }
-        let WalkEntry {
-            entered_scope,
-            is_callable,
-            nested,
-            suspended_callable,
-        } = self.entries.pop().expect("cursor has an entry");
+        let (entered_scope, is_callable, nested) = self.entries.pop().expect("cursor has an entry");
         self.ancestors.pop();
         if entered_scope {
             self.scope.pop();
@@ -396,14 +251,6 @@ impl<'source, 'tree> WalkState<'source, 'tree> {
                 .expect("nesting is inside a callable")
                 .depth -= nested;
         }
-        if suspended_callable {
-            let (frame, scope) = self
-                .suspended_callables
-                .pop()
-                .expect("capture suspended a lambda");
-            self.active.push(frame);
-            self.scope.push(scope);
-        }
     }
 
     fn finish(mut self) -> Analysis {
@@ -416,26 +263,11 @@ impl<'source, 'tree> WalkState<'source, 'tree> {
             self.result.callables.clear();
             self.result.finally_exits.clear();
             self.result.empty_handlers.clear();
-            self.result.macro_control_flow.clear();
             self.result.scope_counts.clear();
         } else {
             self.result.duplication.extend(self.duplicate_source);
         }
         self.result
-    }
-}
-
-fn score_decision(
-    metric: &mut Callable,
-    decision: Option<Decision>,
-    node: Node<'_>,
-    explain: bool,
-) {
-    if let Some(decision) = decision {
-        metric.score += 1;
-        if explain {
-            record_decision(metric, decision, node);
-        }
     }
 }
 
@@ -476,27 +308,19 @@ fn register_callable(
     let base = callables.len();
     for rule in [
         Rule::CyclomaticComplexity,
-        Rule::ModifiedCyclomaticComplexity,
         Rule::CognitiveComplexity,
         Rule::CallableLines,
         Rule::NestingDepth,
         Rule::ParameterCount,
-        Rule::BooleanParameterCount,
     ]
     .into_iter()
     .filter(|rule| match rule {
         Rule::CyclomaticComplexity => options.cyclomatic_enabled,
-        Rule::ModifiedCyclomaticComplexity => options.modified_enabled,
         Rule::CognitiveComplexity => cognitive,
         Rule::CallableLines => options.callable_lines_enabled,
         Rule::NestingDepth => options.nesting_enabled,
         Rule::ParameterCount => options.parameters_enabled,
-        Rule::BooleanParameterCount => options.boolean_parameters_enabled,
-        Rule::SourceDuplication
-        | Rule::FinallyExit
-        | Rule::EmptyHandler
-        | Rule::ConditionalExpressionComplexity
-        | Rule::MacroControlFlow => false,
+        Rule::SourceDuplication | Rule::FinallyExit | Rule::EmptyHandler => false,
     }) {
         callables.push(Callable {
             rule,
@@ -506,26 +330,15 @@ fn register_callable(
             score: match rule {
                 Rule::CallableLines => callable_lines(node, identity.language, source),
                 Rule::NestingDepth => nesting_depth(node, identity.language, source),
-                Rule::ParameterCount => identity.language.parameter_count(node, source),
-                Rule::BooleanParameterCount => {
-                    identity.language.boolean_parameter_count(node, source)
-                }
-                _ => u64::from(matches!(
-                    rule,
-                    Rule::CyclomaticComplexity | Rule::ModifiedCyclomaticComplexity
-                )),
+                Rule::ParameterCount => parameter_count(node),
+                _ => u64::from(rule == Rule::CyclomaticComplexity),
             },
             contributions: Vec::new(),
         });
     }
     Frame {
-        cyclomatic_index: options.cyclomatic_enabled.then_some(base),
-        modified_index: options
-            .modified_enabled
-            .then_some(base + usize::from(options.cyclomatic_enabled)),
-        cognitive_index: cognitive.then_some(
-            base + usize::from(options.cyclomatic_enabled) + usize::from(options.modified_enabled),
-        ),
+        cyclomatic_index: base + usize::from(!options.cyclomatic_enabled),
+        cognitive_index: cognitive.then_some(base + usize::from(options.cyclomatic_enabled)),
         depth: 0,
     }
 }
@@ -568,19 +381,34 @@ fn callable_range(node: Node<'_>, language: Language) -> crate::model::Range {
     range.into()
 }
 
+fn parameter_count(node: Node<'_>) -> u64 {
+    let Some(parameters) = node.child_by_field_name("parameters") else {
+        return u64::from(node.child_by_field_name("parameter").is_some());
+    };
+    parameters
+        .named_children(&mut parameters.walk())
+        .filter(|item| !item.is_extra())
+        .filter(|item| {
+            !matches!(
+                item.kind(),
+                "positional_separator" | "keyword_separator" | "attributes" | "attribute_item"
+            )
+        })
+        .filter(|item| {
+            item.child_by_field_name("pattern")
+                .is_none_or(|pattern| pattern.kind() != "this")
+        })
+        .count() as u64
+}
+
 fn nesting_depth(node: Node<'_>, language: Language, source: &str) -> u64 {
-    let Some(body) = language.body(node) else {
+    let Some(body) = node.child_by_field_name("body") else {
         return 0;
     };
     let mut stack = vec![(body, 0)];
     let mut maximum = 0;
     while let Some((current, depth)) = stack.pop() {
         if starts_nested_callable(current, language, source) {
-            stack.extend(
-                language
-                    .lambda_captures(current)
-                    .map(|captures| (captures, depth)),
-            );
             continue;
         }
         let depth = depth + flow_levels(current);
@@ -606,12 +434,10 @@ fn flow_levels(node: Node<'_>) -> u64 {
         | "loop_expression"
         | "for_statement"
         | "for_in_statement"
-        | "for_range_loop"
         | "while_statement"
         | "do_statement"
         | "switch_statement"
         | "try_statement"
-        | "seh_try_statement"
         | "ternary_expression"
         | "conditional_expression"
         | "match_statement" => 1,
@@ -628,7 +454,7 @@ fn flow_levels(node: Node<'_>) -> u64 {
 
 // Only tokens in the body belong to this callable; nested callables own their bodies.
 fn callable_lines(node: Node<'_>, language: Language, source: &str) -> u64 {
-    let Some(body) = language.body(node) else {
+    let Some(body) = node.child_by_field_name("body") else {
         return 0;
     };
     let mut rows = std::collections::BTreeSet::new();
@@ -636,7 +462,6 @@ fn callable_lines(node: Node<'_>, language: Language, source: &str) -> u64 {
     while let Some(current) = stack.pop() {
         if starts_nested_callable(current, language, source) {
             skip_callable_attributes(&mut stack, current, language);
-            stack.extend(language.lambda_captures(current));
             continue;
         }
         if matches!(current.kind(), "comment" | "line_comment" | "block_comment") {
@@ -734,17 +559,13 @@ mod python_cognitive_tests {
             AnalysisOptions {
                 duplication_budget: None,
                 cyclomatic_enabled: false,
-                modified_enabled: false,
-                conditional_enabled: false,
                 explain: false,
                 cognitive_enabled: true,
                 finally_enabled: false,
                 empty_handler_enabled: false,
-                macro_control_flow_enabled: false,
                 callable_lines_enabled: false,
                 nesting_enabled: false,
                 parameters_enabled: false,
-                boolean_parameters_enabled: false,
             },
         )
         .unwrap();

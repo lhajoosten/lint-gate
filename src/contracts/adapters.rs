@@ -52,7 +52,7 @@ pub(super) fn evaluate(policy: Policy, value: Value, report: &mut Report) -> Res
     Ok(())
 }
 
-fn validate_policy(policy: &Policy) -> Result<BTreeSet<&String>, String> {
+pub(super) fn validate_policy(policy: &Policy) -> Result<BTreeSet<&String>, String> {
     if !identity(&policy.port) || policy.adapters.is_empty() || policy.scenarios.is_empty() {
         return Err("invalid adapter contract inventory".into());
     }

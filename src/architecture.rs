@@ -532,6 +532,14 @@ fn parse(raw: &[u8], mode: Mode, root: &Path) -> Result<(Vec<ReportFinding>, boo
             format!("invalid dependency-cruiser JSON: {error}"),
         )
     })?;
+    parse_value(&report, mode, root)
+}
+
+pub(crate) fn parse_value(
+    report: &Value,
+    mode: Mode,
+    root: &Path,
+) -> Result<(Vec<ReportFinding>, bool), Diagnostic> {
     let summary = report
         .get("summary")
         .and_then(Value::as_object)
@@ -550,7 +558,7 @@ fn parse(raw: &[u8], mode: Mode, root: &Path) -> Result<(Vec<ReportFinding>, boo
                 "missing dependency-cruiser violations",
             )
         })?;
-    let unresolved = validate_graph(&report, summary, root)?;
+    let unresolved = validate_graph(report, summary, root)?;
     let mut findings = Vec::new();
     for violation in violations {
         if let Some(finding) = parse_violation(violation, mode)? {

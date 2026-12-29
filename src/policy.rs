@@ -62,25 +62,17 @@ struct Config {
     #[serde(default)]
     cognitive_limits: BTreeMap<Language, u32>,
     #[serde(default)]
-    modified_cyclomatic_limits: BTreeMap<Language, u32>,
-    #[serde(default)]
-    conditional_expression_limits: BTreeMap<Language, u32>,
-    #[serde(default)]
     callable_line_limits: BTreeMap<Language, u32>,
     #[serde(default)]
     nesting_limits: BTreeMap<Language, u32>,
     #[serde(default)]
     parameter_limits: BTreeMap<Language, u32>,
     #[serde(default)]
-    boolean_parameter_limits: BTreeMap<Language, u32>,
-    #[serde(default)]
     duplication: Option<DuplicationConfig>,
     #[serde(default)]
     finally_exit: bool,
     #[serde(default)]
     empty_handler: bool,
-    #[serde(default)]
-    macro_control_flow: bool,
     #[serde(default)]
     architecture: Option<crate::architecture::Config>,
     #[serde(default = "all_paths")]
@@ -107,16 +99,12 @@ pub struct Policy {
     pub duplication_minimum: Option<u32>,
     pub finally_exit: bool,
     pub empty_handler: bool,
-    pub macro_control_flow: bool,
     pub architecture: Option<crate::architecture::Config>,
     limits: BTreeMap<Language, u32>,
     cognitive_limits: BTreeMap<Language, u32>,
-    modified_cyclomatic_limits: BTreeMap<Language, u32>,
-    conditional_expression_limits: BTreeMap<Language, u32>,
     callable_line_limits: BTreeMap<Language, u32>,
     nesting_limits: BTreeMap<Language, u32>,
     parameter_limits: BTreeMap<Language, u32>,
-    boolean_parameter_limits: BTreeMap<Language, u32>,
     include: GlobSet,
     exclude: GlobSet,
 }
@@ -137,32 +125,26 @@ impl Policy {
             duplication_minimum,
             finally_exit: config.finally_exit,
             empty_handler: config.empty_handler,
-            macro_control_flow: config.macro_control_flow,
             architecture: config.architecture,
             limits: config.limits,
             cognitive_limits: config.cognitive_limits,
-            modified_cyclomatic_limits: config.modified_cyclomatic_limits,
-            conditional_expression_limits: config.conditional_expression_limits,
             callable_line_limits: config.callable_line_limits,
             nesting_limits: config.nesting_limits,
             parameter_limits: config.parameter_limits,
-            boolean_parameter_limits: config.boolean_parameter_limits,
             include: compile_globs(&config.include).map_err(invalid)?,
             exclude: compile_globs(&config.exclude).map_err(invalid)?,
         })
     }
 
     pub fn severity(&self, rule: Rule) -> Severity {
-        self.severities.get(&rule).copied().unwrap_or(
-            if matches!(
-                rule,
-                Rule::EmptyHandler | Rule::MacroControlFlow | Rule::BooleanParameterCount
-            ) {
+        self.severities
+            .get(&rule)
+            .copied()
+            .unwrap_or(if rule == Rule::EmptyHandler {
                 Severity::Warn
             } else {
                 Severity::Error
-            },
-        )
+            })
     }
 
     pub fn active(&self, rule: Rule) -> bool {
@@ -177,16 +159,12 @@ impl Policy {
         self.active(rule)
             && match rule {
                 Rule::CyclomaticComplexity
-                | Rule::ModifiedCyclomaticComplexity
-                | Rule::ConditionalExpressionComplexity
                 | Rule::CallableLines
                 | Rule::CognitiveComplexity
                 | Rule::ParameterCount
-                | Rule::BooleanParameterCount
                 | Rule::NestingDepth => self.limit(language, rule).is_some(),
                 Rule::FinallyExit => self.finally_exit && rule.supports(language),
                 Rule::EmptyHandler => self.empty_handler && rule.supports(language),
-                Rule::MacroControlFlow => self.macro_control_flow && rule.supports(language),
                 Rule::SourceDuplication => {
                     self.duplication_minimum.is_some() && rule.supports(language)
                 }
@@ -197,32 +175,27 @@ impl Policy {
         match rule {
             Rule::NestingDepth => self.nesting_limits.get(&language).copied(),
             Rule::ParameterCount => self.parameter_limits.get(&language).copied(),
-            Rule::BooleanParameterCount => self.boolean_parameter_limits.get(&language).copied(),
             Rule::CallableLines => self.callable_line_limits.get(&language).copied(),
             Rule::CyclomaticComplexity => self.limits.get(&language).copied(),
-            Rule::ModifiedCyclomaticComplexity => {
-                self.modified_cyclomatic_limits.get(&language).copied()
+            Rule::CognitiveComplexity
+                if language == Language::Python && self.limits.contains_key(&language) =>
+            {
+                self.cognitive_limits.get(&language).copied()
             }
-            Rule::ConditionalExpressionComplexity => {
-                self.conditional_expression_limits.get(&language).copied()
+            Rule::CognitiveComplexity
+                if rule.supports(language) && self.limits.contains_key(&language) =>
+            {
+                Some(
+                    self.cognitive_limits
+                        .get(&language)
+                        .copied()
+                        .unwrap_or(DEFAULT_LIMIT),
+                )
             }
-            Rule::CognitiveComplexity => self.cognitive_limit(language),
-            Rule::SourceDuplication
+            Rule::CognitiveComplexity
+            | Rule::SourceDuplication
             | Rule::FinallyExit
-            | Rule::EmptyHandler
-            | Rule::MacroControlFlow => None,
-        }
-    }
-
-    fn cognitive_limit(&self, language: Language) -> Option<u32> {
-        if !Rule::CognitiveComplexity.supports(language) || !self.limits.contains_key(&language) {
-            return None;
-        }
-        let limit = self.cognitive_limits.get(&language).copied();
-        if language == Language::Python {
-            limit
-        } else {
-            Some(limit.unwrap_or(DEFAULT_LIMIT))
+            | Rule::EmptyHandler => None,
         }
     }
 
@@ -254,19 +227,6 @@ fn validate_config(config: &Config, duplication_minimum: Option<u32>) -> Result<
         return Err("duplication.minimum_tokens must be positive".into());
     }
     validate_callable_limits(config, duplication_minimum)?;
-    for (name, limits) in [
-        (
-            "modified_cyclomatic_limits",
-            &config.modified_cyclomatic_limits,
-        ),
-        (
-            "conditional_expression_limits",
-            &config.conditional_expression_limits,
-        ),
-        ("boolean_parameter_limits", &config.boolean_parameter_limits),
-    ] {
-        validate_cpp_limits(name, limits)?;
-    }
     if config.cognitive_limits.iter().any(|(&language, &limit)| {
         limit == 0
             || !Rule::CognitiveComplexity.supports(language)
@@ -286,22 +246,13 @@ fn validate_callable_limits(
     config: &Config,
     duplication_minimum: Option<u32>,
 ) -> Result<(), String> {
-    let limits_empty = [
-        &config.limits,
-        &config.callable_line_limits,
-        &config.nesting_limits,
-        &config.parameter_limits,
-        &config.modified_cyclomatic_limits,
-        &config.conditional_expression_limits,
-        &config.boolean_parameter_limits,
-    ]
-    .into_iter()
-    .all(BTreeMap::is_empty);
-    if (limits_empty
+    if (config.limits.is_empty()
+        && config.callable_line_limits.is_empty()
+        && config.nesting_limits.is_empty()
+        && config.parameter_limits.is_empty()
         && duplication_minimum.is_none()
         && !config.finally_exit
-        && !config.empty_handler
-        && !config.macro_control_flow)
+        && !config.empty_handler)
         || config.limits.values().any(|&limit| limit == 0)
     {
         return Err("limits must enable at least one language and be positive".into());
@@ -319,29 +270,16 @@ fn validate_callable_limits(
     Ok(())
 }
 
-fn validate_cpp_limits(name: &str, limits: &BTreeMap<Language, u32>) -> Result<(), String> {
-    if limits
-        .iter()
-        .any(|(language, limit)| *language != Language::Cpp || *limit == 0)
-    {
-        return Err(format!("{name} requires positive limits for C++ (cpp)"));
-    }
-    Ok(())
-}
-
-const LANGUAGES: [Language; 5] = [
+const LANGUAGES: [Language; 4] = [
     Language::Rust,
     Language::Typescript,
     Language::Tsx,
     Language::Python,
-    Language::Cpp,
 ];
 
 fn default_limits() -> BTreeMap<Language, u32> {
-    // Existing policies must explicitly opt in before selecting C++ headers.
     LANGUAGES
         .into_iter()
-        .filter(|&language| language != Language::Cpp)
         .map(|language| (language, DEFAULT_LIMIT))
         .collect()
 }
@@ -460,10 +398,7 @@ impl Baseline {
                 || !rule.supports(identity.language)
                 || matches!(
                     *rule,
-                    Rule::SourceDuplication
-                        | Rule::FinallyExit
-                        | Rule::EmptyHandler
-                        | Rule::MacroControlFlow
+                    Rule::SourceDuplication | Rule::FinallyExit | Rule::EmptyHandler
                 )
                 || *score == 0
             {
@@ -635,7 +570,34 @@ fn read_json<T: DeserializeOwned>(path: &Path, limit: u64) -> Result<T, String> 
     let bytes = bounded_read(path, limit)
         .map_err(|error| error.to_string())?
         .ok_or_else(|| format!("file exceeds {limit} bytes"))?;
-    serde_json::from_slice(&bytes).map_err(|error| error.to_string())
+    serde_json::from_slice(&bytes).map_err(|error| {
+        let detail = error.to_string();
+        if removed_language(&detail) {
+            format!("C++ analysis was removed. Pin v0.11.1 until a separate C++ check is in place, then migrate cpp settings and baseline entries. {detail}")
+        } else {
+            detail
+        }
+    })
+}
+
+// Preserve Serde's original path, line and column diagnostics for invalid policies.
+fn removed_language(detail: &str) -> bool {
+    [
+        "cpp",
+        "modified_cyclomatic_limits",
+        "conditional_expression_limits",
+        "boolean_parameter_limits",
+        "macro_control_flow",
+        "modified-cyclomatic-complexity",
+        "conditional-expression-complexity",
+        "boolean-parameter-count",
+        "macro-control-flow",
+    ]
+    .iter()
+    .any(|key| {
+        detail.starts_with(&format!("unknown variant `{key}`"))
+            || detail.starts_with(&format!("unknown field `{key}`"))
+    })
 }
 
 fn policy_error(kind: ErrorKind, path: &Path, message: String) -> Diagnostic {

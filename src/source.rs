@@ -112,7 +112,10 @@ fn candidate(input: &Input) -> Result<String> {
 }
 
 pub(crate) fn run(input: Input) -> Result<u8> {
-    let candidate = candidate(&input)?;
+    let candidate = {
+        let _merge = crate::timing::span("source_candidate");
+        candidate(&input)?
+    };
     let report = committed_comparison(
         &input.root,
         &input.base,

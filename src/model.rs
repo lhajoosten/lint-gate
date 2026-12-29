@@ -15,14 +15,10 @@ pub enum Rule {
     SourceDuplication,
     FinallyExit,
     EmptyHandler,
-    ModifiedCyclomaticComplexity,
-    ConditionalExpressionComplexity,
-    MacroControlFlow,
-    BooleanParameterCount,
 }
 
 impl Rule {
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 8] = [
         Self::CyclomaticComplexity,
         Self::CognitiveComplexity,
         Self::CallableLines,
@@ -31,10 +27,6 @@ impl Rule {
         Self::SourceDuplication,
         Self::FinallyExit,
         Self::EmptyHandler,
-        Self::ModifiedCyclomaticComplexity,
-        Self::ConditionalExpressionComplexity,
-        Self::MacroControlFlow,
-        Self::BooleanParameterCount,
     ];
 
     pub fn supports(self, language: Language) -> bool {
@@ -43,10 +35,6 @@ impl Rule {
             | Self::CallableLines
             | Self::NestingDepth
             | Self::ParameterCount => true,
-            Self::ModifiedCyclomaticComplexity
-            | Self::ConditionalExpressionComplexity
-            | Self::MacroControlFlow
-            | Self::BooleanParameterCount => language == Language::Cpp,
             Self::FinallyExit | Self::EmptyHandler => matches!(
                 language,
                 Language::Typescript | Language::Tsx | Language::Python
@@ -150,7 +138,7 @@ impl Diagnostic {
     }
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub struct FinallyExit {
     pub rule: Rule,
     #[serde(flatten)]
@@ -161,7 +149,7 @@ pub struct FinallyExit {
     pub message: &'static str,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub struct EmptyHandler {
     pub rule: Rule,
     #[serde(flatten)]
@@ -170,16 +158,5 @@ pub struct EmptyHandler {
     pub range: Range,
     pub cause: &'static str,
     pub body_shape: &'static str,
-    pub message: &'static str,
-}
-
-#[derive(Serialize)]
-pub struct MacroControlFlow {
-    pub rule: Rule,
-    #[serde(flatten)]
-    pub identity: Identity,
-    pub name: String,
-    pub range: Range,
-    pub construct: &'static str,
     pub message: &'static str,
 }

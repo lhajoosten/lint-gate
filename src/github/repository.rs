@@ -1,12 +1,11 @@
 use super::{Result, is_sha, optional};
-use crate::policy::{
-    BASELINE_FILE, CONFIG_FILE, NESTED_BASELINE, NESTED_CONFIG, baseline_path, default_config_path,
-};
+use crate::committed::{self, Tree};
+use crate::policy::{CONFIG_FILE, baseline_path, default_config_path};
 use std::env;
-use std::fs::{self, File};
-use std::io::{self, BufRead, BufReader, Read, Write};
+use std::fs;
+use std::io;
 use std::path::{Component, Path, PathBuf};
-use std::process::{Command, Output, Stdio};
+use std::process::{Command, Output};
 
 pub fn is_object_id(sha: &str) -> bool {
     is_sha(sha, 40) || is_sha(sha, 64)
@@ -23,15 +22,6 @@ pub(crate) fn git(repository: &Path) -> Command {
 
 pub(crate) fn output(repository: &Path, args: &[&str]) -> io::Result<Output> {
     git(repository).args(args).output()
-}
-
-fn has_commit(repository: &Path, revision: &str) -> io::Result<bool> {
-    Ok(output(
-        repository,
-        &["cat-file", "-e", &format!("{revision}^{{commit}}")],
-    )?
-    .status
-    .success())
 }
 
 pub fn path_within(workspace: &Path) -> Result<PathBuf> {
@@ -139,79 +129,9 @@ pub(crate) fn copy_policy(repository: &Path, revision: &str, directory: &Path) -
     if !is_object_id(revision) {
         return Err("the trusted policy revision must be a full Git object ID".into());
     }
-    if !has_commit(repository, revision)? {
-        return Err(format!(
-            "cannot read trusted policy revision {revision}; check out with fetch-depth: 0"
-        )
-        .into());
-    }
-    let (config, baseline) = if has_policy_file(repository, revision, NESTED_CONFIG)? {
-        (NESTED_CONFIG, NESTED_BASELINE)
-    } else if has_policy_file(repository, revision, CONFIG_FILE)? {
-        (CONFIG_FILE, BASELINE_FILE)
-    } else {
-        return Err(format!(
-            "{NESTED_CONFIG} or {CONFIG_FILE} is missing from trusted revision {revision}"
-        )
-        .into());
-    };
-    copy_policy_blob(
-        repository,
-        revision,
-        &directory.join(CONFIG_FILE),
-        config,
-        4 * 1024 * 1024,
-    )?;
-    if has_policy_file(repository, revision, baseline)? {
-        copy_policy_blob(
-            repository,
-            revision,
-            &directory.join(BASELINE_FILE),
-            baseline,
-            16 * 1024 * 1024,
-        )?;
-    }
+    let tree = Tree::load(repository, revision)?;
+    committed::read(repository, |reader| reader.copy_policy(&tree, directory))?;
     Ok(())
-}
-
-fn has_policy_file(repository: &Path, revision: &str, name: &str) -> Result<bool> {
-    let entry = output(repository, &["ls-tree", revision, "--", name])?;
-    let read_error = || format!("cannot read {name} at trusted revision {revision}");
-    if !entry.status.success() {
-        return Err(read_error().into());
-    }
-    if entry.stdout.is_empty() {
-        return Ok(false);
-    }
-    if !(entry.stdout.starts_with(b"100644 blob ") || entry.stdout.starts_with(b"100755 blob ")) {
-        return Err(format!("{name} at trusted revision {revision} must be a regular file").into());
-    }
-    Ok(true)
-}
-
-fn copy_policy_blob(
-    repository: &Path,
-    revision: &str,
-    target: &Path,
-    name: &str,
-    limit: u64,
-) -> Result<()> {
-    let read_error = || format!("cannot read {name} at trusted revision {revision}");
-    let spec = format!("{revision}:{name}");
-    let size = output(repository, &["cat-file", "-s", &spec])?;
-    if !size.status.success() || size_number(&size.stdout).is_none_or(|size| size > limit) {
-        return Err(format!("{} within {limit} bytes", read_error()).into());
-    }
-    let blob = output(repository, &["cat-file", "blob", &spec])?;
-    if !blob.status.success() {
-        return Err(read_error().into());
-    }
-    fs::write(target, blob.stdout)?;
-    Ok(())
-}
-
-fn size_number(bytes: &[u8]) -> Option<u64> {
-    str::from_utf8(bytes).ok()?.trim().parse().ok()
 }
 
 pub fn candidate_revision(repository: &Path) -> Option<String> {
@@ -239,132 +159,9 @@ pub fn materialize_base(repository: &Path, revision: Option<&str>, directory: &P
     let revision = revision
         .filter(|sha| is_object_id(sha))
         .ok_or("an exact pull request base SHA is unavailable")?;
-    if !has_commit(repository, revision)? {
-        return Err(
-            format!("cannot read PR base {revision}; check out with fetch-depth: 0").into(),
-        );
-    }
-    let entries = output(repository, &["ls-tree", "-rz", revision])?;
-    if !entries.status.success() {
-        return Err(format!("cannot list PR base {revision}").into());
-    }
-
-    // Copy committed bytes directly. Checkout filters and archive attributes can change the tree.
-    fs::create_dir(directory)?;
-    let mut child = git(repository)
-        .args(["cat-file", "--batch"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn()?;
-    let mut requests = child.stdin.take().unwrap();
-    let mut blobs = BufReader::new(child.stdout.take().unwrap());
-    let result = copy_blobs(
-        &entries.stdout,
-        directory,
-        revision,
-        &mut requests,
-        &mut blobs,
-    );
-    drop(requests);
-    drop(blobs);
-    if result.is_err() {
-        let _ = child.kill();
-    }
-    let status = child.wait()?;
-    result?;
-    if !status.success() {
-        return Err(format!("cannot finish reading PR base {revision}").into());
-    }
-    Ok(())
-}
-
-fn copy_blobs(
-    entries: &[u8],
-    directory: &Path,
-    revision: &str,
-    mut requests: impl Write,
-    mut blobs: impl BufRead,
-) -> Result<()> {
-    let mut header = Vec::new();
-    for entry in entries
-        .split(|byte| *byte == 0)
-        .filter(|entry| !entry.is_empty())
-    {
-        if let Some((object, relative)) = regular_blob_entry(entry)? {
-            let target = directory.join(relative);
-            fs::create_dir_all(target.parent().unwrap())?;
-            requests.write_all(object)?;
-            requests.write_all(b"\n")?;
-            requests.flush()?;
-            let size = read_blob_size(&mut blobs, &mut header, object, revision)?;
-            write_blob(&mut blobs, &target, size, revision)?;
-        }
-    }
-    Ok(())
-}
-
-fn regular_blob_entry(entry: &[u8]) -> Result<Option<(&[u8], &Path)>> {
-    let tab = entry
-        .iter()
-        .position(|byte| *byte == b'\t')
-        .ok_or("invalid Git tree entry")?;
-    let (metadata, name) = (&entry[..tab], &entry[tab + 1..]);
-    let fields: Vec<_> = metadata.split(|byte| *byte == b' ').collect();
-    let [mode, _, object] = fields.as_slice() else {
-        return Err("invalid Git tree metadata".into());
-    };
-    if !matches!(*mode, b"100644" | b"100755") {
-        return Ok(None);
-    }
-    if name
-        .split(|byte| *byte == b'/')
-        .any(|part| matches!(part, b"" | b"." | b".." | b".git"))
-    {
-        return Err("the PR base contains an invalid source path".into());
-    }
-    #[cfg(unix)]
-    let relative = {
-        use std::os::unix::ffi::OsStrExt;
-        Path::new(std::ffi::OsStr::from_bytes(name))
-    };
-    #[cfg(not(unix))]
-    let relative = Path::new(str::from_utf8(name)?);
-    if relative
-        .components()
-        .any(|part| !matches!(part, Component::Normal(_)))
-    {
-        return Err("the PR base contains an invalid source path".into());
-    }
-    Ok(Some((object, relative)))
-}
-
-fn read_blob_size(
-    blobs: &mut impl BufRead,
-    header: &mut Vec<u8>,
-    object: &[u8],
-    revision: &str,
-) -> Result<u64> {
-    header.clear();
-    blobs.read_until(b'\n', header)?;
-    let fields: Vec<_> = header.split(|byte| *byte == b' ').collect();
-    let [id, b"blob", size] = fields.as_slice() else {
-        return Err(format!("cannot read a source blob from PR base {revision}").into());
-    };
-    let size = size_number(size)
-        .filter(|_| *id == object)
-        .ok_or_else(|| format!("cannot read a source blob from PR base {revision}"))?;
-    Ok(size)
-}
-
-fn write_blob(blobs: &mut impl BufRead, target: &Path, size: u64, revision: &str) -> Result<()> {
-    let mut output = File::create(target)?;
-    if io::copy(&mut blobs.by_ref().take(size), &mut output)? != size {
-        return Err(format!("incomplete source blob from PR base {revision}").into());
-    }
-    let mut newline = [0];
-    blobs.read_exact(&mut newline)?;
-    if newline != [b'\n'] {
-        return Err(format!("invalid source blob from PR base {revision}").into());
-    }
+    let tree = Tree::load(repository, revision)?;
+    committed::read(repository, |reader| {
+        tree.materialize(reader, directory, None)
+    })?;
     Ok(())
 }

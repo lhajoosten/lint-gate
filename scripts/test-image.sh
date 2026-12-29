@@ -2,6 +2,11 @@
 set -euo pipefail
 
 image="ghcr.io/lhajoosten/lint-gate:sha-$(git rev-parse HEAD)"
+source scripts/image-context.sh
+for name in "${lint_gate_notices[@]}"; do
+    docker run --rm --read-only --network none --entrypoint /usr/bin/cat "$image" \
+        "/usr/share/doc/lint-gate/$name" | cmp -- "src/distribution/$name" -
+done
 starter="$PWD/examples/consumer/.lint-gate/policy.json"
 root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT

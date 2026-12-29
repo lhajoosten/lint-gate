@@ -385,3 +385,55 @@ fn source_preserves_typed_tuple_labels_and_inline_import_queries() {
         }
     }
 }
+
+#[cfg(unix)]
+#[test]
+fn sha256_comparison_keeps_unchanged_files_and_ignores_checkout_and_archive_substitutions() {
+    use std::os::unix::fs::symlink;
+    let repo = tempfile::tempdir().unwrap();
+    let root = repo.path();
+    git(root, &["init", "-q", "--object-format=sha256"]);
+    git(root, &["config", "user.name", "Fixture"]);
+    git(root, &["config", "user.email", "fixture@example.invalid"]);
+    git(root, &["config", "commit.gpgsign", "false"]);
+    fs::create_dir(root.join(".lint-gate")).unwrap();
+    fs::write(
+        root.join(".lint-gate/policy.json"),
+        r#"{"mode":"strict","limits":{"rust":1}}"#,
+    )
+    .unwrap();
+    fs::write(root.join(".gitattributes"), "*.rs export-ignore\n").unwrap();
+    fs::write(root.join("stable.rs"), VIOLATION).unwrap();
+    fs::write(root.join("gone.rs"), CLEAN).unwrap();
+    fs::write(root.join("odd\tname\n.dat"), [0, 255, 0]).unwrap();
+    fs::write(root.join("empty.dat"), []).unwrap();
+    symlink("stable.rs", root.join("alias.rs")).unwrap();
+    let base = commit(root, "unchanged violation");
+    fs::rename(root.join("gone.rs"), root.join("moved.rs")).unwrap();
+    fs::write(root.join("new.rs"), "fn added() { if true {} }").unwrap();
+    let head = commit(root, "add another violation and move clean code");
+    fs::write(root.join("new.rs"), CLEAN).unwrap();
+    fs::write(root.join("stable.rs"), CLEAN).unwrap();
+    let run = Command::new(env!("CARGO_BIN_EXE_lint-gate"))
+        .current_dir(root)
+        .args(["source-scan", "--base", &base, "--head", &head])
+        .output()
+        .unwrap();
+    assert_eq!(base.len(), 64);
+    assert_eq!(
+        run.status.code(),
+        Some(1),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    let report: Value = serde_json::from_slice(&run.stdout).unwrap();
+    assert_eq!(report["files_scanned"], 3);
+    let paths = report["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|finding| finding["path"].as_str().unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(paths, ["new.rs", "stable.rs"]);
+    assert_eq!(report["comparison"]["status"], "complete");
+}

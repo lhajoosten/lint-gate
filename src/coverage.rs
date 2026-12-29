@@ -234,10 +234,24 @@ pub(crate) fn validate_revisions(
 }
 fn load_coverage_policy(root: &Path, base: &str) -> Result<Policy, String> {
     let policy_bytes = blob(root, base, ".lint-gate-coverage.json", 4 * 1024 * 1024)?;
+    parse_policy(&policy_bytes)
+}
+
+pub(crate) fn validate_required(policy_bytes: &[u8]) -> Result<(), String> {
+    let policy = parse_policy(policy_bytes)?;
+    if policy.mode != Mode::Strict {
+        return Err("required coverage policy must be strict".into());
+    }
+    globs(&policy.include)?;
+    globs(&policy.exclude)?;
+    Ok(())
+}
+
+fn parse_policy(policy_bytes: &[u8]) -> Result<Policy, String> {
     if policy_bytes.len() > 4 * 1024 * 1024 {
         return Err("coverage policy too large".into());
     }
-    let policy: Policy = serde_json::from_slice(&policy_bytes)
+    let policy: Policy = serde_json::from_slice(policy_bytes)
         .map_err(|e| format!("invalid trusted coverage policy: {e}"))?;
     if policy.minimum > 100 || policy.include.is_empty() {
         return Err(

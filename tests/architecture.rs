@@ -559,3 +559,30 @@ fn pinned_engine_resolves_conditional_exports_after_dependency_installation() {
         "node_modules/@provider/sdk/dist/server.d.ts"
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn legacy_runtime_rejects_different_versions_and_truncated_json() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    file(root, "src/app.ts", "export const app = 1;\n");
+    file(root, "tsconfig.json", "{}\n");
+    let stub = root.join("failure-injection");
+    // Only simulate failures. A matching version does not prove that the
+    // requested engine completed, even when its exit code is zero.
+    for (version, raw, reason) in [
+        ("18.9.1", "{}", "architecture_tool"),
+        ("17.3.8", r#"{"summary":"#, "architecture_output"),
+        ("17.3.8", "{}", "architecture_output"),
+    ] {
+        fs::write(&stub, format!(
+            "#!/bin/sh\nif [ \"$1\" = --version ]; then echo '{version}'; else printf '%s' '{raw}'; fi\n"
+        )).unwrap();
+        fs::set_permissions(&stub, fs::Permissions::from_mode(0o755)).unwrap();
+        let (output, body) = scan(root, stub.to_str().unwrap(), "strict", "error");
+        assert_eq!(output.status.code(), Some(2), "{body}");
+        assert_eq!(body["diagnostics"][0]["kind"], reason, "{body}");
+        assert_eq!(body["findings"], json!([]));
+    }
+}

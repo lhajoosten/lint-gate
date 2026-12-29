@@ -1,0 +1,41 @@
+{
+  "tree": "8575e620dbd058150c2ea9da1d57d610cf1acabb",
+  "worker": "9b14bd6f9fc904700cc9b193cfabebae4c3b792f728be5041898d2f68c3d1f6e",
+  "after": "b246fcaa15ff3d352c43a5021077bddd01243cdcd992c914e551f091e27a4772",
+  "version": "1.98.0",
+  "tsrs_version": "Version 7.1.1-rc (tsrs 7.1.0-rc.5, microsoft/TypeScript@752806420946)",
+  "scope_sha256": "76b4f25951a1aa500a16400cf778f28b0a6ad27646511bc94316898bf41df189",
+  "config_sha256": "fb4b21b41e03ac9c8f4d829c8f83095e54e2e75bcf11acd094c5a0d3f8692122",
+  "projects": [
+    {
+      "name": "tsconfig.json",
+      "roots": 0,
+      "selected": 0
+    },
+    {
+      "name": "tsconfig.app.json",
+      "roots": 287,
+      "selected": 287
+    },
+    {
+      "name": "tsconfig.node.json",
+      "roots": 11,
+      "selected": 1
+    },
+    {
+      "name": "tsconfig.e2e.json",
+      "roots": 26,
+      "selected": 0
+    }
+  ],
+  "files": 288,
+  "uncovered": 0,
+  "type_libraries_missing": {
+    "frontend/tsconfig.app.json": "vite/client",
+    "frontend/tsconfig.node.json": "node"
+  },
+  "rule": "typescript(tsconfig-error)",
+  "tool_exit": 1,
+  "gate_exit": 2,
+  "status": "incomplete"
+}

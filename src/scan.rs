@@ -1,3 +1,8 @@
+mod memo;
+use memo::Memo;
+pub(crate) use memo::candidate;
+use std::thread;
+
 use crate::analyzer::{Analysis, AnalysisOptions, analyze};
 use crate::duplication;
 use crate::grammar::Language;
@@ -35,6 +40,16 @@ pub fn scan_with_paths(root: &Path, policy: &Policy) -> Scan {
 }
 
 pub fn scan(root: &Path, paths: &[PathBuf], policy: &Policy, capture: Capture) -> Scan {
+    scan_internal(root, paths, policy, capture, Memo::Off)
+}
+
+fn scan_internal(
+    root: &Path,
+    paths: &[PathBuf],
+    policy: &Policy,
+    capture: Capture,
+    memo: Memo<'_>,
+) -> Scan {
     let mut scan = Scan::default();
     let root = match root.canonicalize() {
         Ok(root) if root.is_dir() => root,
@@ -55,7 +70,7 @@ pub fn scan(root: &Path, paths: &[PathBuf], policy: &Policy, capture: Capture) -
         return scan;
     }
 
-    scan_files(&root, files, policy, capture, &mut scan);
+    scan_files(&root, files, policy, capture, &mut scan, memo);
     if scan.files_scanned == 0
         && scan.analysis.diagnostics.is_empty()
         && !(policy.allow_empty && paths.is_empty())
@@ -98,48 +113,130 @@ fn discover_selection(
     files
 }
 
+type Budget = Option<(usize, usize)>;
+type FileResult = Result<Option<Analysis>, Diagnostic>;
+
+struct Selection {
+    path: PathBuf,
+    language: Language,
+}
+
+fn select(root: &Path, files: BTreeSet<PathBuf>, policy: &Policy) -> Vec<Selection> {
+    files
+        .into_iter()
+        .filter_map(|path| {
+            let relative = path
+                .strip_prefix(root)
+                .expect("file discovered within scan root");
+            let language = Language::from_path(relative)?;
+            (policy.selects(language) && policy.includes(relative))
+                .then_some(Selection { path, language })
+        })
+        .collect()
+}
+
 fn scan_files(
     root: &Path,
     files: BTreeSet<PathBuf>,
     policy: &Policy,
     capture: Capture,
     scan: &mut Scan,
+    memo: Memo<'_>,
 ) {
-    let mut duplication_budget = policy
+    let mut budget = policy
         .duplication_minimum
         .filter(|_| policy.active(Rule::SourceDuplication))
         .map(|_| (duplication::MAX_TOKENS, duplication::MAX_TOKEN_BYTES));
-    for path in files {
-        match scan_file(root, &path, policy, duplication_budget, capture.explain) {
+    let count = files.len();
+    let selected = select(root, files, policy);
+    scan.files_skipped += count - selected.len();
+    if budget.is_none() && selected.len() >= 8 {
+        let results = parallel(&selected, |input| {
+            scan_file(root, input, policy, None, capture.explain, memo)
+        });
+        for (file, result) in selected.iter().zip(results) {
+            scan.append(root, &file.path, result, capture.paths, &mut budget);
+        }
+    } else {
+        // Duplication has a repository-wide token budget consumed in path order.
+        for file in selected {
+            let result = scan_file(root, &file, policy, budget, capture.explain, memo);
+            scan.append(root, &file.path, result, capture.paths, &mut budget);
+        }
+    }
+}
+
+// Workers claim one input at a time. Lock only the iterator and put each
+// result directly in source order. The caller also runs work, so even if
+// an extra worker cannot be spawned every selected file is still analyzed.
+fn parallel(
+    inputs: &[Selection],
+    run: impl Fn(&Selection) -> FileResult + Sync,
+) -> Vec<FileResult> {
+    let workers = thread::available_parallelism()
+        .map_or(1, usize::from)
+        .min(4);
+    if workers == 1 {
+        return inputs.iter().map(run).collect();
+    }
+    let mut results = (0..inputs.len()).map(|_| None).collect::<Vec<_>>();
+    let pending = std::sync::Mutex::new(inputs.iter().zip(&mut results));
+    let drain = || loop {
+        // Release the lock before reading or parsing the selected file.
+        let next = pending.lock().expect("scan queue lock").next();
+        let Some((file, slot)) = next else { break };
+        *slot = Some(run(file));
+    };
+    thread::scope(|scope| {
+        for _ in 1..workers {
+            if thread::Builder::new().spawn_scoped(scope, drain).is_err() {
+                break;
+            }
+        }
+        drain();
+    });
+    results
+        .into_iter()
+        .map(|r| r.expect("assigned scan result"))
+        .collect()
+}
+
+impl Scan {
+    fn append(
+        &mut self,
+        root: &Path,
+        path: &Path,
+        result: FileResult,
+        capture: bool,
+        budget: &mut Budget,
+    ) {
+        match result {
             Ok(Some(result)) => {
-                scan.files_scanned += 1;
-                capture_path(&mut scan.selected_paths, root, &path, capture.paths);
-                scan.analysis.callables.extend(result.callables);
-                scan.analysis.finally_exits.extend(result.finally_exits);
-                scan.analysis.empty_handlers.extend(result.empty_handlers);
-                scan.analysis
-                    .macro_control_flow
-                    .extend(result.macro_control_flow);
-                scan.analysis.scope_counts.extend(result.scope_counts);
+                self.files_scanned += 1;
+                capture_path(&mut self.selected_paths, root, path, capture);
+                self.analysis.callables.extend(result.callables);
+                self.analysis.finally_exits.extend(result.finally_exits);
+                self.analysis.empty_handlers.extend(result.empty_handlers);
+                self.analysis.scope_counts.extend(result.scope_counts);
                 if result
                     .diagnostics
                     .iter()
-                    .any(|error| error.kind == ErrorKind::DuplicationLimit)
+                    .any(|e| e.kind == ErrorKind::DuplicationLimit)
                 {
-                    duplication_budget = None;
-                    scan.analysis.duplication.clear();
+                    *budget = None;
+                    self.analysis.duplication.clear();
                 }
                 for source in result.duplication {
-                    if let Some((tokens, bytes)) = &mut duplication_budget {
+                    if let Some((tokens, bytes)) = budget {
                         *tokens -= source.tokens;
                         *bytes -= source.bytes;
-                        scan.analysis.duplication.push(source);
+                        self.analysis.duplication.push(source);
                     }
                 }
-                scan.analysis.diagnostics.extend(result.diagnostics);
+                self.analysis.diagnostics.extend(result.diagnostics);
             }
-            Ok(None) => scan.files_skipped += 1,
-            Err(diagnostic) => scan.analysis.diagnostics.push(diagnostic),
+            Ok(None) => self.files_skipped += 1,
+            Err(error) => self.analysis.diagnostics.push(error),
         }
     }
 }
@@ -224,20 +321,17 @@ fn visit_directory(root: &Path, entry: &DirEntry, policy: &Policy) -> bool {
 
 fn scan_file(
     root: &Path,
-    full_path: &Path,
+    input: &Selection,
     policy: &Policy,
-    duplication_budget: Option<(usize, usize)>,
+    duplication_budget: Budget,
     explain: bool,
-) -> Result<Option<Analysis>, Diagnostic> {
+    memo: Memo<'_>,
+) -> FileResult {
+    let full_path = &input.path;
+    let language = input.language;
     let path = full_path
         .strip_prefix(root)
-        .expect("file was discovered within root");
-    let Some(language) = Language::from_path(path) else {
-        return Ok(None);
-    };
-    if !policy.selects(language) || !policy.includes(path) {
-        return Ok(None);
-    }
+        .expect("file selected within root");
     let error = |kind, message| path_error(kind, path, message);
     let relative_path = path;
     let path = slash_path(path)
@@ -245,11 +339,14 @@ fn scan_file(
     let Some(bytes) = read_source(full_path, relative_path)? else {
         return Ok(None);
     };
+    if let Some(result) = memo.take(&path, &bytes) {
+        return Ok(Some(result));
+    }
     let source = std::str::from_utf8(&bytes)
         .map_err(|io| error(ErrorKind::InvalidEncoding, io.to_string()))?;
     let budget =
         duplication_budget.filter(|_| policy.active_for(language, Rule::SourceDuplication));
-    analyze(
+    let result = analyze(
         &path,
         language,
         source,
@@ -257,19 +354,16 @@ fn scan_file(
             duplication_budget: budget,
             explain,
             cyclomatic_enabled: policy.active_for(language, Rule::CyclomaticComplexity),
-            modified_enabled: policy.active_for(language, Rule::ModifiedCyclomaticComplexity),
-            conditional_enabled: policy.active_for(language, Rule::ConditionalExpressionComplexity),
             cognitive_enabled: policy.active_for(language, Rule::CognitiveComplexity),
             finally_enabled: policy.active_for(language, Rule::FinallyExit),
             nesting_enabled: policy.active_for(language, Rule::NestingDepth),
             parameters_enabled: policy.active_for(language, Rule::ParameterCount),
-            boolean_parameters_enabled: policy.active_for(language, Rule::BooleanParameterCount),
             callable_lines_enabled: policy.active_for(language, Rule::CallableLines),
             empty_handler_enabled: policy.active_for(language, Rule::EmptyHandler),
-            macro_control_flow_enabled: policy.active_for(language, Rule::MacroControlFlow),
         },
-    )
-    .map(Some)
+    )?;
+    memo.save(&path, &bytes, &result);
+    Ok(Some(result))
 }
 
 fn read_source(full_path: &Path, path: &Path) -> Result<Option<Vec<u8>>, Diagnostic> {

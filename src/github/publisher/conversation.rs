@@ -1063,12 +1063,7 @@ fn thread_body(
 }
 
 fn explanation(finding: &Value) -> String {
-    let Some(
-        rule @ ("cyclomatic-complexity"
-        | "modified-cyclomatic-complexity"
-        | "conditional-expression-complexity"
-        | "cognitive-complexity"),
-    ) = finding["rule"].as_str()
+    let Some(rule @ ("cyclomatic-complexity" | "cognitive-complexity")) = finding["rule"].as_str()
     else {
         return String::new();
     };
@@ -1108,12 +1103,6 @@ fn finding_detail(finding: &Value) -> String {
             ),
             None => format!("; target {target}"),
         }
-    } else if finding["rule"] == "macro-control-flow" {
-        format!(
-            "; {} ({})",
-            code(&finding["message"]),
-            code(&finding["construct"])
-        )
     } else if finding["rule"] == "finally-exit" || finding["rule"] == "empty-handler" {
         format!("; {}", code(&finding["message"]))
     } else {

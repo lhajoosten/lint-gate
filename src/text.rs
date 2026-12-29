@@ -16,12 +16,17 @@ fn safe(value: &str) -> String {
     escaped
 }
 
-fn rule(rule: Rule) -> String {
-    serde_json::to_value(rule)
-        .expect("rule serializes as a string")
-        .as_str()
-        .expect("rule name")
-        .to_owned()
+fn rule(rule: Rule) -> &'static str {
+    match rule {
+        Rule::CyclomaticComplexity => "cyclomatic-complexity",
+        Rule::CognitiveComplexity => "cognitive-complexity",
+        Rule::CallableLines => "callable-lines",
+        Rule::NestingDepth => "nesting-depth",
+        Rule::ParameterCount => "parameter-count",
+        Rule::SourceDuplication => "source-duplication",
+        Rule::FinallyExit => "finally-exit",
+        Rule::EmptyHandler => "empty-handler",
+    }
 }
 
 pub fn write(mut out: impl Write, report: &Report) -> io::Result<()> {
@@ -91,33 +96,17 @@ fn write_source_finding(mut out: impl Write, finding: &Finding) -> io::Result<()
                 other.range.start.column
             )?;
         }
-        Detail::FinallyExit(_) | Detail::EmptyHandler(_) | Detail::MacroControlFlow(_) => {
-            write_unscored(&mut out, &finding.detail)?
-        }
-        Detail::Architecture(_) => unreachable!(),
-    }
-    Ok(())
-}
-
-fn write_unscored(mut out: impl Write, detail: &Detail) -> io::Result<()> {
-    match detail {
-        Detail::FinallyExit(item) => writeln!(out, ": {}", safe(item.message)),
-        Detail::MacroControlFlow(item) => writeln!(
-            out,
-            ": {} ({}, {})",
-            safe(item.message),
-            safe(&item.name),
-            safe(item.construct)
-        ),
+        Detail::FinallyExit(item) => writeln!(out, ": {}", safe(item.message))?,
         Detail::EmptyHandler(item) => writeln!(
             out,
             ": {} ({}, {})",
             safe(item.message),
             safe(item.cause),
             safe(item.body_shape)
-        ),
-        _ => unreachable!(),
+        )?,
+        Detail::Architecture(_) => unreachable!(),
     }
+    Ok(())
 }
 
 fn cycle_suffix(cycle: &[String]) -> String {

@@ -405,6 +405,59 @@ mod unix {
         }
     }
 
+    fn unscored_changes_link_to_the_revision_containing_the_problem() {
+        let fixture = Fixture::new();
+        let repo = fixture.workspace.join("action-fixture-pass");
+        let policy = json!({
+            "mode":"strict", "limits":{}, "empty_handler":true, "finally_exit":true,
+            "severities":{"empty-handler":"error","finally-exit":"error"}
+        });
+        fs::write(repo.join(CONFIG), policy.to_string()).unwrap();
+        let clean = commit(&repo, "Enable Python contracts");
+        let path = repo.join("run & report.py");
+        fs::write(
+            &path,
+            "def run():\n    try:\n        work()\n    except Exception:\n        pass\n    finally:\n        return None\n",
+        ).unwrap();
+        let broken = commit(&repo, "Discard and suppress errors");
+        let (_, added, result) = fixture.run(
+            fixture.command(&repo, ".").env("LINT_GATE_PR_BASE", &clean),
+            1,
+        );
+        let report = read(&result.unwrap());
+        assert_eq!(report["comparison"]["candidate_revision"], broken);
+        let findings = report["findings"].as_array().unwrap();
+        assert_eq!(findings.len(), 2);
+        fs::write(path, "def run():\n    work()\n").unwrap();
+        let fixed = commit(&repo, "Propagate errors");
+        let (_, removed, result) = fixture.run(
+            fixture
+                .command(&repo, ".")
+                .env("LINT_GATE_PR_BASE", &broken),
+            0,
+        );
+        let report = read(&result.unwrap());
+        assert_eq!(report["comparison"]["candidate_revision"], fixed);
+        for finding in findings {
+            assert!(finding.get("score").is_none() && finding.get("limit").is_none());
+            let start = &finding["range"]["start"]["line"];
+            let link = format!(
+                "https://github.com/example/repo/blob/{broken}/run%20%26%20report.py#L{start}"
+            );
+            for summary in [&added, &removed] {
+                assert!(summary.contains(&link), "{summary}");
+                assert!(
+                    summary.contains(finding["rule"].as_str().unwrap()),
+                    "{summary}"
+                );
+                assert!(
+                    summary.contains(finding["message"].as_str().unwrap()),
+                    "{summary}"
+                );
+            }
+        }
+    }
+
     fn finally_exit_annotations() {
         let fixture = Fixture::new();
         let repo = fixture.workspace.join("action-fixture-pass");
@@ -484,64 +537,6 @@ mod unix {
             assert_normalization_rejected(&fixture, &invalid);
             assert_eq!(action["comparison"]["unchanged"], 1);
         }
-    }
-
-    fn cpp_annotations() {
-        let fixture = Fixture::new();
-        let repo = fixture.workspace.join("action-fixture-pass");
-        let policy = json!({"mode":"strict", "limits":{"cpp":2}, "modified_cyclomatic_limits":{"cpp":2}, "conditional_expression_limits":{"cpp":1}, "macro_control_flow":true, "boolean_parameter_limits":{"cpp":1}, "nesting_limits":{"cpp":1}, "parameter_limits":{"cpp":1}});
-        fs::write(repo.join(CONFIG), policy.to_string()).unwrap();
-        fs::write(
-            repo.join("inline.hpp"),
-            "struct Decoder {\n    static int __stdcall callback(int a);\n    int __stdcall f(bool a) { return a; }\n};\n",
-        )
-        .unwrap();
-        let revision = commit(&repo, "Enable C++ source checks");
-        let mut command = fixture.command(&fixture.workspace, "action-fixture-pass");
-        command.env("LINT_GATE_PR_BASE", &revision);
-        let (_, _, path) = fixture.run(&mut command, 0);
-        assert_eq!(read(&path.unwrap())["findings"], json!([]));
-
-        fs::write(
-            repo.join("inline.hpp"),
-            "struct Decoder {\n    static int __stdcall callback(int a);\n    int __stdcall f(bool a, bool b) { if (a) { auto callback = [value = b ? 1 : 0] { return value; }; return callback(); } return 0; }\n};\n#define CHOOSE(x) ((x) ? 1 : 0)\n",
-        )
-        .unwrap();
-        commit(&repo, "Introduce C++ violations");
-        let (annotation, _, path) = fixture.run(&mut command, 1);
-        let path = path.unwrap();
-        let action = read(&path);
-        let cli = common::command(&fixture.tools)
-            .args(["scan", "--explain", "--root"])
-            .arg(&repo)
-            .output()
-            .unwrap();
-        assert_eq!(cli.status.code(), Some(1));
-        let local: Value = serde_json::from_slice(&cli.stdout).unwrap();
-        assert_eq!(action["findings"], local["findings"]);
-        let findings = action["findings"].as_array().unwrap();
-        assert_eq!(findings.len(), 7);
-        assert_eq!(findings[0]["rule"], "cyclomatic-complexity");
-        assert_eq!(findings[0]["score"], 3);
-        assert_eq!(findings[1]["rule"], "nesting-depth");
-        assert_eq!(findings[1]["score"], 2);
-        assert_eq!(findings[2]["rule"], "parameter-count");
-        assert_eq!(findings[2]["score"], 2);
-        assert_eq!(findings[3]["rule"], "modified-cyclomatic-complexity");
-        assert_eq!(findings[3]["score"], 3);
-        assert_eq!(findings[4]["rule"], "boolean-parameter-count");
-        assert_eq!(findings[4]["score"], 2);
-        assert_eq!(findings[4]["status"], "reported");
-        assert_eq!(findings[5]["rule"], "conditional-expression-complexity");
-        assert_eq!(findings[5]["score"], 2);
-        assert_eq!(findings[6]["rule"], "macro-control-flow");
-        assert_eq!(findings[6]["status"], "reported");
-        assert!(annotation.contains("::warning title=lint-gate quality gate,file=action-fixture-pass/inline.hpp,line=5,col=9::"), "{annotation}");
-        assert_eq!(action["comparison"]["status"], "complete");
-        assert!(annotation.contains("::error title=lint-gate quality gate,file=action-fixture-pass/inline.hpp,line=3,col=5::"), "{annotation}");
-        let normalized = fixture.normalize(&path);
-        assert_eq!(normalized["counts"]["blocking"], 5, "{normalized}");
-        assert_eq!(normalized["counts"]["reported"], 2, "{normalized}");
     }
 
     fn empty_handler_annotations() {
@@ -936,8 +931,8 @@ mod unix {
                 timing_preserves_github_scan();
                 trusted_policy_and_output();
                 external_nested_policy();
+                unscored_changes_link_to_the_revision_containing_the_problem();
                 finally_exit_annotations();
-                cpp_annotations();
                 empty_handler_annotations();
                 exact_event_base_and_synthetic_merge();
                 baseline_reduction_advice();

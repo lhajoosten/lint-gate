@@ -1,6 +1,7 @@
 {
   "name": "lint-gate-architecture-engine",
   "version": "0.0.0",
+  "license": "MIT",
   "private": true,
   "dependencies": {
     "dependency-cruiser": "17.3.8",

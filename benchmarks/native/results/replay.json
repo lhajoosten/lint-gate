@@ -1,0 +1,562 @@
+{
+  "before": "dafbfd45d51b7dfdfc928df242aa721ed8e709dc568c6ddfc273631b36ebcb8b",
+  "after": "7f80736aed4a3f7ca4f971eb8a34aabfe162a0485b1b8b510f900c15f96c034b",
+  "load_before": [
+    4.83349609375,
+    8.23583984375,
+    10.7822265625
+  ],
+  "columns": [
+    "wall_ms",
+    "cpu_ms",
+    "max_rss_kib"
+  ],
+  "native-python": {
+    "receipt_sha256": "412e7db31887bb745278550692b068bf1fea355c5796b0e37e14e1440d5e9d15",
+    "plan": {
+      "before": [
+        [
+          202.689366,
+          190.671,
+          6324
+        ],
+        [
+          423.310714,
+          286.112,
+          6392
+        ],
+        [
+          366.669304,
+          349.31,
+          6272
+        ],
+        [
+          408.20646,
+          395.055,
+          6516
+        ],
+        [
+          419.489757,
+          409.627,
+          6732
+        ],
+        [
+          101.816187,
+          85.603,
+          6392
+        ]
+      ],
+      "after": [
+        [
+          162.758808,
+          146.09,
+          6976
+        ],
+        [
+          192.915879,
+          153.268,
+          6896
+        ],
+        [
+          81.079479,
+          74.818,
+          6936
+        ],
+        [
+          114.650727,
+          101.653,
+          7120
+        ],
+        [
+          122.74029,
+          83.863,
+          6672
+        ],
+        [
+          122.120284,
+          105.06,
+          6668
+        ]
+      ],
+      "stdout_sha256": "5c988f4ef54b8e6c516a9e09e71d1735cbfb7724b35fd5fe0c34935a7d0e857d",
+      "before_timing": {
+        "format_version": 1,
+        "total_ns": 382571355,
+        "stages_ns": {
+          "trusted_plan": 382159057
+        }
+      },
+      "after_timing": {
+        "format_version": 1,
+        "total_ns": 78905476,
+        "stages_ns": {
+          "trusted_plan": 78101789
+        }
+      }
+    },
+    "check": {
+      "before": [
+        [
+          368.704218,
+          346.562,
+          7352
+        ],
+        [
+          373.674119,
+          368.287,
+          7160
+        ],
+        [
+          337.054653,
+          314.216,
+          7116
+        ],
+        [
+          544.172651,
+          519.735,
+          7160
+        ],
+        [
+          318.56579,
+          280.729,
+          7116
+        ],
+        [
+          445.440972,
+          423.534,
+          7140
+        ]
+      ],
+      "after": [
+        [
+          110.488224,
+          106.269,
+          7376
+        ],
+        [
+          162.741708,
+          137.368,
+          7384
+        ],
+        [
+          180.720798,
+          169.946,
+          7508
+        ],
+        [
+          410.317234,
+          285.947,
+          7444
+        ],
+        [
+          130.865898,
+          109.165,
+          7452
+        ],
+        [
+          340.469034,
+          266.609,
+          7384
+        ]
+      ],
+      "stdout_sha256": "fb7356264b4bc5b1ba2fd2bc59b60094723366b00065876fd355960f4bd0334a",
+      "before_timing": {
+        "format_version": 1,
+        "total_ns": 859138802,
+        "stages_ns": {
+          "committed_comparison": 57043220,
+          "discovery": 604201,
+          "evidence_verification": 175667,
+          "materialize_commits": 56069462,
+          "parsing": 66967,
+          "repository_matching": 1228,
+          "scoring_and_token_collection": 16015,
+          "source_reading": 40475,
+          "trusted_plan": 801344946
+        }
+      },
+      "after_timing": {
+        "format_version": 1,
+        "total_ns": 144914357,
+        "stages_ns": {
+          "committed_comparison": 39378354,
+          "discovery": 177798,
+          "evidence_verification": 181105,
+          "materialize_commits": 38768730,
+          "parsing": 119648,
+          "repository_matching": 2059,
+          "scoring_and_token_collection": 16964,
+          "source_reading": 43945,
+          "trusted_plan": 104893079
+        }
+      }
+    }
+  },
+  "load_after": [
+    4.60791015625,
+    7.9609375,
+    10.63671875
+  ],
+  "clean": {
+    "receipt_sha256": "4f191269e6641a0a6a0da6b75ee75ad5d940d2e5ebffc911d61676e04c6ea836",
+    "plan": {
+      "before": [
+        [
+          246.791921,
+          230.112,
+          6188
+        ],
+        [
+          233.391379,
+          226.739,
+          6452
+        ],
+        [
+          432.166834,
+          424.508,
+          6296
+        ],
+        [
+          404.875271,
+          368.337,
+          6544
+        ],
+        [
+          296.002397,
+          278.528,
+          6544
+        ],
+        [
+          233.461195,
+          215.585,
+          6324
+        ]
+      ],
+      "after": [
+        [
+          59.722513,
+          60.862,
+          6720
+        ],
+        [
+          79.751677,
+          65.849,
+          6668
+        ],
+        [
+          93.046643,
+          91.341,
+          6852
+        ],
+        [
+          51.408749,
+          47.661,
+          6764
+        ],
+        [
+          169.955889,
+          142.957,
+          6864
+        ],
+        [
+          79.025118,
+          78.495,
+          6772
+        ]
+      ],
+      "stdout_sha256": "55f1ac8dd2e4c6de981c96cc86268fb0c531b74b582de64c690c5825292f695f",
+      "before_timing": {
+        "format_version": 1,
+        "total_ns": 210907036,
+        "stages_ns": {
+          "trusted_plan": 209573963
+        }
+      },
+      "after_timing": {
+        "format_version": 1,
+        "total_ns": 70845920,
+        "stages_ns": {
+          "trusted_plan": 67185808
+        }
+      }
+    },
+    "check": {
+      "before": [
+        [
+          204.031027,
+          186.527,
+          10132
+        ],
+        [
+          310.168021,
+          259.924,
+          10336
+        ],
+        [
+          581.073415,
+          575.774,
+          10328
+        ],
+        [
+          318.81713,
+          291.299,
+          10280
+        ],
+        [
+          380.402342,
+          338.642,
+          10184
+        ],
+        [
+          800.164599,
+          752.163,
+          10344
+        ]
+      ],
+      "after": [
+        [
+          164.510508,
+          157.021,
+          10484
+        ],
+        [
+          311.759437,
+          278.414,
+          11012
+        ],
+        [
+          232.75663,
+          239.216,
+          10696
+        ],
+        [
+          217.084065,
+          205.47,
+          10756
+        ],
+        [
+          445.889666,
+          338.484,
+          10768
+        ],
+        [
+          185.30522,
+          154.716,
+          11076
+        ]
+      ],
+      "stdout_sha256": "85da45837c1258def7bae642668759b5f210e73d4c5b8c0b742d048ca4870755",
+      "before_timing": {
+        "format_version": 1,
+        "total_ns": 391029429,
+        "stages_ns": {
+          "committed_comparison": 140194216,
+          "discovery": 333488,
+          "evidence_verification": 3794661,
+          "materialize_commits": 134129702,
+          "parsing": 984252,
+          "repository_matching": 2460,
+          "scoring_and_token_collection": 1704359,
+          "source_reading": 293787,
+          "trusted_plan": 243809218
+        }
+      },
+      "after_timing": {
+        "format_version": 1,
+        "total_ns": 174169514,
+        "stages_ns": {
+          "committed_comparison": 99183651,
+          "discovery": 434237,
+          "evidence_verification": 935163,
+          "materialize_commits": 94503724,
+          "parsing": 606350,
+          "repository_matching": 1901,
+          "scoring_and_token_collection": 306885,
+          "source_reading": 244014,
+          "trusted_plan": 72964850
+        }
+      }
+    }
+  },
+  "modular": {
+    "receipt_sha256": "31214643237f5c984e9a4214a786226cbd137f0e5973cb4c25eab6cba24c9c36",
+    "plan": {
+      "before": [
+        [
+          128.62296,
+          123.831,
+          6764
+        ],
+        [
+          214.202891,
+          210.554,
+          6324
+        ],
+        [
+          193.655893,
+          192.084,
+          6456
+        ],
+        [
+          111.200332,
+          109.501,
+          6484
+        ],
+        [
+          103.489007,
+          104.34,
+          6644
+        ],
+        [
+          109.184553,
+          103.401,
+          6744
+        ]
+      ],
+      "after": [
+        [
+          63.831631,
+          60.598,
+          6832
+        ],
+        [
+          88.147693,
+          83.106,
+          6800
+        ],
+        [
+          62.233876,
+          58.006,
+          6928
+        ],
+        [
+          54.66896,
+          57.59,
+          6736
+        ],
+        [
+          69.434599,
+          69.667,
+          6736
+        ],
+        [
+          131.821453,
+          127.661,
+          6916
+        ]
+      ],
+      "stdout_sha256": "15817c931127be5238073edca6cd7e3e6f0676bddd6253d1d219a027e24138e4",
+      "before_timing": {
+        "format_version": 1,
+        "total_ns": 123568288,
+        "stages_ns": {
+          "trusted_plan": 122909261
+        }
+      },
+      "after_timing": {
+        "format_version": 1,
+        "total_ns": 94654544,
+        "stages_ns": {
+          "trusted_plan": 78089331
+        }
+      }
+    },
+    "check": {
+      "before": [
+        [
+          326.827902,
+          315.776,
+          10140
+        ],
+        [
+          224.008478,
+          223.609,
+          10316
+        ],
+        [
+          196.897238,
+          185.769,
+          10020
+        ],
+        [
+          131.207194,
+          127.607,
+          10156
+        ],
+        [
+          260.350369,
+          244.513,
+          9856
+        ],
+        [
+          164.868933,
+          155.858,
+          9540
+        ]
+      ],
+      "after": [
+        [
+          94.162956,
+          81.003,
+          10840
+        ],
+        [
+          118.19259,
+          111.168,
+          10412
+        ],
+        [
+          80.435676,
+          74.813,
+          10496
+        ],
+        [
+          148.181701,
+          120.193,
+          10556
+        ],
+        [
+          106.788988,
+          103.602,
+          10500
+        ],
+        [
+          83.464427,
+          75.21,
+          10520
+        ]
+      ],
+      "stdout_sha256": "bc3f909f062ee6718659a24414b9b7f6c0ae89090c3aabd638e1d05db735cd7a",
+      "before_timing": {
+        "format_version": 1,
+        "total_ns": 105794948,
+        "stages_ns": {
+          "committed_comparison": 30256278,
+          "discovery": 294547,
+          "evidence_verification": 625013,
+          "materialize_commits": 26754238,
+          "parsing": 1829694,
+          "repository_matching": 2287,
+          "scoring_and_token_collection": 200273,
+          "source_reading": 199362,
+          "trusted_plan": 74208630
+        }
+      },
+      "after_timing": {
+        "format_version": 1,
+        "total_ns": 105424666,
+        "stages_ns": {
+          "committed_comparison": 58999060,
+          "discovery": 384728,
+          "evidence_verification": 785109,
+          "materialize_commits": 53107770,
+          "parsing": 547474,
+          "repository_matching": 2029,
+          "scoring_and_token_collection": 231069,
+          "source_reading": 278893,
+          "trusted_plan": 44692656
+        }
+      }
+    }
+  }
+}

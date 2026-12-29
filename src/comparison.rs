@@ -1,7 +1,5 @@
 use crate::duplication::{Match, Occurrence, Pair};
-use crate::model::{
-    Callable, Diagnostic, EmptyHandler, FinallyExit, Identity, MacroControlFlow, Range, Rule,
-};
+use crate::model::{Callable, Diagnostic, EmptyHandler, FinallyExit, Identity, Range, Rule};
 use crate::policy::{BaselineScores, Policy, Severity};
 use crate::{
     ScoredTree, Status, complexity_status, duplication_status, finally_exit_status, unique,
@@ -98,14 +96,6 @@ pub(crate) enum Location {
         body_shape: String,
         message: String,
     },
-    MacroControlFlow {
-        #[serde(flatten)]
-        identity: Identity,
-        name: String,
-        range: Range,
-        construct: String,
-        message: String,
-    },
     Duplication {
         occurrences: [Occurrence; 2],
     },
@@ -121,9 +111,6 @@ impl Observation {
                 identity, range, ..
             }
             | Location::FinallyExit {
-                identity, range, ..
-            }
-            | Location::MacroControlFlow {
                 identity, range, ..
             } => (&identity.path, range),
             Location::Duplication { occurrences } => (&occurrences[0].path, &occurrences[0].range),
@@ -191,7 +178,7 @@ impl Comparison {
     }
 
     pub fn set_policy(&mut self, policy: &Policy) {
-        if policy.finally_exit || policy.empty_handler || policy.macro_control_flow {
+        if policy.finally_exit || policy.empty_handler {
             self.format_version = 2;
         }
     }
@@ -216,7 +203,6 @@ impl Comparison {
         }
         unchanged += self.compare_finally_exits(sides, policy);
         unchanged += self.compare_empty_handlers(sides, policy);
-        unchanged += self.compare_macro_control_flow(sides, policy);
         self.unchanged = Some(unchanged);
         self.changes
             .sort_by(|left, right| left.order().cmp(&right.order()));
@@ -439,55 +425,6 @@ impl Comparison {
         unchanged
     }
 
-    fn compare_macro_control_flow(
-        &mut self,
-        sides: [&ScoredTree<'_>; 2],
-        policy: &Policy,
-    ) -> usize {
-        let mut items: BTreeMap<_, [Vec<_>; 2]> = BTreeMap::new();
-        for (side, tree) in sides.into_iter().enumerate() {
-            for item in &tree.macro_control_flow {
-                items.entry(&item.identity).or_default()[side].push(item);
-            }
-        }
-        let mut unchanged = 0;
-        for (identity, [previous, current]) in items {
-            let ambiguous = sides
-                .iter()
-                .any(|tree| tree.scope_counts.get(identity).copied().unwrap_or_default() > 1);
-            if !ambiguous && previous.len() == 1 && current.len() == 1 {
-                unchanged += 1;
-                continue;
-            }
-            let match_status = if ambiguous {
-                MatchStatus::Ambiguous
-            } else {
-                MatchStatus::Unmatched
-            };
-            for item in previous {
-                self.changes.push(Change {
-                    category: Category::Removed,
-                    match_status,
-                    rule: Rule::MacroControlFlow,
-                    limit: None,
-                    previous: Some(macro_observation(item, policy)),
-                    current: None,
-                });
-            }
-            for item in current {
-                self.changes.push(Change {
-                    category: Category::New,
-                    match_status,
-                    rule: Rule::MacroControlFlow,
-                    limit: None,
-                    previous: None,
-                    current: Some(macro_observation(item, policy)),
-                });
-            }
-        }
-        unchanged
-    }
-
     fn compare_duplicates(
         &mut self,
         sides: [&ScoredTree<'_>; 2],
@@ -632,18 +569,4 @@ fn duplicate_change(before: &Match<'_>, after: &Match<'_>) -> DuplicateChange {
         return DuplicateChange::Changed(Category::Improved);
     }
     DuplicateChange::Unmatched
-}
-
-fn macro_observation(item: &MacroControlFlow, policy: &Policy) -> Observation {
-    Observation {
-        score: None,
-        status: Some(unscored_status(policy, Rule::MacroControlFlow)),
-        location: Location::MacroControlFlow {
-            identity: item.identity.clone(),
-            name: item.name.clone(),
-            range: item.range,
-            construct: item.construct.to_owned(),
-            message: item.message.to_owned(),
-        },
-    }
 }

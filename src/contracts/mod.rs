@@ -30,7 +30,7 @@ pub(crate) struct Arguments {
 }
 
 #[derive(Serialize)]
-struct Report {
+pub(crate) struct Report {
     status: &'static str,
     base: String,
     candidate: String,
@@ -71,11 +71,11 @@ fn identity(name: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-' | b'.'))
 }
 
-fn report<T>(
+fn evaluate_report<T>(
     arguments: &Arguments,
     policy_path: &str,
     evaluate: impl FnOnce(T, serde_json::Value, &mut Report) -> Result<(), String>,
-) -> io::Result<u8>
+) -> (Report, u8)
 where
     T: serde::de::DeserializeOwned,
 {
@@ -107,17 +107,51 @@ where
         }
         Ok(()) => 0,
     };
+    (result, code)
+}
+
+pub(crate) fn validate_required(bytes: &[u8], http: bool) -> Result<(), String> {
+    let invalid = |error: serde_json::Error| format!("invalid required contract: {error}");
+    if http {
+        http::validate_policy(&serde_json::from_slice(bytes).map_err(invalid)?)
+    } else {
+        adapters::validate_policy(&serde_json::from_slice(bytes).map_err(invalid)?).map(|_| ())
+    }
+}
+
+pub(crate) fn calculate(
+    root: &Path,
+    base: &str,
+    candidate: &str,
+    evidence: &Path,
+    http: bool,
+) -> (Report, u8) {
+    let args = Arguments {
+        root: root.into(),
+        base: base.into(),
+        candidate: candidate.into(),
+        evidence: evidence.into(),
+    };
+    evaluate(if http {
+        Command::HttpContract(args)
+    } else {
+        Command::AdapterContract(args)
+    })
+}
+
+pub(crate) fn run(command: Command) -> io::Result<u8> {
+    let (result, code) = evaluate(command);
     serde_json::to_writer_pretty(io::stdout().lock(), &result)?;
     writeln!(io::stdout().lock())?;
     Ok(code)
 }
 
-pub(crate) fn run(command: Command) -> io::Result<u8> {
+fn evaluate(command: Command) -> (Report, u8) {
     match command {
         Command::HttpContract(arguments) => {
-            report(&arguments, ".lint-gate/http-contract.json", http::evaluate)
+            evaluate_report(&arguments, ".lint-gate/http-contract.json", http::evaluate)
         }
-        Command::AdapterContract(arguments) => report(
+        Command::AdapterContract(arguments) => evaluate_report(
             &arguments,
             ".lint-gate/adapter-contract.json",
             adapters::evaluate,

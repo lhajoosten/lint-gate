@@ -16,6 +16,16 @@ docker pull lhajoosten/lint-gate:v0.11.0
 
 [Architecture diagram](docs/architecture-diagram.md).
 
+## License
+
+Lint Gate is available under the [MIT License](LICENSE). See the [licensing scope](LICENSING.md) and [third-party attribution](NOTICE).
+
+## Lint Gate 2.0 candidate
+
+The opt-in [combined check](docs/lint-gate-2.md) runs the existing comparison and verifies signed results from [pinned native tools](docs/native-engines.md). Preview the effective policy with `lint-gate check --root . --base "$BASE" --candidate "$HEAD" --plan`. Only a full check with trusted evidence can pass a required gate. Existing provider commands remain available.
+
+See the [local benchmark](benchmarks/native/README.md), [qualification roadmap](docs/lint-gate-2-roadmap.md), [image notices](docs/image-notices.md) and [C++ migration](#migrating-c-policies) before changing any required check.
+
 ## Choose a provider
 
 | Provider | Required check | Authentication |
@@ -60,6 +70,10 @@ For pull requests, copy [the container workflow](examples/container.yml) into `.
 
 Forks scan without a token. Closed or outdated PRs and dirty checkouts receive no comment. A denied comment produces a warning and leaves the gate result intact. To run read-only, remove the write permission and token, and omit `--comment`. Use the [App publisher](docs/github-app-check.md) for a dedicated identity, inline review threads or cross-fork feedback. The image includes Git and the Rust scanner. Use the existing architecture-enabled workflow for the optional Node.js engine.
 
+## Migrating C++ policies
+
+The next breaking scanner release removes opt-in C++ and header analysis. Keep the v0.11.1 scanner pinned until a separate reviewed C++ check protects those files. Remove C++ limits, severities and matching baseline entries together. Explicit C++ settings fail validation with exit 2. Rust, TypeScript, TSX and Python keep their scoring versions.
+
 ## Run locally
 
 Build the CLI with Rust 1.88 or newer and a C compiler. The resulting binary bundles the grammars and scans source directly.
@@ -90,7 +104,7 @@ Optionally set `"callable_line_limits": {"rust": 50, "typescript": 50, "tsx": 50
 
 Two more optional maps set maximum control-flow depth and parameter count. For example, `"nesting_limits": {"rust": 3, "python": 3}` and `"parameter_limits": {"typescript": 5, "tsx": 5}` enable those checks only for the listed languages. Use `nesting-depth` and `parameter-count` in `severities`. See [nesting and parameters](docs/rules/callable-lines.md#nesting-and-parameters) for the counting rules.
 
-Both complexity rules default to a limit of **12**. Omitting `limits` enables cyclomatic complexity in Rust, TypeScript, TSX and Python. C++ is opt-in. If supplied, `limits` selects the enabled languages and gives their cyclomatic limits. Cognitive complexity runs for enabled TypeScript and TSX. Set `cognitive_limits` to override either cognitive limit independently. To enable Python cognitive complexity, set `cognitive_limits.python` alongside `limits.python`; omitting it leaves Python cognitive analysis disabled.
+Both complexity rules default to a limit of **12**. Omitting `limits` enables cyclomatic complexity in Rust, TypeScript, TSX and Python. If supplied, `limits` selects the enabled languages and gives their cyclomatic limits. Cognitive complexity runs for enabled TypeScript and TSX. Set `cognitive_limits` to override either cognitive limit independently. To enable Python cognitive complexity, set `cognitive_limits.python` alongside `limits.python`; omitting it leaves Python cognitive analysis disabled.
 
 Set `severities` to override enforcement per stable rule ID. `pass` disables the rule, `warn` reports findings without blocking or using baseline exceptions, and `error` follows the configured mode. Missing entries retain the existing mode behavior, and severity does not enable a rule that is otherwise inactive.
 
@@ -110,7 +124,7 @@ Set `severities` to override enforcement per stable rule ID. `pass` disables the
 }
 ```
 
-TypeScript uses limits 10 and 15 in this example. TSX uses 12 for both rules. Selectable extensions are `.rs`, `.ts`, `.mts`, `.cts`, `.tsx`, `.py`, and `.pyi`. Set `cpp` in a callable rule limit map to scan C++ sources (`.cpp`, `.cc`, `.cxx`, `.C`) and headers (`.hpp`, `.hh`, `.hxx`, `.h`). See the [C++ rule coverage and header selection](docs/rules/cpp.md) and [mixed-language policy](examples/mixed-language-policy.json). Complexity limits must be positive integers, and a score equal to its complexity limit passes. `include` defaults to all paths and `exclude` defaults to empty. Globs are relative to the source root and use slash separators. Exclusions take precedence. The scanner prunes excluded directories and Git metadata, skips symlinks and unselected files it encounters, and reads up to 4 MiB per regular UTF-8 source file. A selection must include at least one source file.
+TypeScript uses limits 10 and 15 in this example. TSX uses 12 for both rules. Selectable extensions are `.rs`, `.ts`, `.mts`, `.cts`, `.tsx`, `.py`, and `.pyi`. See the [mixed-language policy](examples/mixed-language-policy.json). Complexity limits must be positive integers, and a score equal to its complexity limit passes. `include` defaults to all paths and `exclude` defaults to empty. Globs are relative to the source root and use slash separators. Exclusions take precedence. The scanner prunes excluded directories and Git metadata, skips symlinks and unselected files it encounters, and reads up to 4 MiB per regular UTF-8 source file. A selection must include at least one source file.
 
 Set `"allow_empty": true` in the repository policy to let whole-repository scans succeed with zero files selected. This lets the reusable workflow run on every pull request and push while the repository is waiting for its first source files. A clean empty scan has zero files and zero findings. Explicit path selections still require a matching source file, and invalid policy or source errors still fail.
 
