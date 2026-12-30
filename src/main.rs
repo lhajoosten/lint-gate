@@ -19,6 +19,8 @@ mod scan;
 mod source;
 mod text;
 mod timing;
+#[cfg(feature = "tui")]
+mod tui;
 
 use crate::analyzer::Analysis;
 use crate::baseline_review::review_baseline;
@@ -67,8 +69,8 @@ enum Command {
     #[command(flatten)]
     Contract(contracts::Command),
 
-    /// Verify the committed comparison, required native engines and signed test evidence.
-    Check(check::Input),
+    #[command(flatten)]
+    Review(ReviewCommand),
     #[command(flatten)]
     Evidence(CoverageCommand),
     /// Scan an independently verified Source pull request merge commit.
@@ -123,6 +125,15 @@ enum Command {
         #[command(flatten)]
         settings: Settings,
     },
+}
+
+#[derive(Subcommand)]
+enum ReviewCommand {
+    /// Verify the committed comparison, required native engines and signed test evidence.
+    Check(check::Input),
+    #[cfg(feature = "tui")]
+    /// Browse saved check reports without running analysis.
+    Tui(tui::Input),
 }
 
 #[derive(Subcommand)]
@@ -717,10 +728,18 @@ fn run_coverage(command: CoverageCommand) -> io::Result<u8> {
     }
 }
 
+fn run_review(command: ReviewCommand) -> io::Result<u8> {
+    match command {
+        ReviewCommand::Check(input) => check::run(input),
+        #[cfg(feature = "tui")]
+        ReviewCommand::Tui(input) => Ok(tui::run(input)),
+    }
+}
+
 fn run(command: Command) -> io::Result<u8> {
     match command {
         Command::Github(command) => Ok(run_github(command)),
-        Command::Check(input) => check::run(input),
+        Command::Review(command) => run_review(command),
         Command::Contract(command) => contracts::run(command),
         Command::Evidence(command) => run_coverage(command),
         Command::Scan {

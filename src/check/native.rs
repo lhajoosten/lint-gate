@@ -278,16 +278,22 @@ impl Context<'_> {
         {
             return Err("Oxlint selection or summary is incomplete".into());
         }
+        // The committed tree is immutable. Keep at most one bounded source per job.
+        let mut previous = None;
         data.diagnostics
             .into_iter()
-            .map(|item| self.ox_diagnostic(item))
+            .map(|item| self.ox_diagnostic(item, &mut previous))
             .collect()
     }
 
-    fn ox_diagnostic(&self, item: OxDiagnostic) -> Result<Finding> {
+    fn ox_diagnostic(
+        &self,
+        item: OxDiagnostic,
+        previous: &mut Option<(String, String)>,
+    ) -> Result<Finding> {
         let config = item.code == super::typescript::CONFIG_ERROR;
         let path = self.run.oxlint_file(self.job, &item.filename, config)?;
-        let text = source(self.tree, &path)?;
+        let text = adjacent_source(previous, self.tree, &path)?;
         let level = severity(&item.severity)?;
         let mut message = item.message;
         if config && let Some(help) = item.help {
@@ -296,11 +302,25 @@ impl Context<'_> {
         }
         let finding = Finding::new(self.job, path, item.code, level, message)?;
         match item.labels.first() {
-            Some(label) => label.span.locate(&text, finding),
+            Some(label) => label.span.locate(text, finding),
             None if config => Ok(finding),
             None => Err("missing Oxlint location".into()),
         }
     }
+}
+
+fn adjacent_source<'a>(
+    previous: &'a mut Option<(String, String)>,
+    tree: &Path,
+    path: &str,
+) -> Result<&'a str> {
+    if previous.as_ref().is_none_or(|(name, _)| name != path) {
+        *previous = Some((path.to_owned(), source(tree, path)?));
+    }
+    previous
+        .as_ref()
+        .map(|(_, text)| text.as_str())
+        .ok_or_else(|| "missing source".into())
 }
 
 impl Span {
@@ -330,7 +350,7 @@ struct EslintFile {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Eslint {
-    rule_id: String,
+    rule_id: Option<String>,
     severity: u8,
     message: String,
     line: usize,
@@ -350,7 +370,7 @@ impl Context<'_> {
             let path = self.run.file(self.job, &file.file_path)?;
             let errors = file.messages.iter().filter(|m| m.severity == 2).count();
             if !seen.insert(path.clone())
-                || file.fatal_error_count != 0
+                || file.fatal_error_count != file.messages.iter().filter(|m| m.fatal).count()
                 || file.error_count != errors
                 || file.warning_count != file.messages.len() - errors
             {
@@ -368,9 +388,16 @@ impl Context<'_> {
     }
 
     fn eslint_finding(&self, path: &str, text: &str, d: Eslint) -> Result<Finding> {
-        let level = match (d.fatal, d.severity) {
-            (false, 1) => Severity::Warn,
-            (false, 2) => Severity::Error,
+        let (rule, level) = match (d.fatal, d.severity, d.rule_id) {
+            (true, 2, None) => (ESLINT_PARSE.to_owned(), Severity::Error),
+            (false, severity @ (1 | 2), Some(rule)) if rule != ESLINT_PARSE => (
+                rule,
+                if severity == 1 {
+                    Severity::Warn
+                } else {
+                    Severity::Error
+                },
+            ),
             _ => return Err("ESLint could not complete analysis".into()),
         };
         let start = character_position(text, d.line, d.column, true)?;
@@ -379,14 +406,17 @@ impl Context<'_> {
             (None, None) => None,
             _ => return Err("partial ESLint location".into()),
         };
-        Finding::new(self.job, path.into(), d.rule_id, level, d.message)?.located(start, end)
+        Finding::new(self.job, path.into(), rule, level, d.message)?.located(start, end)
     }
 }
+
+const ESLINT_PARSE: &str = "eslint/parser-error";
 
 /// These are failures to analyze the full input even if a policy maps them
 /// to warnings. Keep their exact location separate from verified defects.
 pub(super) fn incomplete(engine: Engine, rule: &str) -> bool {
     match engine {
+        Engine::Eslint => rule == ESLINT_PARSE,
         Engine::Ruff => matches!(rule, "invalid-syntax" | "E902" | "E999"),
         Engine::Oxlint => matches!(rule, "typescript(TS2307)" | super::typescript::CONFIG_ERROR),
         Engine::Ty => matches!(

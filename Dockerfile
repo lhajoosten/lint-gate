@@ -4,6 +4,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends git ca-certific
     && rm -rf /var/lib/apt/lists/*
 COPY --chmod=755 lint-gate /usr/local/bin/lint-gate
 COPY --chmod=644 src/distribution/LICENSE src/distribution/LICENSING.md src/distribution/NOTICE src/distribution/THIRD_PARTY_NOTICES.txt /usr/share/doc/lint-gate/
+# Multi-source COPY can apply the file mode to a newly created directory.
+RUN chmod 0755 /usr/share/doc/lint-gate
 USER 65534:65534
 WORKDIR /workspace
 ENV GITHUB_WORKSPACE=/workspace RUNNER_TEMP=/tmp

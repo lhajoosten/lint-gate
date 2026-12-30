@@ -9,6 +9,9 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
+if not __debug__:
+    raise SystemExit(2)
+
 type Object = dict[str, Any]
 type Change = tuple[str, Any]
 

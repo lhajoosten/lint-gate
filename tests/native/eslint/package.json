@@ -1,0 +1,10 @@
+{
+  "name": "lint-gate-eslint-fixture",
+  "private": true,
+  "dependencies": {
+    "eslint": "10.0.0",
+    "@typescript-eslint/parser": "8.79.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "typescript": "5.9.3"
+  }
+}

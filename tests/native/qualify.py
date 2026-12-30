@@ -10,6 +10,9 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+if not __debug__:
+    raise SystemExit(2)
+
 RUNNER = Path(__file__).resolve().parents[2] / "scripts" / "collect-native.py"
 type Object = dict[str, Any]
 

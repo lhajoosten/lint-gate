@@ -50,13 +50,14 @@ pub struct Profile {
 }
 
 #[derive(Serialize)]
-pub struct Effective {
+#[cfg_attr(feature = "tui", derive(Deserialize), serde(deny_unknown_fields))]
+pub struct Effective<S = &'static str> {
     pub template: Template,
     pub package: Option<String>,
     roles: BTreeMap<String, Role>,
     pub denied: BTreeMap<String, Edge>,
     pub allowed: Vec<Edge>,
-    pub cycles: &'static str,
+    pub cycles: S,
 }
 
 pub const CYCLES: &str = "lg_cycles";

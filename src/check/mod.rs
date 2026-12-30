@@ -6,6 +6,8 @@ mod import_linter;
 mod manifest;
 mod native;
 mod plan;
+#[cfg(feature = "tui")]
+pub(crate) use plan::{Job, Plan, Test};
 mod profile;
 mod report;
 mod type_coverage;
@@ -47,7 +49,7 @@ pub(crate) struct Input {
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize)]
 #[serde(rename_all = "kebab-case")]
-enum Engine {
+pub(crate) enum Engine {
     Ruff,
     Ty,
     Oxlint,
@@ -90,7 +92,7 @@ impl Engine {
     }
 }
 
-fn identifier(value: &str) -> bool {
+pub(crate) fn identifier(value: &str) -> bool {
     (1..=48).contains(&value.len())
         && value.as_bytes()[0].is_ascii_alphabetic()
         && value
@@ -109,7 +111,7 @@ fn hex<const N: usize>(text: &str) -> Result<[u8; N]> {
     Ok(bytes)
 }
 
-fn digest(bytes: &[u8]) -> String {
+pub(crate) fn digest(bytes: &[u8]) -> String {
     use std::fmt::Write;
     let mut result = String::new();
     for byte in hash(&SHA256, bytes).as_ref() {

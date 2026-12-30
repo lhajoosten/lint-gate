@@ -560,6 +560,20 @@ fn legacy_plugin_json_requires_complete_coverage_and_utf16_locations() {
     let healthy = json!([{"filePath":"/job/main.js","messages":[],"errorCount":0,"fatalErrorCount":0,"warningCount":0}]);
     envelope["runs"][0]["stdout"] = healthy.to_string().into();
     repo.verify(&envelope, 0);
+    let mut fatal = healthy.clone();
+    fatal[0]["fatalErrorCount"] = 1.into();
+    fatal[0]["errorCount"] = 1.into();
+    fatal[0]["messages"] = json!([{"ruleId":null,"fatal":true,"severity":2,
+        "message":"Parsing error","line":1,"column":7}]);
+    envelope["runs"][0]["exit_code"] = 1.into();
+    envelope["runs"][0]["stdout"] = fatal.to_string().into();
+    let incomplete = repo.verify(&envelope, 2);
+    let issue = &incomplete["engines"][0]["issues"][0];
+    assert_eq!(issue["start"]["column"], 9);
+    assert_eq!(issue["rule"], "eslint/parser-error");
+    assert_eq!(issue["path"], "app/main.js");
+    envelope["runs"][0]["exit_code"] = 0.into();
+    repo.verify(&envelope, 2);
     let mut warning = healthy.clone();
     warning[0]["warningCount"] = 1.into();
     warning[0]["messages"] = json!([{"ruleId":"project/boundary","severity":1,

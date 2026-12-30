@@ -72,20 +72,21 @@ impl Test {
 }
 
 #[derive(Serialize)]
-pub struct Job {
+#[cfg_attr(feature = "tui", derive(Deserialize), serde(deny_unknown_fields))]
+pub struct Job<S = &'static str> {
     pub id: String,
     pub engine: Engine,
-    pub version: &'static str,
+    pub version: S,
     pub root: String,
     pub files: Vec<String>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub cargo_manifests: Vec<String>,
     pub rules: BTreeMap<String, Severity>,
     pub type_aware: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub type_coverage: Option<&'static str>,
+    pub type_coverage: Option<S>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub tsrs_version: Option<&'static str>,
+    pub tsrs_version: Option<S>,
     pub timeout_ms: u64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub config_path: Option<String>,
@@ -93,21 +94,22 @@ pub struct Job {
     pub config_sha256: String,
     pub scope_sha256: String,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub profile: Option<Effective>,
+    pub profile: Option<Effective<S>>,
     // Parsed once from the exact config already bound to this plan.
     #[serde(skip)]
     pub contracts: Option<Contracts>,
 }
 
 #[derive(Serialize)]
-pub struct Plan {
+#[cfg_attr(feature = "tui", derive(Deserialize), serde(deny_unknown_fields))]
+pub struct Plan<S = &'static str> {
     pub schema: u32,
     pub base: String,
     pub candidate: String,
     pub policy_sha256: String,
     pub source: SourcePolicy,
     pub runner_sha256: String,
-    pub jobs: Vec<Job>,
+    pub jobs: Vec<Job<S>>,
     pub tests: BTreeMap<Test, String>,
     pub changed_policies: Vec<String>,
     #[serde(skip)]
@@ -115,8 +117,9 @@ pub struct Plan {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "tui", derive(Deserialize), serde(deny_unknown_fields))]
 pub struct SourcePolicy {
-    mode: crate::Mode,
+    pub mode: crate::Mode,
     config_sha256: String,
     baseline_sha256: Option<String>,
     scoring_version: u32,

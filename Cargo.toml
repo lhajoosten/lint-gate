@@ -28,3 +28,16 @@ zip = { version = "=4.6.1", default-features = false, features = ["deflate-flate
 name = "action-fixture"
 path = "tests/action_fixture.rs"
 harness = false
+
+[features]
+default = []
+tui = ["dep:ratatui", "dep:signal-hook"]
+
+[target.'cfg(unix)'.dependencies]
+signal-hook = { version = "=0.3.18", optional = true, default-features = false }
+
+[dependencies.ratatui]
+version = "=0.30.2"
+optional = true
+default-features = false
+features = ["crossterm", "unstable-rendered-line-info"]
