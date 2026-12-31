@@ -1407,7 +1407,7 @@ fn conversation_bounds_threads_and_can_replace_a_moved_thread_at_the_limit() {
 }
 
 #[test]
-fn workflow_comment_updates_only_its_own_current_summary_and_preserves_gate() {
+fn workflow_comment_reconciles_each_run_and_preserves_gate() {
     let mock = Mock::new();
     let repo = tempfile::tempdir().unwrap();
     let runner = tempfile::tempdir().unwrap();
@@ -1440,22 +1440,25 @@ fn workflow_comment_updates_only_its_own_current_summary_and_preserves_gate() {
         "test",
     ]);
     let sha = git(&["rev-parse", "HEAD"]);
-    let scan = || {
+    let invoke = |run_id: &str, attempt: &str, expected| {
+        let revision = git(&["rev-parse", "HEAD"]);
         let out = mock.step(None, BRANCH_SHA, "github-scan", |cmd| {
             cmd.arg("--comment")
                 .env("GITHUB_WORKSPACE", repo.path())
                 .env("RUNNER_TEMP", runner.path())
                 .env("GITHUB_TOKEN", "workflow-token")
                 .env("GITHUB_REF", "refs/pull/7/merge")
-                .env("GITHUB_SHA", &sha)
+                .env("GITHUB_SHA", &revision)
                 .env("LINT_GATE_PR_BASE", &sha)
                 .env("GITHUB_EVENT_NAME", "pull_request")
-                .env("GITHUB_RUN_ID", "102")
-                .env("GITHUB_RUN_ATTEMPT", "1");
+                .env("GITHUB_RUN_ID", run_id)
+                .env("GITHUB_RUN_ATTEMPT", attempt);
         });
-        assert_eq!(out.status.code(), Some(1), "{out:?}");
+        assert_eq!(out.status.code(), Some(expected), "{out:?}");
         String::from_utf8(out.stdout).unwrap()
     };
+    let run = |id, attempt| invoke(id, attempt, 1);
+    let scan = || run("102", "1");
     let state = || mock.state.lock().unwrap();
     state().pr["merge_commit_sha"] = json!(sha);
     state().pr["base"]["sha"] = json!(sha);
@@ -1475,17 +1478,68 @@ fn workflow_comment_updates_only_its_own_current_summary_and_preserves_gate() {
         "{body}"
     );
     scan();
-    assert_eq!(state().writes, ["POST", "PATCH"]);
-    state().issue["user"] = json!({"login":"reviewer", "type":"User"});
+    assert_eq!(state().writes, ["POST"], "identical delivery");
+    run("102", "2");
+    assert_eq!(state().writes, ["POST", "PATCH"], "retry");
+    assert!(
+        state().issue["body"]
+            .as_str()
+            .unwrap()
+            .contains("attempts/2")
+    );
     scan();
-    assert_eq!(state().writes, ["POST", "PATCH", "POST"]);
+    assert_eq!(state().writes.len(), 2, "late attempt");
+    run("103", "1");
+    assert_eq!(
+        state().writes,
+        ["POST", "PATCH", "POST"],
+        "same head, new run"
+    );
+    let body = state().issue["body"].as_str().unwrap().to_owned();
+    assert!(body.contains(HEAD) && body.contains(&sha) && body.contains("Run 103"));
+    state().pr["head"]["sha"] = json!(BASE);
+    run("103", "2");
+    assert_eq!(state().writes.len(), 3, "conflicting run identity");
+    state().pr["head"]["sha"] = json!(HEAD);
+    state().issue["body"] = json!("<!-- lint-gate:workflow-summary:v1 -->");
+    run("104", "1");
+    assert_eq!(state().writes.last().unwrap(), "POST", "legacy history");
+    state().issue["user"] = json!({"login":"reviewer", "type":"User"});
+    run("104", "2");
+    assert_eq!(state().writes.len(), 5);
+    assert_eq!(state().writes.last().unwrap(), "POST");
     state().pr["merge_commit_sha"] = json!(MERGE);
     scan();
-    assert_eq!(state().writes.len(), 3);
+    assert_eq!(state().writes.len(), 5);
     state().pr["merge_commit_sha"] = json!(sha);
     fs::write(repo.path().join("untracked.txt"), "local change").unwrap();
     scan();
-    assert_eq!(state().writes.len(), 3);
+    assert_eq!(state().writes.len(), 5);
     state().rejected = true;
     assert!(scan().contains("403"));
+    state().rejected = false;
+    fs::remove_file(repo.path().join("untracked.txt")).unwrap();
+    fs::write(repo.path().join("file.rs"), "fn f() {}").unwrap();
+    git(&[
+        "-c",
+        "user.email=test@example.com",
+        "-c",
+        "user.name=Test",
+        "commit",
+        "--no-gpg-sign",
+        "-qam",
+        "fix",
+    ]);
+    let fixed = git(&["rev-parse", "HEAD"]);
+    state().pr["merge_commit_sha"] = json!(fixed);
+    state().pr["head"]["sha"] = json!(fixed);
+    invoke("105", "1", 0);
+    let green = state().issue["body"].as_str().unwrap().to_owned();
+    assert!(
+        green.contains("Passed") && green.contains(&fixed) && green.contains("No action required"),
+        "{green}"
+    );
+    assert_eq!(state().writes.len(), 6);
+    invoke("105", "1", 0);
+    assert_eq!(state().writes.len(), 6);
 }

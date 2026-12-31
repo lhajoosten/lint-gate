@@ -1,0 +1,243 @@
+{
+  "105": {
+    "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "head": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "scan": 1,
+    "exit": 1,
+    "mode": "complete",
+    "gate": {
+      "status": "blocking",
+      "source": "blocking",
+      "coverage": {
+        "status": "passed",
+        "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "candidate": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "minimum": 100,
+        "covered": 1,
+        "total": 1,
+        "missed": [],
+        "excluded": [
+          ".lint-gate/policy.json",
+          "automatic-control.txt",
+          "azure-pipelines.yml"
+        ],
+        "errors": []
+      }
+    },
+    "findings": [
+      {
+        "rule": "cyclomatic-complexity",
+        "path": "sample.rs",
+        "language": "rust",
+        "scope": [
+          {
+            "kind": "function",
+            "name": "score"
+          }
+        ],
+        "name": "score",
+        "range": {
+          "start": {
+            "line": 1,
+            "column": 1
+          },
+          "end": {
+            "line": 1,
+            "column": 58
+          }
+        },
+        "score": 2,
+        "contributions": [
+          {
+            "construct": "branch",
+            "points": 1,
+            "nesting": 0,
+            "range": {
+              "start": {
+                "line": 1,
+                "column": 31
+              },
+              "end": {
+                "line": 1,
+                "column": 56
+              }
+            }
+          }
+        ],
+        "limit": 1,
+        "severity": "error",
+        "status": "blocking"
+      }
+    ]
+  },
+  "106": {
+    "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "head": "cccccccccccccccccccccccccccccccccccccccc",
+    "scan": 0,
+    "exit": 2,
+    "mode": "missing",
+    "gate": {
+      "status": "incomplete",
+      "source": "passed",
+      "coverage": {
+        "status": "incomplete",
+        "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "candidate": "cccccccccccccccccccccccccccccccccccccccc",
+        "minimum": 100,
+        "covered": 0,
+        "total": 0,
+        "missed": [],
+        "excluded": [],
+        "errors": [
+          "cannot read LCOV: No such file or directory (os error 2)"
+        ]
+      }
+    },
+    "findings": []
+  },
+  "107": {
+    "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "head": "dddddddddddddddddddddddddddddddddddddddd",
+    "scan": 0,
+    "exit": 0,
+    "mode": "complete",
+    "gate": {
+      "status": "passed",
+      "source": "passed",
+      "coverage": {
+        "status": "passed",
+        "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "candidate": "dddddddddddddddddddddddddddddddddddddddd",
+        "minimum": 100,
+        "covered": 1,
+        "total": 1,
+        "missed": [],
+        "excluded": [
+          "automatic-control.txt",
+          "azure-pipelines.yml"
+        ],
+        "errors": []
+      }
+    },
+    "findings": []
+  },
+  "3": {
+    "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "head": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "scan": 1,
+    "exit": 1,
+    "mode": "complete",
+    "gate": {
+      "status": "blocking",
+      "source": "blocking",
+      "coverage": {
+        "status": "passed",
+        "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "candidate": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "minimum": 100,
+        "covered": 1,
+        "total": 1,
+        "missed": [],
+        "excluded": [
+          ".source/workflows/feedback.ts"
+        ],
+        "errors": []
+      }
+    },
+    "findings": [
+      {
+        "rule": "cyclomatic-complexity",
+        "path": "sample.rs",
+        "language": "rust",
+        "scope": [
+          {
+            "kind": "function",
+            "name": "shipping_fee"
+          }
+        ],
+        "name": "shipping_fee",
+        "range": {
+          "start": {
+            "line": 1,
+            "column": 1
+          },
+          "end": {
+            "line": 6,
+            "column": 2
+          }
+        },
+        "score": 3,
+        "contributions": [
+          {
+            "construct": "branch",
+            "points": 2,
+            "nesting": 0,
+            "range": {
+              "start": {
+                "line": 2,
+                "column": 5
+              },
+              "end": {
+                "line": 4,
+                "column": 6
+              }
+            }
+          }
+        ],
+        "limit": 1,
+        "severity": "error",
+        "status": "blocking"
+      }
+    ]
+  },
+  "4": {
+    "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "head": "ffffffffffffffffffffffffffffffffffffffff",
+    "scan": 0,
+    "exit": 2,
+    "mode": "missing",
+    "gate": {
+      "status": "incomplete",
+      "source": "passed",
+      "coverage": {
+        "status": "incomplete",
+        "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "candidate": "ffffffffffffffffffffffffffffffffffffffff",
+        "minimum": 100,
+        "covered": 0,
+        "total": 0,
+        "missed": [],
+        "excluded": [],
+        "errors": [
+          "cannot read LCOV: No such file or directory (os error 2)"
+        ]
+      }
+    },
+    "findings": []
+  },
+  "5": {
+    "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "head": "1111111111111111111111111111111111111111",
+    "scan": 0,
+    "exit": 2,
+    "mode": "stale",
+    "gate": {
+      "status": "incomplete",
+      "source": "passed",
+      "coverage": {
+        "status": "incomplete",
+        "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "candidate": "1111111111111111111111111111111111111111",
+        "minimum": null,
+        "covered": 0,
+        "total": 0,
+        "missed": [],
+        "excluded": [],
+        "errors": [
+          "producer revision does not match candidate"
+        ]
+      }
+    },
+    "findings": []
+  }
+}

@@ -7,6 +7,7 @@ mod committed;
 mod comparison;
 mod contracts;
 mod coverage;
+mod discussion;
 mod duplication;
 mod empty_handler;
 mod finally;
@@ -129,6 +130,8 @@ enum Command {
 
 #[derive(Subcommand)]
 enum ReviewCommand {
+    /// Plan one advisory discussion from trusted reporter input on stdin. Never writes to a provider.
+    DiscussionPlan,
     /// Verify the committed comparison, required native engines and signed test evidence.
     Check(check::Input),
     #[cfg(feature = "tui")]
@@ -730,6 +733,7 @@ fn run_coverage(command: CoverageCommand) -> io::Result<u8> {
 
 fn run_review(command: ReviewCommand) -> io::Result<u8> {
     match command {
+        ReviewCommand::DiscussionPlan => discussion::run(),
         ReviewCommand::Check(input) => check::run(input),
         #[cfg(feature = "tui")]
         ReviewCommand::Tui(input) => Ok(tui::run(input)),
