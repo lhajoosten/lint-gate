@@ -104,3 +104,5 @@ Before requiring `hidden:lint-gate/scan`, verify clean, violating, warning and u
 Provide the pinned dependency-cruiser 17.3.8 executable outside the project via `LINT_GATE_DEPCRUISE`. Both invocations use the architecture rules from the base commit. The scanner reads two independent trees reconstructed directly from Git blobs. It never installs packages or borrows dependencies from the working copy. A repository requiring packages absent from these trees still needs isolated, verified dependency materialization before enabling this check.
 
 On success, comparison format 3 adds `comparison.architecture`. Its `added` and `removed` arrays describe violations by rule, source, target, ordered cycle and effective severity. Its `unchanged` count includes retained duplicates. A changed edge appears as one removal and one addition. The ordinary findings list still contains every candidate violation. Strict mode blocks retained errors as well as new errors. Warnings remain visible. An incomplete comparison has no architecture delta.
+
+For protected pnpm projects, see [frozen dependency resolution](source-frozen-resolver.md).

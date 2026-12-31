@@ -120,7 +120,7 @@ pub(crate) fn run(input: Input) -> Result<u8> {
         &input.root,
         &input.base,
         &candidate,
-        crate::ArchitectureInput::SourceTrees,
+        crate::ArchitectureInput::SourceTrees { protected: true },
     )?;
     let complete = report.comparison.as_ref().is_some_and(|comparison| {
         comparison.status == "complete" && comparison.base_diagnostics.is_empty()

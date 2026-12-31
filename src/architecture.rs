@@ -9,6 +9,9 @@ use std::process::{Command, Stdio};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
+mod frozen;
+mod oxc;
+
 const VERSION: &str = "17.3.8";
 const OUTPUT_LIMIT: u64 = 8 * 1024 * 1024;
 const TIMEOUT: Duration = Duration::from_secs(60);
@@ -177,11 +180,11 @@ pub(crate) fn compare(
         crate::ArchitectureInput::Candidate(root) => {
             append(root.unwrap_or(candidate), policy, report)
         }
-        crate::ArchitectureInput::SourceTrees => {
-            append(candidate, policy, report);
+        crate::ArchitectureInput::SourceTrees { protected } => {
+            analyze(candidate, policy, report, protected);
             if let Some(root) = base {
                 let mut previous = Report::new();
-                append(root, policy, &mut previous);
+                analyze(root, policy, &mut previous, protected);
                 if comparison.status == "complete"
                     && report.diagnostics.is_empty()
                     && previous.diagnostics.is_empty()
@@ -525,6 +528,13 @@ fn parse_violation(violation: &Value, mode: Mode) -> Result<Option<ReportFinding
     }))
 }
 
+fn alternatives(bytes: &[u8], root: &Path) -> bool {
+    serde_json::from_slice(bytes)
+        .ok()
+        .and_then(|report| oxc::verified(root, &report))
+        .is_some()
+}
+
 fn parse(raw: &[u8], mode: Mode, root: &Path) -> Result<(Vec<ReportFinding>, bool), Diagnostic> {
     let report: Value = serde_json::from_slice(raw).map_err(|error| {
         failure(
@@ -582,20 +592,25 @@ pub(crate) fn parse_value(
 }
 
 pub fn append(root: &Path, policy: &Policy, report: &mut Report) {
+    analyze(root, policy, report, false)
+}
+fn analyze(root: &Path, policy: &Policy, report: &mut Report, protected: bool) {
     let Some(config) = &policy.architecture else {
         return;
     };
-    if let Err(diagnostic) = run(root, config, policy.mode, report) {
+    if let Err(diagnostic) = run(root, config, policy.mode, report, protected) {
         report.diagnostics.push(diagnostic);
     }
 }
 
-fn run(root: &Path, config: &Config, mode: Mode, report: &mut Report) -> Result<(), Diagnostic> {
-    check_paths(root, config)?;
-    let program = engine();
-    verify_version(&program)?;
+fn native_config(config: &Config, sealed: bool) -> Result<tempfile::NamedTempFile, Diagnostic> {
     let mut native = config.rules.as_object().expect("validated rules").clone();
     let mut options = config.options.clone();
+    if sealed {
+        options.entry("enhancedResolveOptions").or_insert(
+            json!({"exportsFields":["exports"],"conditionNames":["import","node","default"]}),
+        );
+    }
     options.entry("tsPreCompilationDeps").or_insert(json!(true));
     native.insert("options".into(), json!(options));
     let mut file = tempfile::Builder::new()
@@ -606,6 +621,27 @@ fn run(root: &Path, config: &Config, mode: Mode, report: &mut Report) -> Result<
         .map_err(|error| failure(ErrorKind::ArchitectureTool, error.to_string()))?;
     file.flush()
         .map_err(|error| failure(ErrorKind::ArchitectureTool, error.to_string()))?;
+    Ok(file)
+}
+
+fn run(
+    root: &Path,
+    config: &Config,
+    mode: Mode,
+    report: &mut Report,
+    protected: bool,
+) -> Result<(), Diagnostic> {
+    check_paths(root, config)?;
+    let program = engine();
+    verify_version(&program)?;
+    let sealed = protected
+        && frozen::attach(root).map_err(|e| {
+            failure(
+                ErrorKind::ArchitectureTool,
+                format!("frozen dependencies: {e}"),
+            )
+        })?;
+    let file = native_config(config, sealed)?;
     let mut process = command(&program);
     process
         .current_dir(root)
@@ -615,6 +651,21 @@ fn run(root: &Path, config: &Config, mode: Mode, report: &mut Report) -> Result<
         .args(&config.roots);
     let (status, bytes) = run_bounded(process)?;
     let (findings, unresolved) = parse(&bytes, mode, root)?;
+    validate_exit(status, &findings)?;
+    report.findings.extend(findings);
+    if unresolved && !(sealed && alternatives(&bytes, root)) {
+        return Err(failure(
+            ErrorKind::ArchitectureOutput,
+            "dependency-cruiser reported unresolved dependencies; check candidate dependency installation and resolver options",
+        ));
+    }
+    Ok(())
+}
+
+fn validate_exit(
+    status: std::process::ExitStatus,
+    findings: &[ReportFinding],
+) -> Result<(), Diagnostic> {
     if !matches!(status.code(), Some(0 | 1)) {
         return Err(failure(
             ErrorKind::ArchitectureTool,
@@ -631,16 +682,8 @@ fn run(root: &Path, config: &Config, mode: Mode, report: &mut Report) -> Result<
             "dependency-cruiser exited unsuccessfully without an error violation",
         ));
     }
-    report.findings.extend(findings);
-    if unresolved {
-        return Err(failure(
-            ErrorKind::ArchitectureOutput,
-            "dependency-cruiser reported unresolved dependencies; check candidate dependency installation and resolver options",
-        ));
-    }
     Ok(())
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;

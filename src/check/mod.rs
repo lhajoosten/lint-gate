@@ -164,8 +164,13 @@ fn verify(
     trees: &Pair,
 ) -> Result<()> {
     let analysis = crate::timing::span("committed_comparison");
-    let source = materialized_comparison(&input.root, trees, ArchitectureInput::SourceTrees, temp)
-        .map_err(|e| e.to_string())?;
+    let source = materialized_comparison(
+        &input.root,
+        trees,
+        ArchitectureInput::SourceTrees { protected: false },
+        temp,
+    )
+    .map_err(|e| e.to_string())?;
     report.source(source);
     drop(analysis);
     let _verification = crate::timing::span("evidence_verification");

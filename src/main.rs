@@ -523,7 +523,7 @@ fn duplication_status(
 }
 
 enum ArchitectureInput<'a> {
-    SourceTrees,
+    SourceTrees { protected: bool },
     Candidate(Option<&'a Path>),
 }
 
