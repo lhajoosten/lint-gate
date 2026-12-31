@@ -2,6 +2,22 @@
 
 <!-- release-log:pending:v1 sha256:62e6a04c819cc7ae795011be4b388124f6df6f4b358ea5d2b73abef9f14c1341 -->
 
+## v0.12.0
+
+### Breaking change
+
+- C++ and header analysis has been removed. Explicit C++ settings now exit 2. Keep v0.11.1 pinned until an independent check covers those files, then remove the retired settings. Rust, TypeScript, TSX and Python remain supported. [#177](https://source.tanstack.com/@lhajoosten/lint-gate/pull/177)
+
+### Checks and review
+
+- Use `lint-gate check` to verify required native analysis and signed test evidence against the trusted base. Preview effective Clean Architecture and modular boundaries with `check --plan`. Native engines run separately. [#177](https://source.tanstack.com/@lhajoosten/lint-gate/pull/177)
+- Preserve ESLint parser locations when analysis is incomplete. Build with `--features tui` to review and compare saved reports offline. The default image omits terminal dependencies and now makes distribution notices readable by its non-root user. [#181](https://source.tanstack.com/@lhajoosten/lint-gate/pull/181)
+- Protected Source scans can resolve separately approved frozen pnpm snapshots on Linux x86-64 glibc. The resolver checks ESM exports and verifies the active Oxc binding before accepting known platform alternatives. Missing imports still fail closed. [#182](https://source.tanstack.com/@lhajoosten/lint-gate/pull/182)
+
+### Repository maintenance
+
+- Refresh the [project banner](https://source.tanstack.com/@lhajoosten/lint-gate/pull/175), standardize [Source repository governance](https://source.tanstack.com/@lhajoosten/lint-gate/commit/80519ccd65c76f5d934f7beafaed29d84ae59ed6) and pin [Rolling Release v1.3.3](https://source.tanstack.com/@lhajoosten/lint-gate/pull/178).
+
 ## v0.11.1
 
 ### 🐛 Fixes
