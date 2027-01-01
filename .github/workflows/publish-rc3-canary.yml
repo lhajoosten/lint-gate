@@ -56,6 +56,9 @@ jobs:
       base_sha: ${{ steps.verify.outputs.base_sha }}
       source_run: ${{ steps.verify.outputs.source_run }}
       source_conclusion: ${{ steps.verify.outputs.source_conclusion }}
+      source_run_attempt: ${{ steps.verify.outputs.run_attempt }}
+      provenance_artifact_id: ${{ steps.verify.outputs.provenance_artifact_id }}
+      provenance_verified: ${{ steps.provenance.outputs.verified }}
     steps:
       - name: Create read-only private canary token
         id: read_token
@@ -88,11 +91,51 @@ jobs:
           run=$(gh api "repos/lhajoosten/lint-gate-rc3-private-canary/actions/runs/$SOURCE_RUN")
           [[ $(jq -r '.id' <<<"$run") == "$SOURCE_RUN" && $(jq -r '.repository.id' <<<"$run") == '1520723089' && $(jq -r '.workflow_id' <<<"$run") == "$(jq -r '.id' <<<"$workflow")" && $(jq -r '.event' <<<"$run") == 'pull_request_target' && $(jq -r '.status' <<<"$run") == 'completed' ]] || exit 1
           association=$(jq -r --argjson n "$PR_NUMBER" --arg head "$EXPECTED_HEAD" 'any(.pull_requests[]?; .number == $n and .head.sha == $head)' <<<"$run")
-          [[ "$association" == 'true' ]] || {
-            echo '::error::GitHub did not return an exact PR/head association for this pull_request_target run; refusing to infer one.'
-            exit 1
-          }
-          printf 'head_sha=%s\nbase_sha=%s\nsource_run=%s\nsource_conclusion=%s\n' "$EXPECTED_HEAD" "$(jq -r '.base.sha' <<<"$pr")" "$SOURCE_RUN" "$(jq -r '.conclusion // empty' <<<"$run")" >> "$GITHUB_OUTPUT"
+          run_attempt=$(jq -r '.run_attempt // empty' <<<"$run")
+          [[ "$run_attempt" =~ ^[1-9][0-9]*$ ]] || exit 1
+          provenance_artifact_id=''
+          if [[ "$association" != 'true' ]]; then
+            artifacts=$(gh api "repos/lhajoosten/lint-gate-rc3-private-canary/actions/runs/$SOURCE_RUN/artifacts?per_page=100")
+            matches=$(jq -c --argjson run "$SOURCE_RUN" --argjson attempt "$run_attempt"               '[.artifacts[] | select(.name == "lint-gate-pr-provenance" and .expired == false and .workflow_run.id == $run and .workflow_run.run_attempt == $attempt and .workflow_run.repository_id == 1520723089)]' <<<"$artifacts")
+            [[ $(jq 'length' <<<"$matches") == '1' ]] || {
+              echo '::error::Missing or ambiguous trusted provenance artifact for the exact source run attempt.'
+              exit 1
+            }
+            provenance_artifact_id=$(jq -r '.[0].id' <<<"$matches")
+            [[ "$provenance_artifact_id" =~ ^[1-9][0-9]*$ ]] || exit 1
+          fi
+          printf 'head_sha=%s\nbase_sha=%s\nsource_run=%s\nsource_conclusion=%s\nrun_attempt=%s\nprovenance_artifact_id=%s\n'             "$EXPECTED_HEAD" "$(jq -r '.base.sha' <<<"$pr")" "$SOURCE_RUN" "$(jq -r '.conclusion // empty' <<<"$run")" "$run_attempt" "$provenance_artifact_id" >> "$GITHUB_OUTPUT"
+
+      - name: Download exact trusted PR provenance artifact when API association is absent
+        if: steps.verify.outputs.provenance_artifact_id != ''
+        uses: actions/download-artifact@fa0a91b85d4f404e444e00e005971372dc801d16 # v4.3.0
+        with:
+          artifact-ids: ${{ steps.verify.outputs.provenance_artifact_id }}
+          repository: lhajoosten/lint-gate-rc3-private-canary
+          run-id: ${{ env.CANARY_SOURCE_RUN }}
+          github-token: ${{ steps.read_token.outputs.token }}
+          path: ${{ runner.temp }}/lint-gate-provenance
+
+      - name: Verify provenance artifact fields against current native PR and run
+        id: provenance
+        env:
+          PR_NUMBER: ${{ env.CANARY_PR_NUMBER }}
+          EXPECTED_HEAD: ${{ steps.verify.outputs.head_sha }}
+          BASE_SHA: ${{ steps.verify.outputs.base_sha }}
+          SOURCE_RUN: ${{ steps.verify.outputs.source_run }}
+          RUN_ATTEMPT: ${{ steps.verify.outputs.run_attempt }}
+          ARTIFACT_ID: ${{ steps.verify.outputs.provenance_artifact_id }}
+          PROVENANCE_FILE: ${{ runner.temp }}/lint-gate-provenance/provenance.json
+        run: |
+          if [[ -z "$ARTIFACT_ID" ]]; then
+            printf 'verified=false\n' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          jq -e --argjson repo 1520723089 --argjson pr "$PR_NUMBER" --arg head "$EXPECTED_HEAD" \
+            --arg base "$BASE_SHA" --argjson run "$SOURCE_RUN" --argjson attempt "$RUN_ATTEMPT" \
+            '.schema == 1 and .repository_id == $repo and .pr == $pr and .head_sha == $head and .base_sha == $base and .run_id == $run and .run_attempt == $attempt and (.workflow_sha | test("^[0-9a-f]{40}$"))' \
+            "$PROVENANCE_FILE" >/dev/null
+          printf 'verified=true\n' >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -143,6 +186,9 @@ jobs:
           BASE_SHA: ${{ steps.verify.outputs.base_sha }}
           SOURCE_RUN: ${{ steps.verify.outputs.source_run }}
           SOURCE_CONCLUSION: ${{ steps.verify.outputs.source_conclusion }}
+          SOURCE_RUN_ATTEMPT: ${{ steps.verify.outputs.run_attempt }}
+          PROVENANCE_VERIFIED: ${{ steps.provenance.outputs.verified || 'false' }}
+          PROVENANCE_FILE: ${{ runner.temp }}/lint-gate-provenance/provenance.json
           NATIVE_EXIT: ${{ steps.scan.outputs.native_exit }}
           OUTPUT_FILE: ${{ runner.temp }}/lint-gate-scan/github_output
           STAGE_DIR: ${{ runner.temp }}/lint-gate-staged
