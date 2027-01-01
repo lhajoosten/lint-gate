@@ -116,7 +116,7 @@ def latest_source_run(call, workflow_id, number, expected_head):
             return max(matches, key=lambda item: (item["run_number"], item["run_attempt"])) if matches else None
     raise PublishError("Qualification run pagination limit reached; refusing to guess which run is current")
 
-def load_verified_scan(directory, number, head, base, source_run, expected):
+def load_verified_scan(directory, number, head, base, source_run, expected, run_attempt):
     manifest_path = Path(directory) / "manifest.json"
     report_path = Path(directory) / "report.json"
     try:
@@ -138,6 +138,23 @@ def load_verified_scan(directory, number, head, base, source_run, expected):
         }.items()
     ):
         return None
+    provenance_verified = manifest.get("provenance_verified") is True
+    provenance = manifest.get("provenance")
+    if provenance_verified:
+        if (
+            not isinstance(provenance, dict)
+            or provenance.get("schema") != 1
+            or provenance.get("repository_id") != REPOSITORY_ID
+            or provenance.get("pr") != number
+            or provenance.get("head_sha") != head
+            or provenance.get("base_sha") != base
+            or provenance.get("run_id") != source_run
+            or provenance.get("run_attempt") != run_attempt
+            or not isinstance(provenance.get("workflow_sha"), str)
+            or len(provenance["workflow_sha"]) != 40
+            or any(c not in "0123456789abcdef" for c in provenance["workflow_sha"])
+        ):
+            return None
     native_exit = manifest.get("native_exit")
     digest = manifest.get("report_sha256")
     if native_exit not in (0, 1) or not isinstance(digest, str) or len(digest) != 64:
@@ -167,6 +184,7 @@ def load_verified_scan(directory, number, head, base, source_run, expected):
         return None
     return {
         "outcome": "blocking" if native_exit == 1 else "passed",
+        "provenance_verified": provenance_verified,
         "blocking": blocking,
         "reported": reported,
         "baselined": baselined,
@@ -204,8 +222,12 @@ def publish(env, call=api):
         raise PublishError("Invalid expected scenario result")
 
     run, associated = validate_source_run(call, number, expected_head, source_run)
-    latest = latest_source_run(call, run["workflow_id"], number, expected_head) if associated else None
-    is_latest = latest is not None and latest.get("id") == source_run
+    latest = latest_source_run(call, run["workflow_id"], number, expected_head)
+    is_latest = (
+        latest is not None
+        and latest.get("id") == source_run
+        and latest.get("run_attempt") == run.get("run_attempt")
+    )
     pr = call(f"/repos/{REPOSITORY}/pulls/{number}")
     if pr.get("number") != number or pr.get("base", {}).get("ref") != "main":
         raise PublishError("The requested PR is not the configured canary PR")
@@ -220,14 +242,19 @@ def publish(env, call=api):
     )
     source_conclusion = run.get("conclusion")
     scan = None
-    if not stale and associated and is_latest and source_conclusion == "success":
+    if not stale and is_latest and source_conclusion == "success":
         scan = load_verified_scan(
-            env.get("ARTIFACT_DIR", ""), number, expected_head, observed_base, source_run, expected
+            env.get("ARTIFACT_DIR", ""),
+            number,
+            expected_head,
+            observed_base,
+            source_run,
+            expected,
+            run.get("run_attempt"),
         )
+        associated = associated or bool(scan and scan.get("provenance_verified"))
     if stale:
         outcome = "superseded"
-    elif not associated:
-        outcome = "incomplete"
     elif not is_latest:
         outcome = "superseded"
     elif source_conclusion == "cancelled":
