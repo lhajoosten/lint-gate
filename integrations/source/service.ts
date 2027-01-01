@@ -1,14 +1,17 @@
 import { execFile } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
-import { createServer } from 'node:http'
 import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
-import { id, SOURCE, SourceControl, sourceJson } from './api.ts'
+import { id, SOURCE, SourceControl } from './api.ts'
+import { completionDecision } from './completion.ts'
 import { render, validateRevision, type Outcome, type Revision } from './feedback.ts'
-import { jobHandler, jobVerifier, ReplayLog, type Job, type JobScope, type Prepared } from './jobs.ts'
+import type { Job, JobScope, Prepared } from './jobs.ts'
 import { Publisher } from './publisher.ts'
+import type { InboxStore } from './webhooks.ts'
+import { createNeonInbox } from './postgres-inbox.ts'
+import { pollInboxOnce } from './poller.ts'
 
 const oid = /^[a-f0-9]{40}$/
 const digest = /^[a-f0-9]{64}$/
@@ -109,66 +112,87 @@ export async function isolatedScanner(config: Worker): Promise<Scan> {
 }
 
 type Settings = Readonly<{ scope: JobScope; allowed: { installation: string; repository: string; fullName: string };
-  pickedRepositories?: readonly string[]; worker: Worker; replayPath: string; port: number; publishAdvisory: boolean }>
+  pickedRepositories?: readonly string[]; worker: Worker; webhookInbox: InboxStore; publishAdvisory: boolean }>
 
-export async function serve(config: Settings, appSecret: string, reader: string) {
+export async function serve(config: Settings, appSecret: string) {
   const { scope } = config
-  // This listener is private. Source must reach it through an owner-approved HTTPS receiver.
-  if (!Number.isSafeInteger(config.port) || config.port < 1 || config.port > 65535 ||
-      typeof reader !== 'string' || reader === appSecret || !/^[A-Za-z0-9._~-]{1,8192}$/.test(reader)) throw new Error('Invalid service configuration')
+  if (typeof appSecret !== 'string' || appSecret.length < 32 || !config.publishAdvisory) {
+    throw new Error('Invalid service configuration')
+  }
   const control = new SourceControl(scope, appSecret, fetch, undefined, {
     allowed: config.allowed, publishAdvisory: config.publishAdvisory,
+    visibleCheck: true,
     ...(config.pickedRepositories === undefined ? {} : { pickedRepositories: config.pickedRepositories }),
   })
   const scan = await isolatedScanner(config.worker)
-  const replay = new ReplayLog(config.replayPath)
-  const read: Read = path => sourceJson(path, fetch, {
-    method: 'GET', cache: 'no-store', headers: { authorization: 'Bearer ' + reader },
-  })
-  const handle = jobHandler(scope, jobVerifier(scope), replay, prepareJob(scope, read, scan), new Publisher(scope, control))
-  let active = false
-  const server = createServer(async (req, res) => {
-    if (req.url !== '/v1/source/jobs') { res.writeHead(404).end(); return }
-    if (req.method !== 'POST') { res.writeHead(405).end(); return }
-    if (req.headers['transfer-encoding'] || (req.headers['content-length'] ?? '0') !== '0') {
-      res.writeHead(400, { connection: 'close' }).end()
-      return
-    }
-    if (!config.publishAdvisory || active) { res.writeHead(503).end(); return }
-    active = true
+  const inbox = config.webhookInbox
+  const read: Read = path => control.read(path)
+  const publisher = new Publisher(scope, control)
+  let draining = false
+  const drain = async () => {
+    if (draining) return
+    draining = true
     try {
-      const response = await handle(new Request('http://localhost/v1/source/jobs', {
-        method: 'POST', headers: { authorization: req.headers.authorization ?? '' },
-      }))
-      res.writeHead(response.status).end()
-    } catch {
-      res.writeHead(503).end()
+      await pollInboxOnce(inbox, async item => {
+        const decision = await completionDecision(scope, item.event, read, async (runId, attempt, base) => {
+          if (item.attempts > 8 || item.event.run.status !== 'completed' ||
+              item.event.run.conclusion !== 'success') return null
+          const result = await scan(base, item.event.run.headSha)
+          if (!result) return null
+          const revision: Revision = { installation: scope.installation, repository: scope.repository,
+            pr: item.event.run.pullNumber, base, head: item.event.run.headSha, candidate: result.candidate,
+            job: runId, evidence: SOURCE + '/@' + scope.fullName + '/ci/' + runId }
+          try {
+            const outcome = render(result.report, result.code, revision)
+            return { run: runId, attempt, code: outcome.code, candidate: result.candidate, markdown: outcome.markdown }
+          } catch {
+            return { run: runId, attempt, code: 2 as const, candidate: result.candidate,
+              markdown: 'Lint Gate comparison unavailable; the run remains blocked.' }
+          }
+        })
+        if (decision) {
+          await control.comment(decision.revision, decision.run, decision.attempt, decision.comment)
+          if (decision.result) {
+            const result = decision.result
+            await publisher.publish(decision.revision, async () => ({ code: result.code, markdown: result.markdown }))
+          } else {
+            const status = await control.write(decision.revision, { kind: 'status', state: 'failure' })
+            if (status < 200 || status >= 300) throw new Error('Source status write failed')
+          }
+        }
+      })
     } finally {
-      active = false
+      draining = false
     }
-  })
-  server.once('close', () => replay.close())
-  await new Promise<void>((resolve, reject) => {
-    server.once('error', reject)
-    server.listen(config.port, '127.0.0.1', resolve)
-  })
-  return server
+  }
+  const timer = setInterval(() => { void drain() }, 1000)
+  return {
+    stop() {
+      clearInterval(timer)
+      void inbox.close?.()
+    },
+  }
 }
 
 if (import.meta.main) {
   try {
     process.umask(0o077)
     const input = await readFile(process.argv[2], 'utf8')
-    let credentials = ''
+    let supplied = ''
     for await (const chunk of process.stdin) {
-      credentials += chunk
-      if (credentials.length > 32768) throw new Error('Invalid credential input')
+      supplied += chunk
+      if (supplied.length > 32768) throw new Error('Invalid credential input')
     }
-    const { appSecret, reader } = JSON.parse(credentials)
-    await serve(JSON.parse(input), appSecret, reader)
-    console.info('Lint Gate publisher listening on loopback')
+    const credentials = supplied.trim() ? JSON.parse(supplied) : {}
+    const appSecret = process.env.SOURCE_APP_SECRET ?? credentials.appSecret
+    const databaseUrl = process.env.DATABASE_URL
+    if (!databaseUrl || typeof appSecret !== 'string') throw new Error('Missing worker configuration')
+    const config = JSON.parse(input) as Omit<Settings, 'webhookInbox'>
+    const webhookInbox = await createNeonInbox(databaseUrl, config.scope.installation, config.scope.repository)
+    await serve({ ...config, webhookInbox }, appSecret)
+    console.info('Lint Gate Source outbound poller running')
   } catch {
-    console.error('Lint Gate publisher startup refused')
+    console.error('Lint Gate Source worker startup refused')
     process.exitCode = 1
   }
 }

@@ -56,20 +56,39 @@ For the five-grant app, pass `{ allowed: { installation, repository, fullName },
 
 By default each exchange must cover just the configured target. For a shared picked installation, independently reconcile the owner installation list with the selected repository IDs first. The protected service settings can include an explicit `pickedRepositories` array of every approved same-owner `owner/name`, including the target. An extra, missing, duplicate or foreign repository stops the exchange. This list describes the credential only. Keep one service binding per target and keep advisory delivery disabled until verified. After changing the selection, restart the service with the reviewed list to discard cached tokens. Never populate the list from a job or token response.
 
-Configure minimum job trust as `trusted` and list only the approved HTTPS service host. Use [the notifier template](../examples/source/notify.ts) with that host after verifying the service. Keep the app secret in the protected service. No webhook subscriptions or setup-code handler are needed when the owner records the installation ID out of band.
+### Source canary using the operator's local CLI
 
-The service components are [the REST control plane](../integrations/source/api.ts), [the job verifier and request handler](../integrations/source/jobs.ts) and [the publisher](../integrations/source/publisher.ts). The handler rejects a body, validates the signed identity and claims each token ID in a durable SQLite replay log. Run a single protected publisher instance with a protected writable replay-log directory, one binding per installation/repository, and network restricted to the approved ingress and documented Source endpoints. SQLite solves replay across restarts of that instance. Distributed queueing and publication ordering need separate validation before scaling.
+From the trusted observer checkout, put the authenticated Source CLI on PATH and run
+`node integrations/source/watch-canary.ts RUN_ID ABSOLUTE_GIT_DIR ABSOLUTE_SCANNER_PATH`.
+Use a local Git object store containing both current commits and the verified RC3 binary
+extracted from the pinned image, with the image cached in Docker. The worker checks
+the binary and workflow hashes. It does not run code from the pull request.
 
-[The loopback service](../integrations/source/service.ts) wires that handler to the independent Source REST reader and Docker scanner. It checks the live repository, open PR, and running job record against the signed identity. It pins the notifier's exact bytes at both the trusted base and head, builds an object store from a protected bare mirror, and validates the independently scanned report before submitting it to the existing freshness-checked publisher. A missing or changed workflow, unreadable run, mismatched revision, reused job or invalid report prevents writes.
+For automatic delivery, replace RUN_ID with `--follow`. Start one foreground process
+from the trusted observer checkout and keep the operator host online. The existing
+Source CLI subscribes to repository run events. Each event wakes a fresh read of
+the pinned workflow. At startup and on reconnect, the observer checks the newest
+run for each approved branch among the latest 100 workflow runs. Existing matching
+App comments and statuses are left alone. The CLI refreshes only authenticated
+Git objects for a passing scan. Stop with Ctrl+C. There is no auto-start on reboot.
+Use `node integrations/source/watch-canary.ts --audit` for a read-only listing.
+Supplying a single RUN_ID watches only that run and exits after processing it.
+The operator's existing Source CLI reads the latest run and PR timeline for duplicate
+detection. The App grant lacks issues:read. The App authenticates from Secret Service
+and reads native CI, PR, check and Git evidence before publishing under its own identity.
+The operator's CLI never posts feedback. Run one observer at a time for a given PR.
+For a replay use the same run ID. An outdated run is refused before publication.
 
-Run `node integrations/source/service.ts /protected/config.json` from the reviewed provider directory on Node 24 or newer. Supply credentials through stdin as one JSON object with `appSecret` and `reader` from the protected secret store. The file contains configuration only:
+### Optional signed webhook transport
 
-- `scope` has `installation`, `repository`, `fullName`, `baseBranch`, `appId`, `workflow`, and `job`. Use workflow `lint-gate-feedback` and job `notify`.
-- `allowed` repeats the independently approved installation ID, repository ID and full name. Keep `publishAdvisory` false until the hosted trial is approved.
-- `worker` has absolute paths `mirror` and `scanner`, their approved scanner checksum `scannerSha256`, the local immutable Docker image ID `imageId`, and `workflowSha256` for the reviewed notifier installed as `.source/workflows/lint-gate-feedback.ts`. Use an image containing Git and GNU timeout. The protected operator refreshes the bare mirror from the fixed Source repository outside the service. Both exact objects must be present. The scanner container has no network or credential inputs and only receives the copied binary and a temporary object store.
-- Set `replayPath` to a protected absolute SQLite path and `port` to a free loopback port.
+The local poller is implemented in integrations/source/service.ts. It reads completed ci_run events from the shared Neon inbox over outbound connections, validates current repository, PR, run and notify-job attempt evidence, rescans with the pinned Docker scanner, and writes the idempotent comment and current-head status before acknowledging the row. It does not open an HTTP listener.
+Run node integrations/source/service.ts /protected/source-canary.json on Node 24 or newer with SOURCE_APP_SECRET and DATABASE_URL in the local protected environment. The config file contains no credentials:
 
-Source documents `GET .../ci/runs/<run>` with `jobs:read`. Neither app grant set includes it. Use an independently authorized read-only credential for the service's `reader`, scoped to the pilot. Source must reach the loopback listener through an approved HTTPS receiver forwarding only `POST /v1/source/jobs`. Set the exact receiver host in Source's job token host configuration and in the reviewed notifier's egress. The service has no external listener. Complete a real signed request and card round trip before claiming live publication. [Source CI REST reference](https://source.tanstack.com/docs/ci/reference#rest-and-mcp) · [Source CI identity](https://source.tanstack.com/docs/apps/ci-identity)
+- scope has installation, repository, fullName, baseBranch, appId, workflow and job. Use workflow lint-gate-feedback and job notify.
+- allowed repeats only the approved installation ID, repository ID and full name; keep publishAdvisory true only for this authorized canary.
+- worker has absolute mirror and scanner paths, scannerSha256, immutable Docker imageId, and workflowSha256 for the reviewed notifier. The service refreshes the protected bare mirror outside the worker; the scanner container has no network or credential inputs.
+
+The Vercel ingress has SOURCE_APP_ID, SOURCE_WEBHOOK_SECRET and DATABASE_URL. Configure the existing lint-gate Source app to send only ci_run events to the Vercel route. Its actual registered app ID is distinct from install ID 2ae85415-007b-4e0b-9842-fa38c6055f4a; obtain the exact value from Source app settings. No inbound connection to the local poller is required. The app uses its approved jobs:read grant for run/job evidence; it does not use an independent REST reader credential.
 
 Before each card mutation and retry, the publisher checks open PR metadata and independently reads the configured base and signed same-repository head branch over authenticated Git HTTPS. Stored PR commit IDs alone cannot authorize a write. Missing, unreadable, or moved refs suppress mutation. Verify installation-token Git access in the hosted pilot. [Source Git remotes](https://source.tanstack.com/docs/switch-from-github) · [Git ref lookup](https://git-scm.com/docs/git-ls-remote)
 
@@ -93,6 +112,20 @@ node --test integrations/source/*.test.ts
 The draft PR records the actual results and commit. Hosted app attribution, merge enforcement, fork/hidden behavior, provider merge parity and the installation and status round-trip remain pilot evidence requirements.
 
 ## Strict native enforcement
+
+## Visible Lint Gate canary controller
+
+The local controller implementation is in `integrations/source/service.ts`, with the HMAC receiver and durable inbox in `integrations/source/webhooks.ts`, the completion checks in `integrations/source/completion.ts`, and the Source app token, status and comment adapter in `integrations/source/api.ts`. This section supersedes the draft advisory-only handoff above for the named canary.
+
+The Vercel HTTPS receiver route is POST /v1/source/webhooks. Configure the existing lint-gate Source app to send the ci_run event there. Set SOURCE_APP_ID to the app's registered ID from Source app metadata; installation 2ae85415-007b-4e0b-9842-fa38c6055f4a is not the app ID. The route accepts only signed events for that installation and repository lhajoosten/lint-gate-canary-1942a5b (repository ID 45a6afda-de1b-4377-8f25-fc660d5663d3). It verifies the raw-body HMAC and Source app/install headers before durably queuing a normalized terminal event in the shared Neon Postgres inbox. It acknowledges after the insert. Started events are acknowledged without writes.
+
+The visible job leaves the app status pending. After `completed`, the controller rereads the run and pull request using the existing app token, checks the configured workflow, trusted run, exact PR/base/head, and reads the current `notify` job attempt from the run's `jobs` array. It rescans only a successful current attempt using the pinned isolated scanner. A completed cancellation or run with no started job gets one app-authored per-run comment marked `attempt not started` and a failure status. The comment is upserted by a stable keyed marker; status writes remain head-bound. A stale or unreadable run cannot pass.
+
+The service's pilot binding is hard-limited in code to the exact canary installation, repository ID and full name. The approved app install is account-wide, so a minted token reports `repos: all`; the service allows that response only for this exact visible-check binding and its REST path helper rejects every other repository. It requires exactly the seven existing actions: `contents:read`, `contents:write`, `pulls:read`, `pulls:create`, `surfaces:write`, `jobs:read`, and `issues:comment`.
+
+The local Node worker requires Node 24 or newer, Git, Docker with the already pulled approved scanner image, the shared Neon database, and SOURCE_APP_SECRET in its protected local environment. It polls the inbox over outbound connections only, rereads current PR/run/job evidence, rescans, publishes the idempotent comment and head status, then records the terminal run key and deletes the queued payload. A stopped worker resumes queued events after restart; an expired 180-second lease is recoverable. No Source App secret is present in Vercel.
+
+The only public endpoint needed for this canary is the owner-selected Vercel webhook URL. The local worker has no listener and needs no public worker hostname, tunnel, inbound port or scheduler. Keep the existing hidden gate and branch protections until visible current-head, blocked, unavailable, retry-attempt and pre-start-cancellation scenarios pass. The app ID and webhook endpoint/event still require owner configuration.
 
 The [Rust example](../examples/source/strict-rust.ts) is an administrator-owned hidden workflow for a base policy covering `src/**/*.rs`. Adapt the control paths to each repository and language. The scanner is built from an immutable provider revision away from the candidate checkout. It reads the exact base and head from Source. The check rejects an empty scan, a non-strict base, missing comparison evidence, parser diagnostics and any error. Warnings alone are non-blocking.
 

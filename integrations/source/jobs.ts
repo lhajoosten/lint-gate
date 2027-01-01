@@ -101,6 +101,7 @@ export function jobHandler(
   replay: ReplayLog,
   prepare: (job: Job) => Promise<Prepared | null>,
   publisher: Publisher,
+  deferPublication = false,
 ) {
   return async (request: Request): Promise<Response> => {
     if (new URL(request.url).pathname !== '/v1/source/jobs') return new Response(null, { status: 404 })
@@ -126,7 +127,9 @@ export function jobHandler(
         return new Response(null, { status: 409 })
       }
       validateRevision(revision)
-      await publisher.publish({ ...revision, headRef: job.ref }, prepared.rescan)
+      const publication = { ...revision, headRef: job.ref }
+      if (deferPublication) await publisher.markPending(publication)
+      else await publisher.publish(publication, prepared.rescan)
       return new Response(null, { status: 204 })
     } catch (error) {
       return new Response(null, { status: error instanceof DeliveryError && error.message === 'stale' ? 409 : 503 })

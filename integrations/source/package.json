@@ -1,0 +1,20 @@
+{
+  "name": "lint-gate-source-webhook-receiver",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "build": "npm run typecheck && esbuild src/source-webhooks.ts --bundle --platform=node --format=esm --target=node24 --packages=external --outfile=api/v1/source/webhooks.js"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "1.0.2"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "esbuild": "0.25.12",
+    "typescript": "5.9.3"
+  }
+}

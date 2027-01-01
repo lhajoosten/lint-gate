@@ -1,0 +1,336 @@
+name: Publish RC3 public canary result
+
+on:
+  repository_dispatch:
+    types: [lint-gate-rc3-qualification-completed]
+  workflow_dispatch:
+    inputs:
+      pull-request:
+        description: Exact open PR number in the public RC3 canary
+        required: true
+        type: number
+      head-sha:
+        description: Exact PR head SHA to scan
+        required: true
+        type: string
+      source-run:
+        description: Completed rc3-qualification run ID for this PR head
+        required: true
+        type: string
+      inspect-app-permissions:
+        description: Read only App and installation metadata for the fixed public canary
+        required: false
+        type: boolean
+        default: false
+      expected-outcome:
+        description: Expected result for this scenario
+        required: true
+        type: choice
+        options: [passed, blocking]
+
+permissions:
+  contents: read
+
+env:
+  CANARY_PR_NUMBER: ${{ github.event_name == 'workflow_dispatch' && inputs.pull-request || github.event.client_payload.pull_request }}
+  CANARY_HEAD_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.head-sha || github.event.client_payload.head_sha }}
+  CANARY_SOURCE_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.source-run || github.event.client_payload.source_run }}
+  CANARY_EXPECTED_OUTCOME: ${{ github.event_name == 'workflow_dispatch' && inputs.expected-outcome || 'automated' }}
+
+concurrency:
+  group: lint-gate-rc3-canary-${{ github.event_name == 'workflow_dispatch' && inputs.pull-request || github.event.client_payload.pull_request }}
+  queue: max
+
+jobs:
+  scan:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'repository_dispatch' || inputs.inspect-app-permissions == false)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      artifact_name: ${{ steps.stage.outputs.artifact_name }}
+      artifact_ready: ${{ steps.stage.outputs.artifact_ready }}
+      candidate_head: ${{ steps.verify.outputs.head_sha }}
+      base_sha: ${{ steps.verify.outputs.base_sha }}
+      source_run: ${{ steps.verify.outputs.source_run }}
+      source_conclusion: ${{ steps.verify.outputs.source_conclusion }}
+      source_run_attempt: ${{ steps.verify.outputs.run_attempt }}
+      provenance_artifact_id: ${{ steps.verify.outputs.provenance_artifact_id }}
+      provenance_verified: ${{ steps.provenance.outputs.verified }}
+    steps:
+      - name: Create read-only public canary token
+        id: read_token
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
+        with:
+          app-id: '5874043'
+          private-key: ${{ secrets.LINT_GATE_PRIVATE_KEY }}
+          owner: lhajoosten
+          repositories: lint-gate-rc3-private-canary
+          permission-actions: read
+          permission-contents: read
+          permission-pull-requests: read
+
+      - name: Verify exact native canary run and PR
+        id: verify
+        env:
+          GH_TOKEN: ${{ steps.read_token.outputs.token }}
+          PR_NUMBER: ${{ env.CANARY_PR_NUMBER }}
+          EXPECTED_HEAD: ${{ env.CANARY_HEAD_SHA }}
+          SOURCE_RUN: ${{ env.CANARY_SOURCE_RUN }}
+        run: |
+          [[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ && "$SOURCE_RUN" =~ ^[1-9][0-9]*$ && "$EXPECTED_HEAD" =~ ^[0-9a-f]{40}$ ]] || exit 1
+          if [[ "$GITHUB_EVENT_NAME" == 'repository_dispatch' ]]; then
+            [[ $(jq -r '.client_payload.repository_id // empty' "$GITHUB_EVENT_PATH") == '1520723089' ]] || exit 1
+          fi
+          repo=$(gh api repos/lhajoosten/lint-gate-rc3-private-canary)
+          [[ $(jq -r '.id' <<<"$repo") == '1520723089' && $(jq -r '.private' <<<"$repo") == 'false' && $(jq -r '.full_name' <<<"$repo") == 'lhajoosten/lint-gate-rc3-private-canary' ]] || exit 1
+          pr=$(gh api "repos/lhajoosten/lint-gate-rc3-private-canary/pulls/$PR_NUMBER")
+          [[ $(jq -r '.head.repo.id' <<<"$pr") == '1520723089' && $(jq -r '.state' <<<"$pr") == 'open' && $(jq -r '.base.ref' <<<"$pr") == 'main' && $(jq -r '.head.sha' <<<"$pr") == "$EXPECTED_HEAD" ]] || exit 1
+          workflow=$(gh api repos/lhajoosten/lint-gate-rc3-private-canary/actions/workflows/rc3-qualification.yml)
+          run=$(gh api "repos/lhajoosten/lint-gate-rc3-private-canary/actions/runs/$SOURCE_RUN")
+          [[ $(jq -r '.id' <<<"$run") == "$SOURCE_RUN" && $(jq -r '.repository.id' <<<"$run") == '1520723089' && $(jq -r '.id' <<<"$workflow") == '476885548' && $(jq -r '.workflow_id' <<<"$run") == '476885548' && $(jq -r '.event' <<<"$run") == 'pull_request_target' && $(jq -r '.status' <<<"$run") == 'completed' ]] || exit 1
+          association=$(jq -r --argjson n "$PR_NUMBER" --arg head "$EXPECTED_HEAD" 'any(.pull_requests[]?; .number == $n and .head.sha == $head)' <<<"$run")
+          run_attempt=$(jq -r '.run_attempt // empty' <<<"$run")
+          [[ "$run_attempt" =~ ^[1-9][0-9]*$ ]] || exit 1
+          provenance_artifact_id=''
+          if [[ "$association" != 'true' ]]; then
+            artifacts=$(gh api "repos/lhajoosten/lint-gate-rc3-private-canary/actions/runs/$SOURCE_RUN/artifacts?per_page=100")
+            matches=$(jq -c --argjson run "$SOURCE_RUN" --argjson attempt "$run_attempt"               '[.artifacts[] | select(.name == "lint-gate-pr-provenance" and .expired == false and .workflow_run.id == $run and .workflow_run.run_attempt == $attempt and .workflow_run.repository_id == 1520723089)]' <<<"$artifacts")
+            [[ $(jq 'length' <<<"$matches") == '1' ]] || {
+              echo '::error::Missing or ambiguous trusted provenance artifact for the exact source run attempt.'
+              exit 1
+            }
+            provenance_artifact_id=$(jq -r '.[0].id' <<<"$matches")
+            [[ "$provenance_artifact_id" =~ ^[1-9][0-9]*$ ]] || exit 1
+          fi
+          printf 'head_sha=%s\nbase_sha=%s\nsource_run=%s\nsource_conclusion=%s\nrun_attempt=%s\nprovenance_artifact_id=%s\n'             "$EXPECTED_HEAD" "$(jq -r '.base.sha' <<<"$pr")" "$SOURCE_RUN" "$(jq -r '.conclusion // empty' <<<"$run")" "$run_attempt" "$provenance_artifact_id" >> "$GITHUB_OUTPUT"
+
+      - name: Download exact trusted PR provenance artifact when API association is absent
+        if: steps.verify.outputs.provenance_artifact_id != ''
+        uses: actions/download-artifact@fa0a91b85d4f404e444e00e005971372dc801d16 # v4.3.0
+        with:
+          artifact-ids: ${{ steps.verify.outputs.provenance_artifact_id }}
+          repository: lhajoosten/lint-gate-rc3-private-canary
+          run-id: ${{ env.CANARY_SOURCE_RUN }}
+          github-token: ${{ steps.read_token.outputs.token }}
+          path: ${{ runner.temp }}/lint-gate-provenance
+
+      - name: Verify provenance artifact fields against current native PR and run
+        id: provenance
+        env:
+          PR_NUMBER: ${{ env.CANARY_PR_NUMBER }}
+          EXPECTED_HEAD: ${{ steps.verify.outputs.head_sha }}
+          BASE_SHA: ${{ steps.verify.outputs.base_sha }}
+          SOURCE_RUN: ${{ steps.verify.outputs.source_run }}
+          RUN_ATTEMPT: ${{ steps.verify.outputs.run_attempt }}
+          ARTIFACT_ID: ${{ steps.verify.outputs.provenance_artifact_id }}
+          PROVENANCE_FILE: ${{ runner.temp }}/lint-gate-provenance/provenance.json
+        run: |
+          if [[ -z "$ARTIFACT_ID" ]]; then
+            printf 'verified=false\n' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          jq -e --argjson repo 1520723089 --argjson pr "$PR_NUMBER" --arg head "$EXPECTED_HEAD" \
+            --arg base "$BASE_SHA" --argjson run "$SOURCE_RUN" --argjson attempt "$RUN_ATTEMPT" \
+            '.schema == 1 and .repository_id == $repo and .pr == $pr and .head_sha == $head and .base_sha == $base and .run_id == $run and .run_attempt == $attempt and (.workflow_sha | test("^[0-9a-f]{40}$"))' \
+            "$PROVENANCE_FILE" >/dev/null
+          printf 'verified=true\n' >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: publisher
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: lhajoosten/lint-gate-rc3-private-canary
+          ref: ${{ steps.verify.outputs.head_sha }}
+          token: ${{ steps.read_token.outputs.token }}
+          path: candidate
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Scan exact head with immutable RC3 without network or write access
+        id: scan
+        if: steps.verify.outputs.source_conclusion == 'success'
+        env:
+          BASE_SHA: ${{ steps.verify.outputs.base_sha }}
+        run: |
+          image='docker.io/lhajoosten/lint-gate@sha256:67e579f7a84d9bbe2c56f56a6e9523efcbed70b6005813d6d489c28bd1d16635'
+          version=$(docker run --rm --network none --platform linux/amd64 "$image" --version)
+          [[ "$version" == 'lint-gate 1.0.0-rc.3' ]] || exit 2
+          mkdir -p "$RUNNER_TEMP/lint-gate-scan"
+          candidate="$GITHUB_WORKSPACE/candidate"
+          [[ $(git -C "$candidate" rev-parse HEAD) == "$CANARY_HEAD_SHA" ]] || exit 2
+          if [[ "$CANARY_PR_NUMBER" == 2 && "$BASE_SHA" == 50720f2574f1dff01f50c845b71e40a8bac17260 && "$CANARY_HEAD_SHA" == c74ea6651febfdc4dccc8bc0d16a968e50084ffc ]]; then
+            # The audited initial base has neither Rust nor a policy. Scan every file under the trusted strict limit.
+            printf '%s\n' '{"mode":"strict","limits":{"rust":1}}' > "$RUNNER_TEMP/strict.json"
+            cmp "$RUNNER_TEMP/strict.json" "$candidate/.lint-gate/policy.json"
+            docker run --rm --network none --platform linux/amd64 --user "$(id -u):$(id -g)" \
+              -v "$candidate:/candidate:ro" -v "$RUNNER_TEMP/strict.json:/strict.json:ro" \
+              -w /candidate "$image" scan --config /strict.json --root /candidate > "$RUNNER_TEMP/lint-gate-scan/initial.json"
+            printf 'report=/out/initial.json\n' > "$RUNNER_TEMP/lint-gate-scan/github_output"
+            echo 'native_exit=0' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          set +e
+          docker run --rm --network none --platform linux/amd64 --user "$(id -u):$(id -g)" \
+            -v "$candidate:/candidate:ro" \
+            -v "$RUNNER_TEMP/lint-gate-scan:/out:rw" \
+            -w /candidate -e GITHUB_WORKSPACE=/candidate -e RUNNER_TEMP=/out \
+            -e GITHUB_EVENT_NAME=pull_request -e LINT_GATE_PR_BASE="$BASE_SHA" \
+            -e GITHUB_OUTPUT=/out/github_output -e GITHUB_STEP_SUMMARY=/out/summary \
+            "$image" github-scan
+          native_exit=$?
+          set -e
+          printf '%s\n' "$native_exit" > "$RUNNER_TEMP/lint-gate-scan/native-exit"
+          printf 'native_exit=%s\n' "$native_exit" >> "$GITHUB_OUTPUT"
+
+      - name: Stage exact scan report and provenance manifest
+        id: stage
+        if: always() && steps.verify.outputs.head_sha != ''
+        working-directory: publisher
+        env:
+          PR_NUMBER: ${{ env.CANARY_PR_NUMBER }}
+          EXPECTED_OUTCOME: ${{ env.CANARY_EXPECTED_OUTCOME }}
+          HEAD_SHA: ${{ steps.verify.outputs.head_sha }}
+          BASE_SHA: ${{ steps.verify.outputs.base_sha }}
+          SOURCE_RUN: ${{ steps.verify.outputs.source_run }}
+          SOURCE_CONCLUSION: ${{ steps.verify.outputs.source_conclusion }}
+          SOURCE_RUN_ATTEMPT: ${{ steps.verify.outputs.run_attempt }}
+          PROVENANCE_VERIFIED: ${{ steps.provenance.outputs.verified || 'false' }}
+          PROVENANCE_FILE: ${{ runner.temp }}/lint-gate-provenance/provenance.json
+          NATIVE_EXIT: ${{ steps.scan.outputs.native_exit }}
+          OUTPUT_FILE: ${{ runner.temp }}/lint-gate-scan/github_output
+          STAGE_DIR: ${{ runner.temp }}/lint-gate-staged
+        run: python scripts/stage_rc3_canary.py
+
+      - name: Upload scan result
+        if: always() && steps.stage.outputs.artifact_ready == 'true'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ${{ steps.stage.outputs.artifact_name }}
+          path: ${{ runner.temp }}/lint-gate-staged
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: scan
+    if: always() && github.ref == 'refs/heads/main' && (github.event_name == 'repository_dispatch' || inputs.inspect-app-permissions == false)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Checkout trusted publisher source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download exact scan artifact when present
+        id: download
+        if: needs.scan.outputs.artifact_ready == 'true'
+        continue-on-error: true
+        uses: actions/download-artifact@fa0a91b85d4f404e444e00e005971372dc801d16 # v4.3.0
+        with:
+          name: ${{ needs.scan.outputs.artifact_name }}
+          path: ${{ runner.temp }}/lint-gate-staged
+
+      - name: Create write-capable token restricted to the public canary
+        id: installation
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
+        with:
+          app-id: '5874043'
+          private-key: ${{ secrets.LINT_GATE_PRIVATE_KEY }}
+          owner: lhajoosten
+          repositories: lint-gate-rc3-private-canary
+          permission-actions: read
+          permission-checks: write
+          permission-pull-requests: write
+
+      - name: Publish verified result or honest incomplete status
+        env:
+          GH_TOKEN: ${{ steps.installation.outputs.token }}
+          PR_NUMBER: ${{ env.CANARY_PR_NUMBER }}
+          EXPECTED_HEAD: ${{ env.CANARY_HEAD_SHA }}
+          SOURCE_RUN: ${{ env.CANARY_SOURCE_RUN }}
+          EXPECTED_OUTCOME: ${{ env.CANARY_EXPECTED_OUTCOME }}
+          SCAN_RESULT: ${{ needs.scan.result }}
+          ARTIFACT_READY: ${{ needs.scan.outputs.artifact_ready }}
+          ARTIFACT_DIR: ${{ runner.temp }}/lint-gate-staged
+        run: python scripts/publish-rc3-canary.py
+
+  inspect-app-installation:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.inspect-app-permissions == true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Read fixed App and installation metadata with an App JWT
+        env:
+          APP_ID: '5874043'
+          APP_PRIVATE_KEY: ${{ secrets.LINT_GATE_PRIVATE_KEY }}
+        run: |
+          node <<'NODE'
+          const crypto = require('node:crypto');
+
+          function encode(value) {
+            return Buffer.from(JSON.stringify(value)).toString('base64url');
+          }
+
+          async function get(path, jwt) {
+            const response = await fetch('https://api.github.com' + path, {
+              method: 'GET',
+              redirect: 'error',
+              signal: AbortSignal.timeout(10000),
+              headers: {
+                Authorization: 'Bearer ' + jwt,
+                Accept: 'application/vnd.github+json',
+                'X-GitHub-Api-Version': '2022-11-28'
+              }
+            });
+            if (!response.ok) {
+              throw new Error('HTTP ' + response.status);
+            }
+            return response.json();
+          }
+
+          (async () => {
+            const appId = Number(process.env.APP_ID);
+            if (appId !== 5874043 || !process.env.APP_PRIVATE_KEY) {
+              throw new Error('App configuration unavailable');
+            }
+            const now = Math.floor(Date.now() / 1000);
+            const signingInput = encode({ alg: 'RS256', typ: 'JWT' }) + '.' +
+              encode({ iat: now - 30, exp: now + 540, iss: appId });
+            const signature = crypto.sign(
+              'RSA-SHA256',
+              Buffer.from(signingInput),
+              process.env.APP_PRIVATE_KEY
+            ).toString('base64url');
+            const jwt = signingInput + '.' + signature;
+            const [app, installation] = await Promise.all([
+              get('/app', jwt),
+              get('/repos/lhajoosten/lint-gate-rc3-private-canary/installation', jwt)
+            ]);
+            if (app.id !== appId || app.slug !== 'lint-gate' ||
+                installation.app_id !== appId || !installation.id ||
+                !installation.permissions ||
+                !['all', 'selected'].includes(installation.repository_selection)) {
+              throw new Error('Unexpected fixed App or installation metadata');
+            }
+            console.log(JSON.stringify({
+              app_slug: app.slug,
+              app_id: app.id,
+              installation_id: installation.id,
+              repository_selection: installation.repository_selection,
+              permissions: installation.permissions
+            }));
+          })().catch((error) => {
+            console.error('App installation diagnostic failed: ' + error.message);
+            process.exitCode = 1;
+          });
+          NODE

@@ -101,4 +101,11 @@ export class Publisher {
       throw failure
     }
   }
+
+  async markPending(revision: PublicationRevision): Promise<void> {
+    const r = Object.freeze({ ...revision })
+    validateRevision(r)
+    if (!same(this.binding, r)) throw new DeliveryError('binding')
+    await this.put(r, { kind: 'status', state: 'pending' })
+  }
 }

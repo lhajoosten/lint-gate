@@ -1,0 +1,23 @@
+[Unit]
+Description=Lint Gate Source outbound canary poller
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=lint-gate
+Group=docker
+WorkingDirectory=/opt/lint-gate
+EnvironmentFile=/etc/lint-gate/source-poller.env
+ExecStart=/usr/bin/node /opt/lint-gate/integrations/source/service.ts /etc/lint-gate/source-canary.json
+Restart=always
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/lint-gate
+
+[Install]
+WantedBy=multi-user.target

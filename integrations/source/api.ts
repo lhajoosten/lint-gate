@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process'
+import { createHmac } from 'node:crypto'
 import { promisify } from 'node:util'
 import { DeliveryError, type AdvisoryUpdate, type Binding, type ControlPlane, type PublicationRevision } from './publisher.ts'
 
@@ -7,11 +8,15 @@ import { validateRevision } from './feedback.ts'
 export const SOURCE = 'https://source.tanstack.com'
 const minimalActions = ['contents:read', 'pulls:read', 'surfaces:write']
 const pilotActions = [...minimalActions, 'contents:write', 'pulls:create']
+const visibleActions = [...pilotActions, 'jobs:read', 'issues:comment']
 type Credential = Readonly<{ value: string; expiresAt: number }>
 type DisposablePilot = Readonly<{
   allowed: Binding & Readonly<{ fullName: string }>
   publishAdvisory: boolean
   pickedRepositories?: readonly string[]
+  visibleCheck?: boolean
+  // Optional operator-side read for the canary. It receives no App credentials or write capability.
+  readTimeline?: (pr: number, cursor?: string) => Promise<Record<string, unknown>>
 }>
 export const id = /^[A-Za-z0-9_-]{1,128}$/
 const name = /^[A-Za-z0-9_-][A-Za-z0-9_.-]*\/[A-Za-z0-9_-][A-Za-z0-9_.-]*$/
@@ -90,6 +95,10 @@ export class SourceControl implements ControlPlane {
         pilot.allowed.fullName !== config.fullName || typeof pilot.publishAdvisory !== 'boolean')) {
       throw new DeliveryError('binding')
     }
+    if (pilot?.visibleCheck && (!pilot.publishAdvisory ||
+        config.installation !== '2ae85415-007b-4e0b-9842-fa38c6055f4a' ||
+        config.repository !== '45a6afda-de1b-4377-8f25-fc660d5663d3' ||
+        config.fullName !== 'lhajoosten/lint-gate-canary-1942a5b')) throw new DeliveryError('binding')
     // A picked installation may serve several repositories. Each process
     // remains bound to one target, even when the token covers the whole set.
     const picked = pilot?.pickedRepositories === undefined ? [config.fullName] : pilot.pickedRepositories
@@ -99,7 +108,7 @@ export class SourceControl implements ControlPlane {
         new Set(picked.map(repo => repo.toLowerCase())).size !== picked.length) throw new DeliveryError('binding')
     this.#picked = Object.freeze([...picked])
     this.#pilot = pilot && Object.freeze({ allowed: Object.freeze({ ...pilot.allowed }),
-      publishAdvisory: pilot.publishAdvisory })
+      publishAdvisory: pilot.publishAdvisory, visibleCheck: pilot.visibleCheck, readTimeline: pilot.readTimeline })
     this.config = Object.freeze({ ...config })
     this.#appSecret = appSecret
     this.#send = send
@@ -123,10 +132,12 @@ export class SourceControl implements ControlPlane {
     })
     // Compare the entire grant with operator configuration. Never infer the
     // allowlist from the token response or accept account-wide access.
-    const actions = this.#pilot ? pilotActions : minimalActions
+    const actions = this.#pilot?.visibleCheck ? visibleActions : this.#pilot ? pilotActions : minimalActions
     const repos = result.repos
-    if (!Array.isArray(repos) || repos.length !== this.#picked.length ||
-        !this.#picked.every(repo => repos.includes(repo)) ||
+    const exactPicked = Array.isArray(repos) && repos.length === this.#picked.length &&
+      this.#picked.every(repo => repos.includes(repo))
+    const approvedAccountInstall = this.#pilot?.visibleCheck === true && repos === 'all'
+    if ((!exactPicked && !approvedAccountInstall) ||
         !Array.isArray(result.actions) || result.actions.length !== actions.length ||
         !actions.every(action => (result.actions as unknown[]).includes(action)) ||
         typeof result.token !== 'string' || !/^[A-Za-z0-9._~-]{1,8192}$/.test(result.token)) throw new DeliveryError('binding')
@@ -172,7 +183,14 @@ export class SourceControl implements ControlPlane {
   async write(revision: PublicationRevision, update: AdvisoryUpdate): Promise<number> {
     if (this.#pilot && !this.#pilot.publishAdvisory) throw new DeliveryError('denied')
     revision = Object.freeze({ ...revision })
-    validateRevision(revision)
+    if (update?.kind === 'status') {
+      if (!Number.isSafeInteger(revision.pr) || revision.pr < 1 ||
+        ![revision.installation, revision.repository, revision.job].every(v => id.test(v)) ||
+        ![revision.base, revision.head].every(v => /^[a-f0-9]{40}$/.test(v)) ||
+        !/^https:\/\/source\.tanstack\.com\/[A-Za-z0-9@_./-]+$/.test(revision.evidence)) {
+        throw new DeliveryError('request')
+      }
+    } else validateRevision(revision)
     const path = this.path(revision) + '/pulls/' + revision.pr + '/app-card'
     let suffix: string
     let body: string
@@ -203,6 +221,79 @@ export class SourceControl implements ControlPlane {
       return response.status
     } catch {
       throw new DeliveryError('network')
+    }
+  }
+
+  async comment(revision: PublicationRevision, run: string, attempt: number | null, body: string): Promise<void> {
+    if (!this.#pilot?.visibleCheck || !this.#pilot.publishAdvisory ||
+        !id.test(run) || revision.job !== run ||
+        (attempt !== null && (!Number.isSafeInteger(attempt) || attempt < 1)) ||
+        Buffer.byteLength(body) > 65536) throw new DeliveryError('denied')
+    revision = Object.freeze({ ...revision })
+    if (!Number.isSafeInteger(revision.pr) || revision.pr < 1 ||
+        ![revision.installation, revision.repository, revision.job].every(v => id.test(v)) ||
+        ![revision.base, revision.head].every(v => /^[a-f0-9]{40}$/.test(v)) ||
+        !/^https:\/\/source\.tanstack\.com\/[A-Za-z0-9@_./-]+$/.test(revision.evidence)) {
+      throw new DeliveryError('request')
+    }
+    const marker = '<!-- lint-gate:source-run:' +
+      createHmac('sha256', this.#appSecret).update(this.config.repository + ':' + revision.pr + ':' + run).digest('hex') +
+      ' -->'
+    const suppliedMarker = '<!-- lint-gate:source-run:' + run + ' -->'
+    if (!body.includes(suppliedMarker) || body.includes(marker)) throw new DeliveryError('request')
+    body = body.replace(suppliedMarker, marker)
+    if (!this.#credential || this.#credential.expiresAt <= Date.now() + 60000) {
+      this.invalidate()
+      this.#credential = await this.#mint(revision)
+    }
+    const { value, expiresAt } = this.#credential
+    if (!await this.#current(revision, value)) throw new DeliveryError('stale')
+    if (expiresAt <= Date.now()) throw new DeliveryError('expired')
+    const path = this.path(revision) + '/issues/' + revision.pr
+    const matches: Array<{ id: number; comment: string }> = []
+    let cursor: string | undefined
+    for (let page = 0; page < 20; page++) {
+      const issue = this.#pilot.readTimeline
+        ? await this.#pilot.readTimeline(revision.pr, cursor)
+        : await sourceJson(path + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''), this.#send, {
+          cache: 'no-store', headers: { authorization: 'Bearer ' + value },
+        })
+      if (!Array.isArray(issue.timeline)) throw new DeliveryError('request')
+      matches.push(...issue.timeline.filter((entry: any) =>
+        entry?.author === 'lint-gate[app]' && typeof entry.comment === 'string' && entry.comment.includes(marker)))
+      if (typeof issue.next !== 'string' || !issue.next) { cursor = undefined; break }
+      cursor = issue.next
+    }
+    if (cursor) throw new DeliveryError('request')
+    if (matches.length > 1) throw new DeliveryError('stale')
+    const target = matches[0]
+    if (target && target.comment === body) return
+    const commentPath = target ? this.path(revision) + '/issues/comments/' + target.id :
+      this.path(revision) + '/issues/' + revision.pr + '/comments'
+    if (target && (!Number.isSafeInteger(target.id) || target.id < 1)) throw new DeliveryError('request')
+    if (!await this.#current(revision, value)) throw new DeliveryError('stale')
+    await sourceJson(commentPath, this.#send, {
+      method: target ? 'PATCH' : 'POST', body: JSON.stringify({ body }),
+      headers: { authorization: 'Bearer ' + value, 'content-type': 'application/json' },
+    })
+  }
+
+  async read(path: string): Promise<Record<string, unknown>> {
+    const prefix = '/api/v1/repos/' + this.config.fullName
+    if ((path !== prefix && !path.startsWith(prefix + '/')) || path.includes('..') ||
+        path.includes('?') || path.includes('#') || path.includes('%')) throw new DeliveryError('binding')
+    if (!this.#pilot?.visibleCheck) throw new DeliveryError('denied')
+    if (!this.#credential || this.#credential.expiresAt <= Date.now() + 60000) {
+      this.invalidate()
+      this.#credential = await this.#mint(this.config)
+    }
+    try {
+      return await sourceJson(path, this.#send, {
+        cache: 'no-store', headers: { authorization: 'Bearer ' + this.#credential.value },
+      })
+    } catch (error) {
+      if (error instanceof DeliveryError && ['unauthorized', 'denied'].includes(error.message)) this.invalidate()
+      throw error
     }
   }
 }

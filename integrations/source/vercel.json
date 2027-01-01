@@ -1,0 +1,15 @@
+{
+  "buildCommand": "npm run build",
+  "rewrites": [
+    {
+      "source": "/v1/source/webhooks",
+      "destination": "/api/v1/source/webhooks"
+    }
+  ],
+  "functions": {
+    "api/v1/source/webhooks.js": {
+      "maxDuration": 10
+    }
+  },
+  "outputDirectory": "public"
+}

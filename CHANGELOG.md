@@ -2,6 +2,12 @@
 
 <!-- release-log:pending:v1 sha256:62e6a04c819cc7ae795011be4b388124f6df6f4b358ea5d2b73abef9f14c1341 -->
 
+## v1.0.0-rc.4
+
+- Publish a separate GitHub App check for merge decisions and keep advisory results visible. Reject missing, stale and cancelled evidence and reconcile retries against the original run.
+- Report completed Source runs through an authenticated App writer. The GitHub and Source canary listeners require the Galaxy Book to stay online. Installing the CLI or image alone does not start a listener.
+- Keep existing required checks enabled. See [feedback setup](docs/run-discussions.md) for the operator and repository requirements.
+
 ## v1.0.0-rc.3
 
 - Recover cancelled Azure validation runs from the provider's recorded Verify attempt, including cancellations before the job started.
