@@ -50,6 +50,8 @@ class FakeGitHub:
                 "workflow_id": 77,
                 "event": "pull_request_target",
                 "status": "completed",
+                "run_attempt": 1,
+                "head_sha": HEAD,
                 "run_number": self.run_number,
                 "conclusion": self.source_conclusion,
                 "pull_requests": prs,
@@ -57,7 +59,7 @@ class FakeGitHub:
             }
         if "/actions/workflows/77/runs?" in path:
             prs = [{"number": NUMBER, "head_sha": HEAD}] if self.associated else []
-            current = {"id": RUN, "run_number": self.run_number, "pull_requests": prs}
+            current = {"id": RUN, "run_number": self.run_number, "run_attempt": 1, "workflow_id": 77, "event": "pull_request_target", "head_sha": HEAD, "pull_requests": prs}
             return {"workflow_runs": [current, *self.newer_runs]}
         if path.endswith(f"/pulls/{NUMBER}"):
             return {
@@ -237,6 +239,10 @@ class PublisherTests(unittest.TestCase):
         newer = {
             "id": RUN + 1,
             "run_number": 2,
+            "run_attempt": 1,
+            "workflow_id": 77,
+            "event": "pull_request_target",
+            "head_sha": HEAD,
             "pull_requests": [{"number": NUMBER, "head_sha": HEAD}],
         }
         gh = FakeGitHub(newer_runs=[newer])
