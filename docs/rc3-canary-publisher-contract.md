@@ -1,0 +1,40 @@
+# RC3 canary publisher dispatch contract
+
+The central publisher workflow accepts the repository dispatch event
+`lint-gate-rc3-qualification-completed` on its default branch.
+
+The dispatch payload is limited to these fields:
+
+```json
+{
+  "repository_id": 1520723089,
+  "pull_request": 17,
+  "head_sha": "0123456789abcdef0123456789abcdef01234567",
+  "source_run": 53172527840
+}
+```
+
+The values identify one completed `pull_request_target` run from the fixed private
+canary repository. The publisher independently reads the current PR and native
+Actions run. It rejects a different repository ID, workflow, event, run, attempt,
+PR base, or head. It never takes an image, script, scanner output, or credential
+from the dispatch payload.
+
+If GitHub omits the PR/head association from the native Actions run record, the
+publisher may use only the `lint-gate-pr-provenance` artifact attached to that
+exact source run and attempt. The artifact must match schema 1, repository ID,
+PR number, head SHA, base SHA, run ID, and attempt. The artifact is produced by
+the trusted base workflow after it verifies the event and current PR. Missing,
+expired, ambiguous, or contradictory provenance fails closed.
+
+A trusted App webhook adapter would subscribe to `workflow_run.completed`,
+verify GitHub's webhook signature and fixed repository/workflow/run fields, then
+send this payload to the central publisher via `repository_dispatch`. The
+adapter is an external delivery component; this repository defines and validates
+the receiver contract but does not host or configure that webhook receiver.
+
+The publisher writes per-run informational feedback as `Lint Gate (advisory)`.
+The separate `Lint Gate (required)` context is successful only for a verified
+RC3 scan pass on the exact current PR head. Findings, cancellation, failure,
+incomplete evidence, and stale source runs cannot produce a successful required
+verdict. A stale run leaves the newer head-bound required result unchanged.
