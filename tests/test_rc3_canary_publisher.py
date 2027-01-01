@@ -3,6 +3,7 @@ import importlib.util
 import json
 import tempfile
 import unittest
+import urllib.parse
 from pathlib import Path
 
 
@@ -22,13 +23,15 @@ EXT_ID = f"lint-gate-rc3-canary:{NUMBER}:{HEAD}:{RUN}"
 
 class FakeGitHub:
     def __init__(self, *, head=HEAD, associated=True, comments=None, full_comment_pages=False,
-                 move_after_check=False, source_conclusion="success"):
+                 move_after_check=False, source_conclusion="success", run_number=1, newer_runs=None):
         self.head = head
         self.associated = associated
         self.comments = list(comments or [])
         self.full_comment_pages = full_comment_pages
         self.move_after_check = move_after_check
         self.source_conclusion = source_conclusion
+        self.run_number = run_number
+        self.newer_runs = list(newer_runs or [])
         self.checks = []
         self.calls = []
         self.next_id = 100
@@ -47,10 +50,15 @@ class FakeGitHub:
                 "workflow_id": 77,
                 "event": "pull_request_target",
                 "status": "completed",
+                "run_number": self.run_number,
                 "conclusion": self.source_conclusion,
                 "pull_requests": prs,
                 "html_url": f"https://github.com/{publisher.REPOSITORY}/actions/runs/{RUN}",
             }
+        if "/actions/workflows/77/runs?" in path:
+            prs = [{"number": NUMBER, "head_sha": HEAD}] if self.associated else []
+            current = {"id": RUN, "run_number": self.run_number, "pull_requests": prs}
+            return {"workflow_runs": [current, *self.newer_runs]}
         if path.endswith(f"/pulls/{NUMBER}"):
             return {
                 "number": NUMBER,
@@ -59,7 +67,10 @@ class FakeGitHub:
                 "head": {"sha": self.head},
             }
         if "/check-runs?" in path:
-            return {"total_count": len(self.checks), "check_runs": list(self.checks)}
+            query = urllib.parse.parse_qs(urllib.parse.urlsplit(path).query)
+            name = query.get("check_name", [""])[0]
+            items = [item for item in self.checks if item.get("name") == name]
+            return {"total_count": len(items), "check_runs": list(items)}
         if path == f"/repos/{publisher.REPOSITORY}/check-runs" and method == "POST":
             item = {"id": self.next_id, "app": {"id": publisher.APP_ID}, **body}
             self.next_id += 1
@@ -131,13 +142,18 @@ def env(directory, expected="passed"):
 
 
 class PublisherTests(unittest.TestCase):
+    @staticmethod
+    def check(gh, name):
+        return next(item for item in gh.checks if item.get("name") == name)
     def test_pass_and_blocking_publish_actual_conclusions(self):
         for expected, native, want_conclusion in (("passed", 0, "success"), ("blocking", 1, "failure")):
             with self.subTest(expected=expected), tempfile.TemporaryDirectory() as directory:
                 make_artifact(directory, native, blocking=expected == "blocking")
                 gh = FakeGitHub()
                 self.assertTrue(publisher.publish(env(directory, expected), gh))
-                self.assertEqual(gh.checks[0]["conclusion"], want_conclusion)
+                self.assertEqual(self.check(gh, publisher.CHECK_NAME)["conclusion"], want_conclusion)
+                required = self.check(gh, publisher.REQUIRED_CHECK_NAME)
+                self.assertEqual(required["conclusion"], "success" if expected == "passed" else "failure")
                 self.assertEqual(len(gh.comments), 1)
                 self.assertIn(f"Actual RC3 outcome: **{expected}**", gh.comments[0]["body"])
 
@@ -146,7 +162,8 @@ class PublisherTests(unittest.TestCase):
             make_artifact(directory, 2, report=False)
             gh = FakeGitHub()
             self.assertFalse(publisher.publish(env(directory), gh))
-            self.assertEqual(gh.checks[0]["conclusion"], "neutral")
+            self.assertEqual(self.check(gh, publisher.CHECK_NAME)["conclusion"], "neutral")
+            self.assertEqual(self.check(gh, publisher.REQUIRED_CHECK_NAME)["conclusion"], "failure")
             self.assertIn("outcome: **incomplete**", gh.comments[0]["body"])
 
     def test_replay_updates_one_check_and_one_comment(self):
@@ -173,7 +190,7 @@ class PublisherTests(unittest.TestCase):
             make_artifact(directory)
             gh = FakeGitHub(head="c" * 40)
             self.assertFalse(publisher.publish(env(directory), gh))
-            self.assertEqual(gh.checks[0]["conclusion"], "neutral")
+            self.assertEqual(self.check(gh, publisher.CHECK_NAME)["conclusion"], "neutral")
             self.assertIn("superseded before publication", gh.comments[0]["body"])
 
     def test_cancelled_source_run_cannot_turn_a_pass_report_green(self):
@@ -181,7 +198,8 @@ class PublisherTests(unittest.TestCase):
             make_artifact(directory)
             gh = FakeGitHub(source_conclusion="cancelled")
             self.assertFalse(publisher.publish(env(directory), gh))
-            self.assertEqual(gh.checks[0]["conclusion"], "neutral")
+            self.assertEqual(self.check(gh, publisher.CHECK_NAME)["conclusion"], "neutral")
+            self.assertEqual(self.check(gh, publisher.REQUIRED_CHECK_NAME)["conclusion"], "failure")
             self.assertIn("outcome: **cancelled before scanning**", gh.comments[0]["body"])
             self.assertIn("qualification run concluded `cancelled`", gh.comments[0]["body"])
 
@@ -193,7 +211,8 @@ class PublisherTests(unittest.TestCase):
             publisher.publish(env(directory), gh)
             self.assertEqual(len(gh.checks), 1)
             self.assertEqual(len(gh.comments), 1)
-            self.assertEqual(gh.checks[0]["conclusion"], "neutral")
+            self.assertEqual(self.check(gh, publisher.CHECK_NAME)["conclusion"], "neutral")
+            self.assertEqual(self.check(gh, publisher.REQUIRED_CHECK_NAME)["conclusion"], "failure")
             self.assertIn("cancelled before scanning", gh.comments[0]["body"])
 
     def test_other_unsuccessful_terminal_results_never_scan_green(self):
@@ -210,15 +229,50 @@ class PublisherTests(unittest.TestCase):
                 make_artifact(directory)
                 gh = FakeGitHub(source_conclusion=source_conclusion)
                 self.assertFalse(publisher.publish(env(directory), gh))
-                self.assertEqual(gh.checks[0]["conclusion"], conclusion)
-                self.assertIn(label, gh.checks[0]["output"]["title"])
+                self.assertEqual(self.check(gh, publisher.CHECK_NAME)["conclusion"], conclusion)
+                self.assertEqual(self.check(gh, publisher.REQUIRED_CHECK_NAME)["conclusion"], "failure")
+                self.assertIn(label, self.check(gh, publisher.CHECK_NAME)["output"]["title"])
+
+    def test_older_run_callback_cannot_overwrite_newer_required_result(self):
+        newer = {
+            "id": RUN + 1,
+            "run_number": 2,
+            "pull_requests": [{"number": NUMBER, "head_sha": HEAD}],
+        }
+        gh = FakeGitHub(newer_runs=[newer])
+        required_id = f"lint-gate-rc3-required:{NUMBER}:{HEAD}"
+        gh.checks.append({
+            "id": 90,
+            "name": publisher.REQUIRED_CHECK_NAME,
+            "head_sha": HEAD,
+            "external_id": required_id,
+            "app": {"id": publisher.APP_ID},
+            "conclusion": "success",
+            "output": {"summary": "newer run"},
+        })
+        with tempfile.TemporaryDirectory() as directory:
+            make_artifact(directory)
+            self.assertFalse(publisher.publish(env(directory), gh))
+        self.assertEqual(self.check(gh, publisher.REQUIRED_CHECK_NAME)["conclusion"], "success")
+        self.assertEqual(len([x for x in gh.checks if x.get("name") == publisher.REQUIRED_CHECK_NAME]), 1)
+        self.assertEqual(self.check(gh, publisher.CHECK_NAME)["conclusion"], "neutral")
+
+    def test_required_gate_never_uses_neutral_or_skipped(self):
+        for source_conclusion in ("cancelled", "timed_out", "action_required", "skipped", "startup_failure", "neutral"):
+            with self.subTest(source_conclusion=source_conclusion), tempfile.TemporaryDirectory() as directory:
+                make_artifact(directory)
+                gh = FakeGitHub(source_conclusion=source_conclusion)
+                publisher.publish(env(directory), gh)
+                verdict = self.check(gh, publisher.REQUIRED_CHECK_NAME)["conclusion"]
+                self.assertEqual(verdict, "failure")
+                self.assertNotIn(verdict, {"neutral", "skipped"})
 
     def test_missing_run_association_is_incomplete_not_inferred(self):
         with tempfile.TemporaryDirectory() as directory:
             make_artifact(directory)
             gh = FakeGitHub(associated=False)
             self.assertFalse(publisher.publish(env(directory), gh))
-            self.assertEqual(gh.checks[0]["conclusion"], "neutral")
+            self.assertEqual(self.check(gh, publisher.CHECK_NAME)["conclusion"], "neutral")
             self.assertIn("did not provide exact PR/head run association", gh.comments[0]["body"])
 
     def test_failed_qualify_run_does_not_publish_a_scanner_pass(self):
@@ -226,8 +280,9 @@ class PublisherTests(unittest.TestCase):
             make_artifact(directory)
             gh = FakeGitHub(source_conclusion="failure")
             self.assertFalse(publisher.publish(env(directory), gh))
-            self.assertEqual(gh.checks[0]["conclusion"], "failure")
-            self.assertIn("outcome: failed", gh.checks[0]["output"]["title"])
+            self.assertEqual(self.check(gh, publisher.CHECK_NAME)["conclusion"], "failure")
+            self.assertEqual(self.check(gh, publisher.REQUIRED_CHECK_NAME)["conclusion"], "failure")
+            self.assertIn("outcome: failed", self.check(gh, publisher.CHECK_NAME)["output"]["title"])
             self.assertIn("qualification run concluded `failure`", gh.comments[0]["body"])
 
     def test_comment_pagination_exhaustion_fails_closed(self):
@@ -243,7 +298,7 @@ class PublisherTests(unittest.TestCase):
             make_artifact(directory)
             gh = FakeGitHub(move_after_check=True)
             self.assertFalse(publisher.publish(env(directory), gh))
-            self.assertEqual(gh.checks[0]["conclusion"], "neutral")
+            self.assertEqual(self.check(gh, publisher.CHECK_NAME)["conclusion"], "neutral")
             self.assertIn("superseded during publication", gh.comments[0]["body"])
 
 
