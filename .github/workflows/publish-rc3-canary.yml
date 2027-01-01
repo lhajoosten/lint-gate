@@ -42,6 +42,7 @@ jobs:
       candidate_head: ${{ steps.verify.outputs.head_sha }}
       base_sha: ${{ steps.verify.outputs.base_sha }}
       source_run: ${{ steps.verify.outputs.source_run }}
+      source_conclusion: ${{ steps.verify.outputs.source_conclusion }}
     steps:
       - name: Create read-only private canary token
         id: read_token
@@ -75,7 +76,7 @@ jobs:
             echo '::error::GitHub did not return an exact PR/head association for this pull_request_target run; refusing to infer one.'
             exit 1
           }
-          printf 'head_sha=%s\nbase_sha=%s\nsource_run=%s\n' "$EXPECTED_HEAD" "$(jq -r '.base.sha' <<<"$pr")" "$SOURCE_RUN" >> "$GITHUB_OUTPUT"
+          printf 'head_sha=%s\nbase_sha=%s\nsource_run=%s\nsource_conclusion=%s\n' "$EXPECTED_HEAD" "$(jq -r '.base.sha' <<<"$pr")" "$SOURCE_RUN" "$(jq -r '.conclusion // empty' <<<"$run")" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -93,6 +94,7 @@ jobs:
 
       - name: Scan exact head with immutable RC3 without network or write access
         id: scan
+        if: steps.verify.outputs.source_conclusion == 'success'
         env:
           BASE_SHA: ${{ steps.verify.outputs.base_sha }}
         run: |
@@ -124,6 +126,7 @@ jobs:
           HEAD_SHA: ${{ steps.verify.outputs.head_sha }}
           BASE_SHA: ${{ steps.verify.outputs.base_sha }}
           SOURCE_RUN: ${{ steps.verify.outputs.source_run }}
+          SOURCE_CONCLUSION: ${{ steps.verify.outputs.source_conclusion }}
           NATIVE_EXIT: ${{ steps.scan.outputs.native_exit }}
           OUTPUT_FILE: ${{ runner.temp }}/lint-gate-scan/github_output
           STAGE_DIR: ${{ runner.temp }}/lint-gate-staged
