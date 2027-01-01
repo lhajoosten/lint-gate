@@ -2,7 +2,17 @@
 
 <!-- release-log:pending:v1 sha256:62e6a04c819cc7ae795011be4b388124f6df6f4b358ea5d2b73abef9f14c1341 -->
 
-## v0.12.0
+## v1.0.0-rc.1
+
+This prerelease includes the changes prepared for v0.12.0 below. The last published stable version is v0.11.1. C++ and header scanning have been removed. Keep an independent check in place before migrating.
+
+- Reconcile one discussion per verified workflow run. A retry updates its own result and retains earlier discussions. Required provider checks still decide merge eligibility. [#184](https://source.tanstack.com/@lhajoosten/lint-gate/pull/184)
+- Bind GitHub target workflow feedback to the exact base, head, attempt and check. Accept genuine zero-line coverage reports. [#185](https://source.tanstack.com/@lhajoosten/lint-gate/pull/185)
+- Automatic GitHub and Azure feedback requires separately configured trusted writers. Azure's in-job writer cannot report cancellation before it starts. Source enforcement is automatic, but discussion delivery requires independent manual dispatch. The protected Source job token cannot read the hidden runs or discussion history required for polling.
+
+See the [RC installation and provider examples](README.md#try-v100-rc1) and [reporting requirements](docs/run-discussions.md).
+
+## v0.12.0 (prepared, unpublished)
 
 ### Breaking change
 

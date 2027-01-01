@@ -10,10 +10,24 @@ Use `"mode": "strict"` to block errors. Warnings and informational findings alon
 
 [Release workflow](https://source.tanstack.com/@lhajoosten/rolling-release/blob/708f7d540a9614c2ec0f301c0422f4cb074b310d/docs/source-self-consumer.md) | [Docker Hub versions](https://hub.docker.com/r/lhajoosten/lint-gate/tags) | [Source releases](https://source.tanstack.com/@lhajoosten/lint-gate/releases)
 
-For Linux amd64, choose a published version from Docker Hub and match it to the Source release.
+## Try v1.0.0-rc.1
+
+**Stable stays at v0.11.1.** This release candidate removes C++ and header analysis. [Migrate explicit C++ settings](#migrating-c-policies) before upgrading. The prepared v0.12.0 changes are included in the RC. Use the [Source release list](https://source.tanstack.com/@lhajoosten/lint-gate/releases) to check publication status.
+
+After the RC tag is published, install from Source with Rust 1.88 or newer, Git and a C compiler. Use a separate install directory to keep your stable CLI.
 
 ```sh
-docker pull lhajoosten/lint-gate:v0.11.0
+cargo install --locked --git https://source.tanstack.com/@lhajoosten/lint-gate.git \
+  --tag v1.0.0-rc.1 --root "$HOME/.local/lint-gate-rc" lint-gate
+"$HOME/.local/lint-gate-rc/bin/lint-gate" --version
+```
+
+After the Linux amd64 image is published, compare its digest with the reviewed release evidence before configuring CI. An absent tag means the artifact is unavailable. Never fall back to a floating tag.
+
+```sh
+docker pull --platform linux/amd64 lhajoosten/lint-gate:v1.0.0-rc.1
+docker image inspect --format '{{index .RepoDigests 0}}' lhajoosten/lint-gate:v1.0.0-rc.1
+docker run --rm --network none lhajoosten/lint-gate:v1.0.0-rc.1 --version
 ```
 
 [Architecture diagram](docs/architecture-diagram.md).
@@ -22,20 +36,118 @@ docker pull lhajoosten/lint-gate:v0.11.0
 
 Lint Gate is available under the [MIT License](LICENSE). See the [licensing scope](LICENSING.md) and [third-party attribution](NOTICE).
 
-## Lint Gate 2.0 candidate
+## Combined checks and architecture profiles
 
 The opt-in [combined check](docs/lint-gate-2.md) runs the existing comparison and verifies signed results from [pinned native tools](docs/native-engines.md). Preview the effective policy with `lint-gate check --root . --base "$BASE" --candidate "$HEAD" --plan`. Only a full check with trusted evidence can pass a required gate. Existing provider commands remain available.
 
 See the [local benchmark](benchmarks/native/README.md), [qualification roadmap](docs/lint-gate-2-roadmap.md), [image notices](docs/image-notices.md) and [C++ migration](#migrating-c-policies) before changing any required check.
 
-## Choose a provider
+## RC provider quick start
+
+Commit a policy on the trusted base before enabling enforcement. For example, save this as `.lint-gate/policy.json`.
+
+```json
+{"mode":"strict","limits":{"rust":12,"typescript":12,"python":12}}
+```
+
+These examples run the read-only source comparison. Exit 0 passes, 1 blocks and 2 means analysis could not complete. Set `LINT_GATE_IMAGE` to the reviewed full image reference `docker.io/lhajoosten/lint-gate@sha256:<64 lowercase hex digits>`. Keep that value and the required workflow outside PR control. Use a fresh full clone with a local `.git/objects` directory on a Linux amd64 runner with Docker. A temporary Git directory stores the reproduced merge while the checkout stays read-only. The [combined gate](docs/lint-gate-2.md) additionally requires trusted native and test evidence.
+
+### GitHub Actions
+
+Set the repository variable `LINT_GATE_IMAGE`. Save this read-only example in `.github/workflows/lint-gate.yml`. A PR can propose edits to a regular workflow. Enforce the comparison through an independently governed required workflow or trusted verifier.
+
+```yaml
+name: Lint Gate
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - env:
+          IMAGE: ${{ vars.LINT_GATE_IMAGE }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$IMAGE" =~ ^docker.io/lhajoosten/lint-gate@sha256:[0-9a-f]{64}$ ]]
+          docker run --rm --network none --read-only --tmpfs /tmp \
+            --user "$(id -u):$(id -g)" -v "$PWD:/workspace:ro" \
+            --entrypoint /bin/sh "$IMAGE" -ec '
+              git init -q /tmp/comparison
+              echo /workspace/.git/objects > /tmp/comparison/.git/objects/info/alternates
+              exec lint-gate source-scan --root /tmp/comparison --base "$1" --head "$2"
+            ' sh "$BASE" "$HEAD_SHA"
+```
+
+For automatic discussions, the tested setup uses an owner-restricted, default-branch `pull_request_target` verifier with checks write access and a separate `workflow_run` observer with Actions and checks read access and PR write access. Reject unexpected actors, forks and refs. Never run candidate code with these grants. A startup refusal may leave no completion event.
+
+### Azure Repos and Pipelines
+
+Set an automatic, blocking **Build Validation** policy on the target branch. Azure Repos uses branch policies for PR triggers. Require a reviewed template on the agent pool and keep the image pin in trusted configuration. Use these steps in that template for a synthetic merge whose first parent is the target and second parent is the PR head.
+
+```yaml
+steps:
+  - checkout: self
+    fetchDepth: 0
+    persistCredentials: false
+  - bash: |
+      set -euo pipefail
+      test "$BUILD_REASON" = PullRequest
+      test "$BUILD_SOURCEBRANCH" = "refs/pull/$SYSTEM_PULLREQUEST_PULLREQUESTID/merge"
+      test "$(git rev-parse HEAD)" = "$BUILD_SOURCEVERSION"
+      base=$(git rev-parse HEAD^1)
+      head=$SYSTEM_PULLREQUEST_SOURCECOMMITID
+      test "$(git show -s --format=%P HEAD)" = "$base $head"
+      [[ "$LINT_GATE_IMAGE" =~ ^docker.io/lhajoosten/lint-gate@sha256:[0-9a-f]{64}$ ]]
+      docker run --rm --network none --read-only --tmpfs /tmp \
+        --user "$(id -u):$(id -g)" -v "$PWD:/workspace:ro" \
+        --entrypoint /bin/sh "$LINT_GATE_IMAGE" -ec '
+          git init -q /tmp/comparison
+          echo /workspace/.git/objects > /tmp/comparison/.git/objects/info/alternates
+          exec lint-gate source-scan --root /tmp/comparison --base "$1" --head "$2"
+        ' sh "$base" "$head"
+```
+
+Only the protected writer needs the project Build Service's **Contribute to pull requests** permission on this repository. The verified template posts a result per build and iteration, reusing the same thread on replay. A cancellation before the job runs needs a separate authenticated completion observer.
+
+### TanStack Source
+
+Install [native-check.ts](examples/source/native-check.ts) as an admin-managed hidden workflow with the verified image digest. Require `hidden:lint-gate/scan`, up-to-date branches and no skipped passes. From a reviewed Lint Gate checkout, render a pinned workflow for the administrator to install. Run the final comparison in the consumer checkout with the exact base and head SHAs from the PR.
+
+```bash
+set -euo pipefail
+[[ "$LINT_GATE_IMAGE" =~ ^docker.io/lhajoosten/lint-gate@sha256:[0-9a-f]{64}$ ]]
+sed "s|registry.example.invalid/lint-gate@sha256:0\{64\}|$LINT_GATE_IMAGE|" \
+  examples/source/native-check.ts > lint-gate.ts
+grep -F "image: '$LINT_GATE_IMAGE'" lint-gate.ts
+```
+
+Reproduce the same comparison locally.
+
+```sh
+"$HOME/.local/lint-gate-rc/bin/lint-gate" source-scan --root "$PWD" \
+  --base "${LINT_GATE_BASE:?missing base}" --head "${LINT_GATE_HEAD:?missing head}"
+```
+
+Enforcement is automatic. Discussions currently use a separate protected, manually dispatched writer with `comment: 'any-pr'` restricted by the implementation to the intended PR. An independent trusted operator verifies the run, rescans both revisions and checks delivery receipts. Hidden workflows cannot write. The protected job token returned HTTP 403 for hidden run listings, run details and discussion history, so scheduling this writer cannot safely automate reconciliation.
+
+See [run discussions](docs/run-discussions.md) for the adapter contracts. The examples above grant no comment permissions. Required checks remain authoritative.
+
+
+## Existing integrations
 
 | Provider | Required check | Authentication |
 | --- | --- | --- |
 | TanStack Source | Admin-managed `hidden:lint-gate/scan` | Native CI checkout. No app key for enforcement. |
 | GitHub Actions | Reusable workflow, usually `lint / scan` | Read access for the scan. Optional PR write permission for summaries. |
 
-### TanStack Source
+### Existing Source setup
 
 Install the scanner from a reviewed commit with `cargo install --locked --path .`. Keep the scanner and policy outside the proposed changes. In a clean, full-history checkout, reproduce the comparison using the base and head SHAs from the Source run.
 
@@ -45,9 +157,9 @@ lint-gate source-scan --root "$PWD" --base "$LINT_GATE_BASE" --head "$LINT_GATE_
 
 [Configure the hidden workflow](docs/source-integration.md) as an administrator. Verify the observed check name before requiring it on `main`. Architecture rules also require the pinned dependency analysis tooling. Only the optional advisory app needs a separate service to verify and publish feedback.
 
-### GitHub Actions
+### Earlier GitHub reusable workflow
 
-Copy the two files from [the consumer template](examples/consumer) into the same paths in your repository. Keep your existing policy and baseline if you already use Lint Gate.
+The bundled example pins v0.8.0 and does not install this RC. Copy the two files from [the consumer template](examples/consumer) into the same paths in your repository. Keep your existing policy and baseline if you already use Lint Gate.
 
 1. [`.github/workflows/lint-gate.yml`](examples/consumer/.github/workflows/lint-gate.yml) calls the shared workflow at a full release SHA. It verifies and runs the matching signed image. No image digest, App installation or repository secret is required.
 2. [`.lint-gate/policy.json`](examples/consumer/.lint-gate/policy.json) starts in `report-only` mode. Review the findings before switching to `strict` or [adopting a baseline](#adopt-the-gate).
@@ -74,7 +186,7 @@ Forks scan without a token. Closed or outdated PRs and dirty checkouts receive n
 
 ## Migrating C++ policies
 
-The next breaking scanner release removes opt-in C++ and header analysis. Keep the v0.11.1 scanner pinned until a separate reviewed C++ check protects those files. Remove C++ limits, severities and matching baseline entries together. Explicit C++ settings fail validation with exit 2. Rust, TypeScript, TSX and Python keep their scoring versions.
+The release candidate removes opt-in C++ and header analysis. Keep the v0.11.1 scanner pinned until a separate reviewed C++ check protects those files. Remove C++ limits, severities and matching baseline entries together. Explicit C++ settings fail validation with exit 2. Rust, TypeScript, TSX and Python keep their scoring versions.
 
 ## Run locally
 
