@@ -29,8 +29,29 @@ def main():
                     parsed = None
                 if isinstance(parsed, dict):
                     report = raw
+    provenance_verified = os.environ.get("PROVENANCE_VERIFIED") == "true"
+    provenance = None
+    if provenance_verified:
+        try:
+            provenance = json.loads(Path(os.environ["PROVENANCE_FILE"]).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            raise ValueError("Verified provenance artifact is missing or invalid") from None
+        if (
+            provenance.get("schema") != 1
+            or provenance.get("repository_id") != 1520723089
+            or provenance.get("pr") != int(os.environ["PR_NUMBER"])
+            or provenance.get("head_sha") != os.environ["HEAD_SHA"]
+            or provenance.get("base_sha") != os.environ["BASE_SHA"]
+            or provenance.get("run_id") != int(os.environ["SOURCE_RUN"])
+            or provenance.get("run_attempt") != int(os.environ["SOURCE_RUN_ATTEMPT"])
+            or not isinstance(provenance.get("workflow_sha"), str)
+            or not re.fullmatch(r"[0-9a-f]{40}", provenance["workflow_sha"])
+        ):
+            raise ValueError("Provenance artifact does not match the verified native PR/run")
     manifest = {
         "version": 1,
+        "provenance_verified": provenance_verified,
+        "provenance": provenance,
         "repository_id": 1520723089,
         "pull_request": int(os.environ["PR_NUMBER"]),
         "head": os.environ["HEAD_SHA"],
