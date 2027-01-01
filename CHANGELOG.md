@@ -2,6 +2,25 @@
 
 <!-- release-log:pending:v1 sha256:62e6a04c819cc7ae795011be4b388124f6df6f4b358ea5d2b73abef9f14c1341 -->
 
+## v0.11.0
+
+### ✨ Features
+
+- publish a fail-closed required App gate ([#159](https://github.com/lhajoosten/lint-gate/pull/159)) by [@lhajoosten](https://github.com/lhajoosten)
+
+### 🐛 Fixes
+
+- keep terminal runs out of green outcomes ([#156](https://github.com/lhajoosten/lint-gate/pull/156)) by [@lhajoosten](https://github.com/lhajoosten)
+- bind RC3 feedback to the reviewed public workflow ([#160](https://github.com/lhajoosten/lint-gate/pull/160)) by [@lhajoosten](https://github.com/lhajoosten)
+
+### 🔧 Internal maintenance
+
+- Update clap from 4.5.50 to 4.6.10 ([#153](https://github.com/lhajoosten/lint-gate/pull/153)) by [@up-keep-bot&#91;bot&#93;](https://github.com/up-keep-bot%5Bbot%5D)
+- isolate RC3 App publisher jobs ([#155](https://github.com/lhajoosten/lint-gate/pull/155)) by [@lhajoosten](https://github.com/lhajoosten)
+- add read-only App installation diagnostic ([#158](https://github.com/lhajoosten/lint-gate/pull/158)) by [@lhajoosten](https://github.com/lhajoosten)
+
+[Full changelog v0.10.0...v0.11.0](https://github.com/lhajoosten/lint-gate/compare/v0.10.0...v0.11.0)
+
 ## v0.10.0
 
 ### ✨ Features
