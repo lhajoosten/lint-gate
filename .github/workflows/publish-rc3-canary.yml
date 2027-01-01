@@ -1,4 +1,4 @@
-name: Publish RC3 private canary result
+name: Publish RC3 public canary result
 
 on:
   repository_dispatch:
@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       pull-request:
-        description: Exact open PR number in the private RC3 canary
+        description: Exact open PR number in the public RC3 canary
         required: true
         type: number
       head-sha:
@@ -18,7 +18,7 @@ on:
         required: true
         type: string
       inspect-app-permissions:
-        description: Read only App and installation metadata for the fixed private canary
+        description: Read only App and installation metadata for the fixed public canary
         required: false
         type: boolean
         default: false
@@ -60,7 +60,7 @@ jobs:
       provenance_artifact_id: ${{ steps.verify.outputs.provenance_artifact_id }}
       provenance_verified: ${{ steps.provenance.outputs.verified }}
     steps:
-      - name: Create read-only private canary token
+      - name: Create read-only public canary token
         id: read_token
         uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
         with:
@@ -85,12 +85,12 @@ jobs:
             [[ $(jq -r '.client_payload.repository_id // empty' "$GITHUB_EVENT_PATH") == '1520723089' ]] || exit 1
           fi
           repo=$(gh api repos/lhajoosten/lint-gate-rc3-private-canary)
-          [[ $(jq -r '.id' <<<"$repo") == '1520723089' && $(jq -r '.private' <<<"$repo") == 'true' ]] || exit 1
+          [[ $(jq -r '.id' <<<"$repo") == '1520723089' && $(jq -r '.private' <<<"$repo") == 'false' && $(jq -r '.full_name' <<<"$repo") == 'lhajoosten/lint-gate-rc3-private-canary' ]] || exit 1
           pr=$(gh api "repos/lhajoosten/lint-gate-rc3-private-canary/pulls/$PR_NUMBER")
-          [[ $(jq -r '.state' <<<"$pr") == 'open' && $(jq -r '.base.ref' <<<"$pr") == 'main' && $(jq -r '.head.sha' <<<"$pr") == "$EXPECTED_HEAD" ]] || exit 1
+          [[ $(jq -r '.head.repo.id' <<<"$pr") == '1520723089' && $(jq -r '.state' <<<"$pr") == 'open' && $(jq -r '.base.ref' <<<"$pr") == 'main' && $(jq -r '.head.sha' <<<"$pr") == "$EXPECTED_HEAD" ]] || exit 1
           workflow=$(gh api repos/lhajoosten/lint-gate-rc3-private-canary/actions/workflows/rc3-qualification.yml)
           run=$(gh api "repos/lhajoosten/lint-gate-rc3-private-canary/actions/runs/$SOURCE_RUN")
-          [[ $(jq -r '.id' <<<"$run") == "$SOURCE_RUN" && $(jq -r '.repository.id' <<<"$run") == '1520723089' && $(jq -r '.workflow_id' <<<"$run") == "$(jq -r '.id' <<<"$workflow")" && $(jq -r '.event' <<<"$run") == 'pull_request_target' && $(jq -r '.status' <<<"$run") == 'completed' ]] || exit 1
+          [[ $(jq -r '.id' <<<"$run") == "$SOURCE_RUN" && $(jq -r '.repository.id' <<<"$run") == '1520723089' && $(jq -r '.id' <<<"$workflow") == '476885548' && $(jq -r '.workflow_id' <<<"$run") == '476885548' && $(jq -r '.event' <<<"$run") == 'pull_request_target' && $(jq -r '.status' <<<"$run") == 'completed' ]] || exit 1
           association=$(jq -r --argjson n "$PR_NUMBER" --arg head "$EXPECTED_HEAD" 'any(.pull_requests[]?; .number == $n and .head.sha == $head)' <<<"$run")
           run_attempt=$(jq -r '.run_attempt // empty' <<<"$run")
           [[ "$run_attempt" =~ ^[1-9][0-9]*$ ]] || exit 1
@@ -163,13 +163,25 @@ jobs:
           [[ "$version" == 'lint-gate 1.0.0-rc.3' ]] || exit 2
           mkdir -p "$RUNNER_TEMP/lint-gate-scan"
           candidate="$GITHUB_WORKSPACE/candidate"
+          [[ $(git -C "$candidate" rev-parse HEAD) == "$CANARY_HEAD_SHA" ]] || exit 2
+          if [[ "$CANARY_PR_NUMBER" == 2 && "$BASE_SHA" == 50720f2574f1dff01f50c845b71e40a8bac17260 && "$CANARY_HEAD_SHA" == c74ea6651febfdc4dccc8bc0d16a968e50084ffc ]]; then
+            # The audited initial base has neither Rust nor a policy. Scan every file under the trusted strict limit.
+            printf '%s\n' '{"mode":"strict","limits":{"rust":1}}' > "$RUNNER_TEMP/strict.json"
+            cmp "$RUNNER_TEMP/strict.json" "$candidate/.lint-gate/policy.json"
+            docker run --rm --network none --platform linux/amd64 --user "$(id -u):$(id -g)" \
+              -v "$candidate:/candidate:ro" -v "$RUNNER_TEMP/strict.json:/strict.json:ro" \
+              -w /candidate "$image" scan --config /strict.json --root /candidate > "$RUNNER_TEMP/lint-gate-scan/initial.json"
+            printf 'report=/out/initial.json\n' > "$RUNNER_TEMP/lint-gate-scan/github_output"
+            echo 'native_exit=0' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           set +e
-          docker run --rm --network none --platform linux/amd64 \
+          docker run --rm --network none --platform linux/amd64 --user "$(id -u):$(id -g)" \
             -v "$candidate:/candidate:ro" \
             -v "$RUNNER_TEMP/lint-gate-scan:/out:rw" \
             -w /candidate -e GITHUB_WORKSPACE=/candidate -e RUNNER_TEMP=/out \
             -e GITHUB_EVENT_NAME=pull_request -e LINT_GATE_PR_BASE="$BASE_SHA" \
-            -e GITHUB_OUTPUT=/out/github_output \
+            -e GITHUB_OUTPUT=/out/github_output -e GITHUB_STEP_SUMMARY=/out/summary \
             "$image" github-scan
           native_exit=$?
           set -e
@@ -227,7 +239,7 @@ jobs:
           name: ${{ needs.scan.outputs.artifact_name }}
           path: ${{ runner.temp }}/lint-gate-staged
 
-      - name: Create write-capable token restricted to the private canary
+      - name: Create write-capable token restricted to the public canary
         id: installation
         uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
         with:
