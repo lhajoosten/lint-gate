@@ -88,7 +88,14 @@ Missing, contradictory or mismatched evidence yields incomplete feedback.
   to the personal project and existing Build Service. The adapter sends
   only thread POST and root-comment PATCH writes. It rechecks the result
   and has no branch policy, status or pipeline mutation path. An incomplete
-  inventory or an ambiguous write requires a fresh read before retry.
+  inventory or an ambiguous write requires a fresh read before retry. For a build
+  cancellation observed outside the job, call `azureCancellation(host, pull, build)`
+  from the trusted process. It resolves the iteration from the synthetic merge
+  commit's two parents and checks the exact repository and Build Validation
+  definition. It returns an adapter only when Azure recorded the canceled Verify
+  job and its attempt. Use the same serialized `deliver` path. Azure can record
+  an attempt even when Verify has no start time. With no native Verify record, leave
+  the run unreported.
 - Source verifies the hidden run and scan attempt, latest run, protected
   rule, same-repository open PR and both live Git refs. Its host supplies
   scoped reads, live refs, a durable ownership check and a PR-only publication
@@ -148,8 +155,15 @@ cloud credential transfer is required. For example, subscribe to PR check change
 src watch repo -R "$OWNER/$REPO" --events checks --timeout 90
 ```
 
-This command only prints events. The host must connect the event stream to
-`deliver(source(host, ticket), reporter)` using the [protected host contract](#protected-host-contract).
+This command only prints events. In the trusted host call `sourceRuns(host, pull)`
+at startup, after reconnect, and on checks events for the allowlisted PR. It reads
+the bounded native inventory and individual hidden run records. For each returned
+adapter, call `deliver(adapter, reporter)` serially using the
+[protected host contract](#protected-host-contract). Already recorded results
+stay visible when discovery first reencounters a superseded run. A previously
+unreported historical run can receive a superseded notice. The observer returns
+terminal run IDs without an attempt as unavailable. A failed or truncated inventory
+leaves reconciliation for the next successful read.
 Filter for the intended PR, bound the wait for completion and reconcile
 again on startup to cover missed events. A checks event carries a PR number. It
 does not attest a result or identify an attempt. An independent observer must

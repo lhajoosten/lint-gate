@@ -52,6 +52,66 @@ function transport(host: AzureHost) {
   return { root, api }
 }
 
+/**
+ * Recover an observed cancellation without a job callback. The caller supplies
+ * a scoped PR and an Azure build ID from its completion event or build inventory.
+ */
+export async function azureCancellation(host: AzureHost, pull: number, build: number) {
+  requireFact(positive(pull) && positive(build))
+  const { api } = transport(host)
+  const runs = '/build/builds/' + build
+  const b = await api(runs)
+  if (b.status !== 'completed' || b.result !== 'canceled') return undefined
+  const merge = b.sourceVersion
+  requireFact(
+    b.id === build &&
+      b.reason === 'pullRequest' &&
+      b.sourceBranch === 'refs/pull/' + pull + '/merge' &&
+      record(b.repository).id === host.repositoryId &&
+      record(b.definition).id === host.definition &&
+      typeof merge === 'string' && /^[a-f0-9]{40}$/.test(merge),
+  )
+
+  const git = '/git/repositories/' + host.repositoryId
+  const pr = git + '/pullrequests/' + pull
+  const [live, iterations, commit, timeline] = await Promise.all([
+    api(pr),
+    api(pr + '/iterations'),
+    api(git + '/commits/' + merge),
+    api(runs + '/timeline'),
+  ])
+  const { sourceRefName: ref } = live
+  requireFact(
+    live.pullRequestId === pull &&
+      record(live.repository).id === host.repositoryId &&
+      record(record(live.repository).project).id === host.projectId &&
+      !live.forkSource &&
+      live.targetRefName === 'refs/heads/' + host.baseBranch &&
+      typeof ref === 'string' &&
+      commit.commitId === merge &&
+      Array.isArray(commit.parents) && commit.parents.length === 2,
+  )
+  const [base, head]: unknown[] = commit.parents
+  requireFact(typeof base === 'string' && typeof head === 'string')
+  const matches = rows(iterations.value).filter(
+    (item) => record(item.sourceRefCommit).commitId === head && record(item.targetRefCommit).commitId === base,
+  )
+  requireFact(matches.length === 1 && positive(matches[0].id))
+  const jobs = rows(timeline.records).filter((job) => job.type === 'Job' && job.name === 'Verify')
+  if (jobs.length === 0) return undefined
+  requireFact(jobs.length === 1 && jobs[0].state === 'completed' && jobs[0].result === 'canceled' &&
+    positive(jobs[0].attempt))
+
+  const adapter = azure(host, { pull, build, merge, iteration: matches[0].id, ref, head, base, attempt: jobs[0].attempt })
+  return {
+    ...adapter,
+    async observe(): Promise<Terminal> {
+      requireFact(await adapter.observe() === 'cancelled')
+      return 'cancelled'
+    },
+  }
+}
+
 export function azure(config: AzureHost, ticket: Ticket): Adapter {
   revision(ticket)
   const { root, api } = transport(config)
@@ -101,7 +161,10 @@ export function azure(config: AzureHost, ticket: Ticket): Adapter {
     )
     const jobs = rows(timeline.records).filter((j) => j.type === 'Job' && j.name === 'Verify')
     requireFact(jobs.length === 1 && jobs[0].attempt === attempt && jobs[0].state === 'completed')
-    if (b.result === 'canceled') return 'cancelled'
+    if (b.result === 'canceled') {
+      requireFact(jobs[0].result === 'canceled')
+      return 'cancelled'
+    }
     const rules = rows(policies.value).filter((p) => record(p.configuration).id === policy)
     requireFact(rules.length === 1)
     const rule = record(rules[0].configuration)

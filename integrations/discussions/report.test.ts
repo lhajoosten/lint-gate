@@ -1,8 +1,8 @@
 import { strict as assert } from 'node:assert'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { azure, type AzureHost } from './azure.ts'
-import { source, type SourceHost } from './source.ts'
+import { azure, azureCancellation, type AzureHost } from './azure.ts'
+import { source, sourceRuns, type SourceHost } from './source.ts'
 import { deliver, type Reporter, type Write } from './report.ts'
 
 const binary = process.env.LINT_GATE_BIN!
@@ -47,7 +47,9 @@ function ado(n: number) {
     lastMergeSourceCommit: { commitId: head },
     lastMergeTargetCommit: { commitId: base },
   }
-  const job = { type: 'Job', name: 'Verify', state: 'completed', result, attempt: 1 }
+  const job = { type: 'Job', name: 'Verify', state: 'completed', result: String(result), attempt: 1, startTime: null }
+  const timeline = { records: [job] }
+  const commit = { commitId: merge, parents: [base, head] }
   const rule = {
     context: { buildId: build },
     status: n === 107 ? 'approved' : 'rejected',
@@ -101,7 +103,8 @@ function ado(n: number) {
         [root + '/iterations']: { value: [record] },
         [root + '/threads']: { value: threads },
         ['build/builds/' + build]: run,
-        ['build/builds/' + build + '/timeline']: { records: [job] },
+        ['build/builds/' + build + '/timeline']: timeline,
+        ['git/repositories/' + repository.id + '/commits/' + merge]: commit,
         'policy/evaluations': { value: [rule] },
       }
       assert.ok(path in responses, path)
@@ -114,6 +117,8 @@ function ado(n: number) {
     live,
     run,
     job,
+    timeline,
+    commit,
     rule,
     record,
     threads,
@@ -184,7 +189,7 @@ function forge(n: number) {
         '': { id: 'r1' },
         ['/pulls/' + pull]: live,
         ['/ci/runs/' + ci.id]: ci,
-        ['/ci/runs?pull=' + pull + '&workflow=lint-gate']: { items: [ci] },
+        ['/ci/runs?pull=' + pull + '&workflow=lint-gate']: { next: null, items: [ci] },
         ['/pulls/' + pull + '/checks']: checks,
         ['/issues/' + pull]: issue,
       }
@@ -299,6 +304,7 @@ test('No pass on missing, malformed, contradictory or misbound evidence', async 
 test('Cancelled and superseded builds never claim success', async () => {
   const a = ado(107)
   a.run.result = 'canceled'
+  a.job.result = 'canceled'
   await a.send()
   assert.match(a.threads[1].comments[0].content, /CANCELLED/)
   const s = forge(107)
@@ -437,11 +443,11 @@ test('Source cancelled run with a completed cancelled scan reconciles once witho
 })
 
 test('Source rejects contradictory cancellation, missing attempt and running jobs', async () => {
-  for (const change of ['conclusion', 'attempt', 'job', 'running', 'identity', 'base', 'head']) {
+  for (const change of ['conclusion', 'job verdict', 'attempt', 'job', 'running', 'identity', 'base', 'head']) {
     const s = forge(107)
     s.ci.status = 'cancelled'
     s.ci.conclusion = change === 'conclusion' ? 'success' : 'cancelled'
-    s.ci.jobs[0].conclusion = 'cancelled'
+    s.ci.jobs[0].conclusion = change === 'job verdict' ? 'success' : 'cancelled'
     if (change === 'attempt') s.ci.jobs[0].attempt++
     if (change === 'job') s.ci.jobs = []
     if (change === 'running') s.ci.jobs[0].status = 'running'
@@ -451,4 +457,61 @@ test('Source rejects contradictory cancellation, missing attempt and running job
     await assert.rejects(s.send())
     assert.equal(s.writes.length, 0)
   }
+})
+
+test('Azure discovers a cancelled Verify attempt with no start time from the native timeline', async () => {
+  const a = ado(107)
+  a.run.result = a.job.result = 'canceled'
+  const host = { binary, scan: async () => assert.fail('No scanner ran before cancellation') }
+  for (let replay = 0; replay < 2; replay++) {
+    const cancelled = await azureCancellation(a.host, a.ticket.pull, a.ticket.build)
+    assert.ok(cancelled)
+    assert.equal(cancelled.run.attempt, 1)
+    await deliver(cancelled, host)
+  }
+  assert.deepEqual(a.writes, ['create'])
+  const comment = a.threads[1].comments[0].content
+  assert.match(comment, /CANCELLED.*buildId=107/s)
+  assert.ok(comment.includes('comparison `' + a.ticket.merge + '`'))
+  assert.doesNotMatch(comment, /tested|Exit 0/)
+  assert.equal(a.threads[0].comments[0].content, 'legacy')
+  a.timeline.records = []
+  assert.equal(await azureCancellation(a.host, a.ticket.pull, a.ticket.build), undefined)
+  a.commit.parents.reverse()
+  await assert.rejects(azureCancellation(a.host, a.ticket.pull, a.ticket.build))
+})
+
+test('Source reconnects from native detail after an event was missed and replays its own comment', async () => {
+  const s = forge(3)
+  for (let replay = 0; replay < 2; replay++) {
+    const { runs, unavailable } = await sourceRuns(s.host, 3)
+    assert.equal(runs.length, 1)
+    assert.deepEqual(unavailable, [])
+    assert.deepEqual(runs[0].run, source(s.host, s.ticket).run)
+    await deliver(runs[0], reporter(3))
+  }
+  assert.equal(s.writes.length, 1)
+  s.ci.jobs.length = 0
+  assert.deepEqual(await sourceRuns(s.host, 3), { runs: [], unavailable: [s.ci.id] })
+  const truncated = {
+    ...s.host,
+    async read(path: string) {
+      return path.includes('/ci/runs?') ? { next: 'more', items: [] } : s.host.read(path)
+    },
+  }
+  await assert.rejects(sourceRuns(truncated, 3))
+})
+
+
+test('Reconnect preserves a result that was recorded before the run was superseded', async () => {
+  const s = forge(107)
+  await s.send()
+  const original = s.issue.timeline[1].comment
+  s.live.headSha = 'f'.repeat(40)
+  const { runs } = await sourceRuns(s.host, 107)
+  assert.equal(runs.length, 1)
+  await deliver(runs[0], { binary, scan: async () => assert.fail('Superseded runs do not scan') })
+  assert.equal(s.issue.timeline[1].comment, original)
+  assert.match(original, /PASSED/)
+  assert.equal(s.writes.length, 1)
 })

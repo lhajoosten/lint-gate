@@ -25,19 +25,76 @@ export type SourceHost = Readonly<{
   publish: (pull: number, change: Write) => Promise<void>
 }>
 
+const sourceRunId = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/
+
+function sourceReader(host: SourceHost) {
+  requireFact(
+    /^[a-zA-Z0-9_-][a-zA-Z0-9._-]*\/[a-zA-Z0-9_-][a-zA-Z0-9._-]*$/.test(host.fullName) &&
+      host.repository &&
+      host.author &&
+      host.baseBranch,
+  )
+  const root = '/api/v1/repos/' + host.fullName
+  return async (suffix: string) => record(await host.read(root + suffix))
+}
+
+function authoritativePull(host: SourceHost, pr: Record<string, unknown>, pull: number) {
+  return pr.number === pull && pr.headRepo === host.fullName &&
+    pr.visibility === 'public' && pr.base === host.baseBranch && typeof pr.head === 'string'
+}
+
+function authoritativeHiddenRun(ci: Record<string, unknown>, run: string, pull: number, ref: string) {
+  return ci.id === run && ci.pullNumber === pull && ci.ref === ref && ci.event === 'pull_request' &&
+    ci.workflow === 'lint-gate' && ci.workflowFile === '.source/.hidden/lint-gate.ts' &&
+    ci.visibility === 'hidden' && ci.trust === 'trusted'
+}
+
+function terminalRun(ci: Record<string, unknown>) {
+  return ci.status === 'completed' || (ci.status === 'cancelled' && ci.conclusion === 'cancelled')
+}
+
+// Recover independently observable runs after a missed event. No scan or write is
+// performed here. The serialized host can deliver each returned run separately.
+export async function sourceRuns(host: SourceHost, pull: number) {
+  requireFact(positive(pull))
+  const read = sourceReader(host)
+  const [repo, pr, history] = await Promise.all([
+    read(''), read('/pulls/' + pull), read('/ci/runs?pull=' + pull + '&workflow=lint-gate'),
+  ])
+  requireFact(repo.id === host.repository && authoritativePull(host, pr, pull) && history.next === null)
+  const ref = 'refs/heads/' + pr.head
+  const ids = rows(history.items)
+    .filter((run) => run.visibility === 'hidden' && run.workflow === 'lint-gate' && run.pullNumber === pull)
+    .map((run) => run.id)
+  requireFact(ids.length <= 100 && new Set(ids).size === ids.length)
+
+  const runs: Adapter[] = []
+  const unavailable: string[] = []
+  for (const id of ids.reverse()) {
+    requireFact(typeof id === 'string' && sourceRunId.test(id))
+    const ci = await read('/ci/runs/' + id)
+    requireFact(authoritativeHiddenRun(ci, id, pull, ref))
+    if (!terminalRun(ci)) continue
+    const jobs = rows(ci.jobs).filter((job) => job.key === 'scan')
+    if (!jobs.length || (jobs.length === 1 && !positive(jobs[0].attempt))) {
+      unavailable.push(id)
+      continue
+    }
+    const { headSha: head, baseSha: base } = ci
+    requireFact(jobs.length === 1 && positive(jobs[0].attempt) && jobs[0].status === 'completed' &&
+      typeof head === 'string' && typeof base === 'string')
+    const adapter = source(host, { run: id, pull, head, base, ref, attempt: jobs[0].attempt })
+    runs.push({ ...adapter, preserveSuperseded: true })
+  }
+  return { runs, unavailable }
+}
+
 export function source(host: SourceHost, ticket: Revision & { run: string }): Adapter {
   revision(ticket)
   const { fullName, repository, baseBranch, author } = host
   const { run, pull, head, base, ref, attempt } = ticket
-  requireFact(
-    /^[a-zA-Z0-9_-][a-zA-Z0-9._-]*\/[a-zA-Z0-9_-][a-zA-Z0-9._-]*$/.test(fullName) &&
-      /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(run) &&
-      repository &&
-      author &&
-      baseBranch,
-  )
-  const root = '/api/v1/repos/' + fullName
-  const read = async (suffix: string) => record(await host.read(root + suffix))
+  requireFact(sourceRunId.test(run))
+  const read = sourceReader(host)
   const observe = async (): Promise<Terminal> => {
     const [repo, pr, ci, latest, checks] = await Promise.all([
       read(''),
@@ -46,30 +103,17 @@ export function source(host: SourceHost, ticket: Revision & { run: string }): Ad
       read('/ci/runs?pull=' + pull + '&workflow=lint-gate'),
       read('/pulls/' + pull + '/checks'),
     ])
+    requireFact(repo.id === repository && authoritativePull(host, pr, pull) && pr.head === ref.slice(11))
     requireFact(
-      repo.id === repository &&
-        pr.number === pull &&
-        pr.headRepo === fullName &&
-        pr.visibility === 'public' &&
-        pr.base === baseBranch &&
-        pr.head === ref.slice(11),
-    )
-    requireFact(
-      ci.id === run &&
-        ci.pullNumber === pull &&
-        ci.ref === ref &&
-        ci.event === 'pull_request' &&
-        ci.workflow === 'lint-gate' &&
-        ci.workflowFile === '.source/.hidden/lint-gate.ts' &&
-        ci.visibility === 'hidden' &&
-        ci.trust === 'trusted' &&
-        ci.headSha === head &&
-        ci.baseSha === base &&
-        (ci.status === 'completed' || (ci.status === 'cancelled' && ci.conclusion === 'cancelled')),
+      authoritativeHiddenRun(ci, run, pull, ref) &&
+      ci.headSha === head && ci.baseSha === base && terminalRun(ci),
     )
     const jobs = rows(ci.jobs).filter((j) => j.key === 'scan')
     requireFact(jobs.length === 1 && jobs[0].attempt === attempt && jobs[0].status === 'completed')
-    if (ci.conclusion === 'cancelled') return 'cancelled'
+    if (ci.conclusion === 'cancelled') {
+      requireFact(jobs[0].conclusion === 'cancelled')
+      return 'cancelled'
+    }
     const native = rows(latest.items).filter((r) => r.visibility === 'hidden' && r.pullNumber === pull)
     requireFact(native.length && native[0].workflow === 'lint-gate')
     const refs = await host.liveRefs('refs/heads/' + baseBranch, ref)

@@ -23,6 +23,7 @@ export type Reporter = Readonly<{
 }>
 export type Adapter = Readonly<{
   run: Run
+  preserveSuperseded?: boolean
   observe: () => Promise<Terminal>
   owned: () => Promise<Comment[]>
   write: (change: Write) => Promise<void>
@@ -163,7 +164,7 @@ function summary(run: Run, state: Terminal, evidence?: Evidence) {
       ') · attempt ' +
       run.attempt,
     'PR #' + run.pull + (run.iteration ? ' · iteration ' + run.iteration : '') + ' · head `' + run.head + '`',
-    'Base `' + run.base + '` · tested `' + run.tested + '`',
+    'Base `' + run.base + '` · ' + (state === 'cancelled' ? 'comparison' : 'tested') + ' `' + run.tested + '`',
     ...lines,
     'This result covers only this revision. Required provider checks decide merge eligibility.',
   ].join('\n\n')
@@ -202,6 +203,9 @@ export async function deliver(adapter: Adapter, host: Reporter) {
     requireFact(state === initial || state === 'cancelled' || state === 'superseded')
     const text = summary(run, state, evidence)
     const change = plan(host.binary, run, comments, text)
+    // A reconnect may first observe an already superseded run. Preserve its
+    // previously recorded result after the planner verifies the owned marker.
+    if (adapter.preserveSuperseded && initial === 'superseded' && change.action === 'replace') return
     if (change.action !== 'unchanged') {
       await adapter.write(change)
       const after = await adapter.owned()
