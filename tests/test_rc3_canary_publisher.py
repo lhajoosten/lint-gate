@@ -179,15 +179,16 @@ class PublisherTests(unittest.TestCase):
             self.assertEqual(self.check(gh, publisher.REQUIRED_CHECK_NAME)["conclusion"], "failure")
             self.assertIn("outcome: **incomplete**", gh.comments[0]["body"])
 
-    def test_replay_updates_one_check_and_one_comment(self):
+    def test_replay_updates_each_check_and_one_comment(self):
         with tempfile.TemporaryDirectory() as directory:
             make_artifact(directory)
             gh = FakeGitHub()
             publisher.publish(env(directory), gh)
             publisher.publish(env(directory), gh)
-            self.assertEqual(len(gh.checks), 1)
+            self.assertCountEqual([c["name"] for c in gh.checks], [publisher.CHECK_NAME, publisher.REQUIRED_CHECK_NAME])
             self.assertEqual(len(gh.comments), 1)
-            self.assertEqual(gh.calls[-1][0], f"/repos/{publisher.REPOSITORY}/pulls/{NUMBER}")
+            self.assertEqual(self.check(gh, publisher.REQUIRED_CHECK_NAME)["conclusion"], "success")
+            self.assertEqual(self.check(gh, publisher.CHECK_NAME)["conclusion"], "success")
 
     def test_duplicate_comment_markers_fail_before_writes(self):
         duplicate = {"id": 1, "body": MARKER, "user": FakeGitHub.bot()}
@@ -222,7 +223,7 @@ class PublisherTests(unittest.TestCase):
             gh = FakeGitHub(source_conclusion="cancelled")
             publisher.publish(env(directory), gh)
             publisher.publish(env(directory), gh)
-            self.assertEqual(len(gh.checks), 1)
+            self.assertCountEqual([c["name"] for c in gh.checks], [publisher.CHECK_NAME, publisher.REQUIRED_CHECK_NAME])
             self.assertEqual(len(gh.comments), 1)
             self.assertEqual(self.check(gh, publisher.CHECK_NAME)["conclusion"], "neutral")
             self.assertEqual(self.check(gh, publisher.REQUIRED_CHECK_NAME)["conclusion"], "failure")
