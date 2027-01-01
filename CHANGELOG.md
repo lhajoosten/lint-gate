@@ -2,6 +2,11 @@
 
 <!-- release-log:pending:v1 sha256:62e6a04c819cc7ae795011be4b388124f6df6f4b358ea5d2b73abef9f14c1341 -->
 
+## v1.0.0-rc.2
+
+- Recognize native Source cancellations when the verified scan job, attempt, head and base match. Missing evidence still blocks approval. [#187](https://source.tanstack.com/@lhajoosten/lint-gate/pull/187)
+- A [connected trusted observer](docs/run-discussions.md) can dispatch Source feedback automatically. App-only delivery and cancellations without an observable scan job remain unsupported. The independent required check still controls merging.
+
 ## v1.0.0-rc.1
 
 This prerelease includes the changes prepared for v0.12.0 below. The last published stable version is v0.11.1. C++ and header scanning have been removed. Keep an independent check in place before migrating.

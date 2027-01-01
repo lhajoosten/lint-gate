@@ -10,7 +10,9 @@ Use `"mode": "strict"` to block errors. Warnings and informational findings alon
 
 [Release workflow](https://source.tanstack.com/@lhajoosten/rolling-release/blob/708f7d540a9614c2ec0f301c0422f4cb074b310d/docs/source-self-consumer.md) | [Docker Hub versions](https://hub.docker.com/r/lhajoosten/lint-gate/tags) | [Source releases](https://source.tanstack.com/@lhajoosten/lint-gate/releases)
 
-## Try v1.0.0-rc.1
+<a id="try-v100-rc1"></a>
+
+## Try v1.0.0-rc.2
 
 **Stable stays at v0.11.1.** This release candidate removes C++ and header analysis. [Migrate explicit C++ settings](#migrating-c-policies) before upgrading. The prepared v0.12.0 changes are included in the RC. Use the [Source release list](https://source.tanstack.com/@lhajoosten/lint-gate/releases) to check publication status.
 
@@ -18,16 +20,16 @@ After the RC tag is published, install from Source with Rust 1.88 or newer, Git 
 
 ```sh
 cargo install --locked --git https://source.tanstack.com/@lhajoosten/lint-gate.git \
-  --tag v1.0.0-rc.1 --root "$HOME/.local/lint-gate-rc" lint-gate
+  --tag v1.0.0-rc.2 --root "$HOME/.local/lint-gate-rc" lint-gate
 "$HOME/.local/lint-gate-rc/bin/lint-gate" --version
 ```
 
 After the Linux amd64 image is published, compare its digest with the reviewed release evidence before configuring CI. An absent tag means the artifact is unavailable. Never fall back to a floating tag.
 
 ```sh
-docker pull --platform linux/amd64 lhajoosten/lint-gate:v1.0.0-rc.1
-docker image inspect --format '{{index .RepoDigests 0}}' lhajoosten/lint-gate:v1.0.0-rc.1
-docker run --rm --network none lhajoosten/lint-gate:v1.0.0-rc.1 --version
+docker pull --platform linux/amd64 lhajoosten/lint-gate:v1.0.0-rc.2
+docker image inspect --format '{{index .RepoDigests 0}}' lhajoosten/lint-gate:v1.0.0-rc.2
+docker run --rm --network none lhajoosten/lint-gate:v1.0.0-rc.2 --version
 ```
 
 [Architecture diagram](docs/architecture-diagram.md).
