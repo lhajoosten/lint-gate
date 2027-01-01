@@ -104,7 +104,7 @@ class FakeGitHub:
         return {"id": publisher.BOT_ID, "login": publisher.BOT_LOGIN, "type": "Bot"}
 
 
-def make_artifact(directory, native_exit=0, *, blocking=False, report=True):
+def make_artifact(directory, native_exit=0, *, blocking=False, report=True, provenance=False, run_attempt=1):
     root = Path(directory)
     root.mkdir(parents=True, exist_ok=True)
     manifest = {
@@ -119,6 +119,17 @@ def make_artifact(directory, native_exit=0, *, blocking=False, report=True):
         "image": publisher.IMAGE,
         "native_exit": native_exit,
         "report_sha256": None,
+        "provenance_verified": provenance,
+        "provenance": ({
+            "schema": 1,
+            "repository_id": publisher.REPOSITORY_ID,
+            "pr": NUMBER,
+            "head_sha": HEAD,
+            "base_sha": BASE,
+            "run_id": RUN,
+            "run_attempt": run_attempt,
+            "workflow_sha": "d" * 40,
+        } if provenance else None),
     }
     if report:
         payload = json.dumps(
@@ -279,7 +290,24 @@ class PublisherTests(unittest.TestCase):
             gh = FakeGitHub(associated=False)
             self.assertFalse(publisher.publish(env(directory), gh))
             self.assertEqual(self.check(gh, publisher.CHECK_NAME)["conclusion"], "neutral")
+            self.assertEqual(self.check(gh, publisher.REQUIRED_CHECK_NAME)["conclusion"], "failure")
             self.assertIn("did not provide exact PR/head run association", gh.comments[0]["body"])
+
+    def test_trusted_provenance_artifact_can_supply_missing_run_association(self):
+        with tempfile.TemporaryDirectory() as directory:
+            make_artifact(directory, provenance=True)
+            gh = FakeGitHub(associated=False)
+            self.assertTrue(publisher.publish(env(directory), gh))
+            self.assertEqual(self.check(gh, publisher.CHECK_NAME)["conclusion"], "success")
+            self.assertEqual(self.check(gh, publisher.REQUIRED_CHECK_NAME)["conclusion"], "success")
+
+    def test_wrong_provenance_attempt_fails_required_gate(self):
+        with tempfile.TemporaryDirectory() as directory:
+            make_artifact(directory, provenance=True, run_attempt=2)
+            gh = FakeGitHub(associated=False)
+            self.assertFalse(publisher.publish(env(directory), gh))
+            self.assertEqual(self.check(gh, publisher.CHECK_NAME)["conclusion"], "neutral")
+            self.assertEqual(self.check(gh, publisher.REQUIRED_CHECK_NAME)["conclusion"], "failure")
 
     def test_failed_qualify_run_does_not_publish_a_scanner_pass(self):
         with tempfile.TemporaryDirectory() as directory:
