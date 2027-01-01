@@ -4,36 +4,66 @@
   "publishImage": false,
   "repository": "lhajoosten/lint-gate",
   "branch": "main",
-  "baseline": "4ba0814b300e834d2dc3624b2b428783730a8f8a",
-  "source": "db3ef57f3e3ba0a2da18eb9ceea92d1e2151113a",
-  "previousVersion": "0.9.2",
+  "baseline": "46985640ae8b4c897cfd718cc71e74c7ab5e04a2",
+  "source": "8239b1009997eae993c90eac36a7d5fc03b49961",
+  "previousVersion": "0.10.0",
   "changes": [
     {
-      "number": 149,
-      "title": "feat(architecture): install dependencies and report incomplete scans",
+      "number": 153,
+      "title": "chore(deps): Update clap from 4.5.50 to 4.6.10",
+      "author": "up-keep-bot[bot]",
+      "requiredAction": null
+    },
+    {
+      "number": 155,
+      "title": "ci(canary): isolate RC3 App publisher jobs",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 151,
-      "title": "ci(release): retire completed history recovery",
+      "number": 156,
+      "title": "fix(canary): keep terminal runs out of green outcomes",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 158,
+      "title": "ci(canary): add read-only App installation diagnostic",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 159,
+      "title": "feat(canary): publish a fail-closed required App gate",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 160,
+      "title": "fix(canary): bind RC3 feedback to the reviewed public workflow",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 161,
+      "title": "fix(canary): retry delayed required check readback",
       "author": "lhajoosten",
       "requiredAction": null
     }
   ],
-  "version": "0.10.0",
+  "version": "0.11.0",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "63bdaa84393a93399c75b5f67435bb6a9d8d2c1b235cad830201420bdd80a35e"
+      "sha256": "592013a5a092e79451c0f89779bc97b91964a4824215121b0208c7c809883a3b"
     },
     {
       "path": "Cargo.lock",
-      "sha256": "4db001cd59b17ac492773caa3e4086c3db8d3085e287d39abaf4e50aee958771"
+      "sha256": "896471a97e95a7074fe481a7593ca0112cda2ef5e90d926f528d7b0480a7af78"
     },
     {
       "path": "Cargo.toml",
-      "sha256": "7912f2cc097efe4af3eb06ea57f850f4faf9b486e6f205d882334f0b74453221"
+      "sha256": "f0f081dd138d772934fc859609b147051395397c24522f7469e660955fa5228c"
     }
   ]
 }
