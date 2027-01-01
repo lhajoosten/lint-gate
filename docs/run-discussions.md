@@ -6,6 +6,16 @@ locations and next action. Include the iteration for Azure Repos. Keep a
 successful result visible even after a later failure. Its revision identifies
 what passed. Only current required checks decide merge eligibility.
 
+## RC4 feedback setup
+
+1. Pin the [RC4 image](../README.md#stable-and-release-candidate) in the protected comparison workflow. Install the App only on the intended repository. Keep signing credentials on a trusted host outside PR jobs. Verify the repository, workflow, installation, base and head independently before publishing.
+2. **GitHub** — Give the App Actions read access for run evidence, pull request write access for comments and checks write access for verdicts. Have a trusted listener observe terminal runs and dispatch a protected default-branch publisher. Verify the App identity and require `Lint Gate (required)` alongside the existing qualification job. A neutral advisory result cannot enforce the gate. The [canary publisher](rc3-canary-publisher-contract.md) accepts a single fixed repository and workflow. Review and bind your own deployment to your IDs and scanner before use.
+3. **Source** — Retain `hidden:lint-gate/scan`. Configure a protected visible feedback job and the [Source observer](source-integration.md) with a trusted authenticated session for run and discussion reads. Grant the installation `jobs:read` and `issues:comment` for the App delivery path. Require the verified feedback job and App result after qualification. The hidden scanner cannot post comments.
+4. **Azure** — Keep Build Validation required and use the [protected host contract](#protected-host-contract) with a trusted writer. An in-job step alone cannot report cancellation before it starts.
+5. Confirm a clean PR passes and a deliberate violation blocks. Check that both results link to their runs and replay updates the same comment. Keep existing required checks in place throughout.
+
+The GitHub and Source canary listeners run on the Galaxy Book. Automatic delivery depends on that laptop staying online with both sessions running. After an interruption, reconnect and reconcile missed runs before relying on feedback. Other installations need their own trusted listener. Installing the image does not provision one.
+
 ## Delivery
 
 1. Verify the provider event and query the live comparison. Verify the run,
@@ -196,10 +206,10 @@ one result per replay, including cancellation with the correction on main.
 
 These are canary results, not installation guarantees for arbitrary repos.
 The Source cancellation correction is included in the published RC2 image.
-Use the [current verified RC3 digest](../README.md#stable-and-release-candidate) when qualifying that behavior. Keep the provider, verified image, protected workflow and
+Use the [current verified image digest](../README.md#stable-and-release-candidate) when qualifying that behavior. Keep the provider, verified image, protected workflow and
 actual completion signal together when qualifying a consumer. Do not mark a
 missing completion event green or grant broader rights to obtain feedback.
 
-### RC3 recovery
+### RC3 recovery and RC4 packaging
 
-The RC3 release includes [native cancellation and reconnect recovery](https://source.tanstack.com/@lhajoosten/lint-gate/pull/190). The implementation recovered two Azure Verify attempts cancelled before execution and prepared separate local comment plans; replay preserved their identities. It also read a superseded Source run and the current failing run. Existing protected checks remain authoritative. The native evidence and local plans do not establish hosted comment delivery on RC3 or unattended Source execution. Do not treat a missing provider attempt as a successful run.
+The native exercises used the [RC3 scanner](https://source.tanstack.com/@lhajoosten/lint-gate/releases/tag/v1.0.0-rc.3) with the reviewed feedback changes. GitHub and Source delivered visible App results. Azure recorded Verify attempts cancelled before execution. Replay retained the original result. The [RC4 release](https://github.com/lhajoosten/lint-gate/releases/tag/v1.0.0-rc.4) packages the scanner from commit `29e247789918cfcebec3f9e0ce20e540455d24ec`. The pulled image reported the expected version and passed clean and blocking fixture checks. The native exercises were not repeated on this image.
