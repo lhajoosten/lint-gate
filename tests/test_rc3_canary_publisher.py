@@ -343,6 +343,8 @@ class WorkflowIsolationTests(unittest.TestCase):
         writer = text.split("\n  publish:\n", 1)[1]
         self.assertIn("permission-actions: read", scan)
         self.assertIn("permission-contents: read", scan)
+        self.assertIn("permission-pull-requests: read", scan)
+        self.assertNotIn("env.", scan.split("concurrency:", 1)[1].split("jobs:", 1)[0])
         self.assertNotIn("permission-checks: write", scan)
         self.assertNotIn("permission-pull-requests: write", scan)
         self.assertIn("permission-actions: read", writer)

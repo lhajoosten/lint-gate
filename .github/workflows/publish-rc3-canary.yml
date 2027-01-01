@@ -38,7 +38,7 @@ env:
   CANARY_EXPECTED_OUTCOME: ${{ github.event_name == 'workflow_dispatch' && inputs.expected-outcome || 'automated' }}
 
 concurrency:
-  group: lint-gate-rc3-canary-${{ env.CANARY_PR_NUMBER }}
+  group: lint-gate-rc3-canary-${{ github.event_name == 'workflow_dispatch' && inputs.pull-request || github.event.client_payload.pull_request }}
   queue: max
 
 jobs:
@@ -70,6 +70,7 @@ jobs:
           repositories: lint-gate-rc3-private-canary
           permission-actions: read
           permission-contents: read
+          permission-pull-requests: read
 
       - name: Verify exact native canary run and PR
         id: verify
