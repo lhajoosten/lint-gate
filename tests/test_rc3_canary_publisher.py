@@ -173,6 +173,25 @@ class PublisherTests(unittest.TestCase):
             publisher.publish(env(directory), gh)
             self.assertEqual(self.check(gh, publisher.REQUIRED_CHECK_NAME)["conclusion"], "failure")
 
+    def test_required_readback_retries_without_another_write(self):
+        with tempfile.TemporaryDirectory() as directory:
+            make_artifact(directory)
+            gh = FakeGitHub()
+            stale = [True]
+
+            def delayed(path, method="GET", body=None):
+                reply = gh(path, method, body)
+                if method == "GET" and "check_runs" in reply and reply["check_runs"]:
+                    if reply["check_runs"][0]["name"] == publisher.REQUIRED_CHECK_NAME and stale:
+                        stale.pop()
+                        return {"total_count": 0, "check_runs": []}
+                return reply
+
+            self.assertTrue(publisher.publish(env(directory), delayed))
+            self.assertFalse(stale)
+            self.assertEqual(len(gh.checks), 2)
+            self.assertEqual(len(gh.comments), 1)
+
     def test_fixed_public_repository_only(self):
         for repo in ({"id": 2, "private": False, "full_name": publisher.REPOSITORY},
                      {"id": publisher.REPOSITORY_ID, "private": True, "full_name": publisher.REPOSITORY},

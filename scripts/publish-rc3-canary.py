@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -208,7 +209,7 @@ def check_records(call, head, external_id, check_name=CHECK_NAME):
     path = (
         f"/repos/{REPOSITORY}/commits/{head}/check-runs?check_name="
         + urllib.parse.quote(check_name)
-        + f"&app_id={APP_ID}&per_page=100"
+        + f"&app_id={APP_ID}&filter=all&per_page=100"
     )
     result = call(path)
     records = result.get("check_runs")
@@ -444,16 +445,21 @@ def publish(env, call=api):
                 )
             if written_required.get("app", {}).get("id") != APP_ID:
                 raise PublishError("The required gate response was not attributed to the Lint Gate App")
-            readback = check_records(
-                call, expected_head, required_external_id, REQUIRED_CHECK_NAME
-            )
-            if (
-                len(readback) != 1
-                or readback[0].get("id") != written_required.get("id")
-                or readback[0].get("head_sha") != expected_head
-                or readback[0].get("conclusion") != required_conclusion
-                or readback[0].get("app", {}).get("id") != APP_ID
-            ):
+            # The list endpoint can briefly return the previous result after a write.
+            # Retry only reads and require the same App, object, head and verdict.
+            for delay in (0, 1, 2, 4):
+                if delay:
+                    time.sleep(delay)
+                readback = check_records(call, expected_head, required_external_id, REQUIRED_CHECK_NAME)
+                if (
+                    len(readback) == 1
+                    and readback[0].get("id") == written_required.get("id")
+                    and readback[0].get("head_sha") == expected_head
+                    and readback[0].get("conclusion") == required_conclusion
+                    and readback[0].get("app", {}).get("id") == APP_ID
+                ):
+                    break
+            else:
                 raise PublishError("The required App gate readback did not match its fail-closed write")
             required_published = True
 
