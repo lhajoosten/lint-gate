@@ -99,6 +99,7 @@ def load_verified_scan(directory, number, head, base, source_run, expected):
             "head": head,
             "base": base,
             "source_run": source_run,
+            "source_conclusion": "success",
             "expected": expected,
             "image": IMAGE,
         }.items()
@@ -182,10 +183,24 @@ def publish(env, call=api):
         or pr.get("state") != "open"
         or pr.get("base", {}).get("ref") != "main"
     )
-    scan = None if stale or not associated else load_verified_scan(
-        env.get("ARTIFACT_DIR", ""), number, expected_head, observed_base, source_run, expected
-    )
-    outcome = scan["outcome"] if scan else ("superseded" if stale else "incomplete")
+    source_conclusion = run.get("conclusion")
+    scan = None
+    if not stale and associated and source_conclusion == "success":
+        scan = load_verified_scan(
+            env.get("ARTIFACT_DIR", ""), number, expected_head, observed_base, source_run, expected
+        )
+    if stale:
+        outcome = "superseded"
+    elif not associated:
+        outcome = "incomplete"
+    elif source_conclusion == "cancelled":
+        outcome = "cancelled"
+    elif source_conclusion == "failure":
+        outcome = "failed"
+    elif source_conclusion != "success":
+        outcome = "incomplete"
+    else:
+        outcome = scan["outcome"] if scan else "incomplete"
     marker = f"<!-- lint-gate-feedback:v1:{number}:{expected_head}:{source_run} -->"
     external_id = f"lint-gate-rc3-canary:{number}:{expected_head}:{source_run}"
     count_text = (
@@ -197,19 +212,33 @@ def publish(env, call=api):
         "passed": "passed",
         "blocking": "blocking",
         "incomplete": "incomplete",
+        "cancelled": "cancelled before scanning",
+        "failed": "source qualification failed",
         "superseded": "superseded before publication; this result is not current",
     }[outcome]
     run_url = run.get("html_url", "")
     if not run_url.startswith(f"https://github.com/{REPOSITORY}/actions/runs/{source_run}"):
         raise PublishError("The source run URL did not verify against the fixed canary")
+    terminal_detail = (
+        f"The completed qualification run concluded `{source_conclusion}`; RC3 scanning was skipped."
+        if outcome in {"cancelled", "failed", "incomplete"} and source_conclusion and source_conclusion != "success"
+        else ""
+    )
     summary = (
         f"Expected scenario: **{expected}**. Actual RC3 outcome: **{status_text}**.\n\n"
-        f"{count_text}{association_text}\n\n"
+        f"{count_text}{association_text}\n\n{terminal_detail}\n\n"
         f"Image: `{IMAGE}`.\n\n"
         f"Source canary run: {run_url}\n\n"
         f"Scanned head: `{expected_head}`; base: `{observed_base}`."
     )
-    conclusion = {"passed": "success", "blocking": "failure", "incomplete": "neutral", "superseded": "neutral"}[outcome]
+    conclusion = {
+        "passed": "success",
+        "blocking": "failure",
+        "failed": "failure",
+        "cancelled": "neutral",
+        "incomplete": "neutral",
+        "superseded": "neutral",
+    }[outcome]
     details_url = f"https://github.com/{REPOSITORY}/pull/{number}"
     check_body = {
         "name": CHECK_NAME,

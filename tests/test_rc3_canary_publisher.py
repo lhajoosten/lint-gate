@@ -21,12 +21,14 @@ EXT_ID = f"lint-gate-rc3-canary:{NUMBER}:{HEAD}:{RUN}"
 
 
 class FakeGitHub:
-    def __init__(self, *, head=HEAD, associated=True, comments=None, full_comment_pages=False, move_after_check=False):
+    def __init__(self, *, head=HEAD, associated=True, comments=None, full_comment_pages=False,
+                 move_after_check=False, source_conclusion="success"):
         self.head = head
         self.associated = associated
         self.comments = list(comments or [])
         self.full_comment_pages = full_comment_pages
         self.move_after_check = move_after_check
+        self.source_conclusion = source_conclusion
         self.checks = []
         self.calls = []
         self.next_id = 100
@@ -45,7 +47,7 @@ class FakeGitHub:
                 "workflow_id": 77,
                 "event": "pull_request_target",
                 "status": "completed",
-                "conclusion": "failure",
+                "conclusion": self.source_conclusion,
                 "pull_requests": prs,
                 "html_url": f"https://github.com/{publisher.REPOSITORY}/actions/runs/{RUN}",
             }
@@ -99,6 +101,7 @@ def make_artifact(directory, native_exit=0, *, blocking=False, report=True):
         "head": HEAD,
         "base": BASE,
         "source_run": RUN,
+        "source_conclusion": "success",
         "expected": "blocking" if blocking else "passed",
         "image": publisher.IMAGE,
         "native_exit": native_exit,
@@ -173,6 +176,43 @@ class PublisherTests(unittest.TestCase):
             self.assertEqual(gh.checks[0]["conclusion"], "neutral")
             self.assertIn("superseded before publication", gh.comments[0]["body"])
 
+    def test_cancelled_source_run_cannot_turn_a_pass_report_green(self):
+        with tempfile.TemporaryDirectory() as directory:
+            make_artifact(directory)
+            gh = FakeGitHub(source_conclusion="cancelled")
+            self.assertFalse(publisher.publish(env(directory), gh))
+            self.assertEqual(gh.checks[0]["conclusion"], "neutral")
+            self.assertIn("outcome: **cancelled before scanning**", gh.comments[0]["body"])
+            self.assertIn("qualification run concluded `cancelled`", gh.comments[0]["body"])
+
+    def test_cancelled_terminal_replay_updates_one_neutral_result(self):
+        with tempfile.TemporaryDirectory() as directory:
+            make_artifact(directory)
+            gh = FakeGitHub(source_conclusion="cancelled")
+            publisher.publish(env(directory), gh)
+            publisher.publish(env(directory), gh)
+            self.assertEqual(len(gh.checks), 1)
+            self.assertEqual(len(gh.comments), 1)
+            self.assertEqual(gh.checks[0]["conclusion"], "neutral")
+            self.assertIn("cancelled before scanning", gh.comments[0]["body"])
+
+    def test_other_unsuccessful_terminal_results_never_scan_green(self):
+        expected = {
+            "failure": ("failed", "failure"),
+            "timed_out": ("incomplete", "neutral"),
+            "action_required": ("incomplete", "neutral"),
+            "skipped": ("incomplete", "neutral"),
+            "startup_failure": ("incomplete", "neutral"),
+            "neutral": ("incomplete", "neutral"),
+        }
+        for source_conclusion, (label, conclusion) in expected.items():
+            with self.subTest(source_conclusion=source_conclusion), tempfile.TemporaryDirectory() as directory:
+                make_artifact(directory)
+                gh = FakeGitHub(source_conclusion=source_conclusion)
+                self.assertFalse(publisher.publish(env(directory), gh))
+                self.assertEqual(gh.checks[0]["conclusion"], conclusion)
+                self.assertIn(label, gh.checks[0]["output"]["title"])
+
     def test_missing_run_association_is_incomplete_not_inferred(self):
         with tempfile.TemporaryDirectory() as directory:
             make_artifact(directory)
@@ -181,12 +221,14 @@ class PublisherTests(unittest.TestCase):
             self.assertEqual(gh.checks[0]["conclusion"], "neutral")
             self.assertIn("did not provide exact PR/head run association", gh.comments[0]["body"])
 
-    def test_completed_failed_qualify_run_is_not_a_publication_prerequisite(self):
+    def test_failed_qualify_run_does_not_publish_a_scanner_pass(self):
         with tempfile.TemporaryDirectory() as directory:
             make_artifact(directory)
-            gh = FakeGitHub()
-            self.assertTrue(publisher.publish(env(directory), gh))
-            self.assertEqual(gh.checks[0]["conclusion"], "success")
+            gh = FakeGitHub(source_conclusion="failure")
+            self.assertFalse(publisher.publish(env(directory), gh))
+            self.assertEqual(gh.checks[0]["conclusion"], "failure")
+            self.assertIn("outcome: failed", gh.checks[0]["output"]["title"])
+            self.assertIn("qualification run concluded `failure`", gh.comments[0]["body"])
 
     def test_comment_pagination_exhaustion_fails_closed(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -225,6 +267,7 @@ class WorkflowIsolationTests(unittest.TestCase):
         self.assertIn("--network none", scan)
         self.assertIn("$candidate:/candidate:ro", scan)
         self.assertNotIn("$GITHUB_WORKSPACE:$GITHUB_WORKSPACE", scan)
+        self.assertIn("if: steps.verify.outputs.source_conclusion == 'success'", scan)
 
 
 if __name__ == "__main__":

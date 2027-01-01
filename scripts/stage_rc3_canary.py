@@ -36,6 +36,7 @@ def main():
         "head": os.environ["HEAD_SHA"],
         "base": os.environ["BASE_SHA"],
         "source_run": int(os.environ["SOURCE_RUN"]),
+        "source_conclusion": os.environ.get("SOURCE_CONCLUSION", ""),
         "expected": os.environ["EXPECTED_OUTCOME"],
         "image": "docker.io/lhajoosten/lint-gate@sha256:67e579f7a84d9bbe2c56f56a6e9523efcbed70b6005813d6d489c28bd1d16635",
         "native_exit": None if native is None else int(native),
