@@ -167,3 +167,21 @@ If a job never received a verifiable attempt, leave the check unresolved and
 surface the missing identity to the operator. Do not manufacture an attempt.
 A local observer offers coverage while connected only. It is not an installed
 Source service or an unattended delivery guarantee.
+
+
+### Native canary qualification
+
+RC1 and the now-published RC2 cancellation correction were
+exercised on isolated repositories. GitHub produced seven distinct native
+results automatically (failed, passed, stale, missing, cancelled, superseded
+and policy-tampering cases). Azure's protected Build Validation template
+produced four distinct automatic run threads (blocking issue, missing evidence,
+stale evidence and passed). Replaying a run retained its original discussion.
+Source's connected trusted observer verified six native results and retained
+one result per replay, including cancellation with the correction on main.
+
+These are canary results, not installation guarantees for arbitrary repos.
+The Source cancellation correction is included in the published RC2 image.
+Use the [verified RC2 digest](../README.md#stable-and-release-candidate) when qualifying that behavior. Keep the provider, verified image, protected workflow and
+actual completion signal together when qualifying a consumer. Do not mark a
+missing completion event green or grant broader rights to obtain feedback.

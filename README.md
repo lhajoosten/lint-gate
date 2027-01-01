@@ -10,13 +10,11 @@ Use `"mode": "strict"` to block errors. Warnings and informational findings alon
 
 [Release workflow](https://source.tanstack.com/@lhajoosten/rolling-release/blob/708f7d540a9614c2ec0f301c0422f4cb074b310d/docs/source-self-consumer.md) | [Docker Hub versions](https://hub.docker.com/r/lhajoosten/lint-gate/tags) | [Source releases](https://source.tanstack.com/@lhajoosten/lint-gate/releases)
 
-<a id="try-v100-rc1"></a>
+## Stable and release candidate
 
-## Try v1.0.0-rc.2
+**Stable v0.11.1 remains unchanged.** [v1.0.0-rc.2](https://source.tanstack.com/@lhajoosten/lint-gate/releases/tag/v1.0.0-rc.2) is the published release candidate. It removes C++ and header analysis; [migrate explicit C++ settings](#migrating-c-policies) and retain independent C++ checks before upgrading. It includes the verified Source cancellation correction from [#187](https://source.tanstack.com/@lhajoosten/lint-gate/pull/187), with the protected scan still independently authoritative.
 
-**Stable stays at v0.11.1.** This release candidate removes C++ and header analysis. [Migrate explicit C++ settings](#migrating-c-policies) before upgrading. The prepared v0.12.0 changes are included in the RC. Use the [Source release list](https://source.tanstack.com/@lhajoosten/lint-gate/releases) to check publication status.
-
-After the RC tag is published, install from Source with Rust 1.88 or newer, Git and a C compiler. Use a separate install directory to keep your stable CLI.
+Install RC2 from Source with Rust 1.88 or newer, Git and a C compiler, in a separate install directory:
 
 ```sh
 cargo install --locked --git https://source.tanstack.com/@lhajoosten/lint-gate.git \
@@ -24,13 +22,18 @@ cargo install --locked --git https://source.tanstack.com/@lhajoosten/lint-gate.g
 "$HOME/.local/lint-gate-rc/bin/lint-gate" --version
 ```
 
-After the Linux amd64 image is published, compare its digest with the reviewed release evidence before configuring CI. An absent tag means the artifact is unavailable. Never fall back to a floating tag.
+For Linux amd64, use the verified RC2 image by its immutable digest:
 
 ```sh
-docker pull --platform linux/amd64 lhajoosten/lint-gate:v1.0.0-rc.2
-docker image inspect --format '{{index .RepoDigests 0}}' lhajoosten/lint-gate:v1.0.0-rc.2
-docker run --rm --network none lhajoosten/lint-gate:v1.0.0-rc.2 --version
+export LINT_GATE_IMAGE=docker.io/lhajoosten/lint-gate@sha256:99cfc8d54eefa3d8120a378ba244ee2989d887f30f1e569de4e69106afd146e7
+docker pull --platform linux/amd64 "$LINT_GATE_IMAGE"
+docker run --rm --network none "$LINT_GATE_IMAGE" --version
 ```
+
+Expect `lint-gate 1.0.0-rc.2`. Never substitute a floating tag; consult the [Source releases](https://source.tanstack.com/@lhajoosten/lint-gate/releases) and [Docker Hub tags](https://hub.docker.com/r/lhajoosten/lint-gate/tags) before changing any protected pin. The exact predecessor scanner and its required coverage should remain pinned until the consumer's policy is independently qualified.
+
+<a id="try-v100-rc1"></a>
+<a id="try-v100-rc2"></a>
 
 [Architecture diagram](docs/architecture-diagram.md).
 
@@ -52,7 +55,7 @@ Commit a policy on the trusted base before enabling enforcement. For example, sa
 {"mode":"strict","limits":{"rust":12,"typescript":12,"python":12}}
 ```
 
-These examples run the read-only source comparison. Exit 0 passes, 1 blocks and 2 means analysis could not complete. Set `LINT_GATE_IMAGE` to the reviewed full image reference `docker.io/lhajoosten/lint-gate@sha256:<64 lowercase hex digits>`. Keep that value and the required workflow outside PR control. Use a fresh full clone with a local `.git/objects` directory on a Linux amd64 runner with Docker. A temporary Git directory stores the reproduced merge while the checkout stays read-only. The [combined gate](docs/lint-gate-2.md) additionally requires trusted native and test evidence.
+These examples run the read-only source comparison. Exit 0 passes, 1 blocks and 2 means analysis could not complete. Set `LINT_GATE_IMAGE` to the verified digest shown above; the required workflow must validate the full `docker.io/lhajoosten/lint-gate@sha256:<64 lowercase hex digits>` reference. Keep that value and the required workflow outside PR control. Use a fresh full clone with a local `.git/objects` directory on a Linux amd64 runner with Docker. A temporary Git directory stores the reproduced merge while the checkout stays read-only. The [combined gate](docs/lint-gate-2.md) additionally requires trusted native and test evidence.
 
 ### GitHub Actions
 
@@ -137,7 +140,7 @@ Reproduce the same comparison locally.
   --base "${LINT_GATE_BASE:?missing base}" --head "${LINT_GATE_HEAD:?missing head}"
 ```
 
-Enforcement is automatic. Discussions currently use a separate protected, manually dispatched writer with `comment: 'any-pr'` restricted by the implementation to the intended PR. A [connected local observer](docs/run-discussions.md#source-completion-signals) can trigger this writer when PR checks change. It verifies the run, independently rescans the exact revisions when applicable and checks delivery receipts. This requires an active trusted session. Hidden workflows cannot write. The protected job token returned HTTP 403 for hidden run listings, run details and discussion history, so scheduling this writer cannot safely automate reconciliation.
+Enforcement is automatic. Discussions use a separate protected, manually dispatched writer with `comment: 'any-pr'` restricted by the implementation to the intended PR. A [connected local observer](docs/run-discussions.md#source-completion-signals) can trigger this writer when PR checks change. It verifies the run, independently rescans the exact revisions when applicable and checks delivery receipts. This requires an active trusted session. Hidden workflows cannot write. The protected job token returned HTTP 403 for hidden run listings, run details and discussion history, so scheduling this writer cannot safely automate reconciliation.
 
 See [run discussions](docs/run-discussions.md) for the adapter contracts. The examples above grant no comment permissions. Required checks remain authoritative.
 
