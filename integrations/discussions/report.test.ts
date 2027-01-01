@@ -414,3 +414,41 @@ test('A valid pass from another attempt or iteration is incomplete', async () =>
     assert.match(a.threads[1].comments[0].content, /INCOMPLETE/)
   }
 })
+
+test('Source cancelled run with a completed cancelled scan reconciles once without scanning', async () => {
+  const s = forge(107)
+  s.ci.status = 'cancelled'
+  s.ci.conclusion = 'cancelled'
+  s.ci.jobs[0].conclusion = 'cancelled'
+  let scans = 0
+  const host = {
+    binary,
+    scan: async () => {
+      scans++
+      throw Error('unexpected scan')
+    },
+  }
+  await s.send(host)
+  await s.send(host)
+  assert.equal(scans, 0)
+  assert.equal(s.writes.length, 1)
+  assert.match(s.writes[0].body, /CANCELLED/)
+  assert.doesNotMatch(s.writes[0].body, /PASSED|Exit 0/)
+})
+
+test('Source rejects contradictory cancellation, missing attempt and running jobs', async () => {
+  for (const change of ['conclusion', 'attempt', 'job', 'running', 'identity', 'base', 'head']) {
+    const s = forge(107)
+    s.ci.status = 'cancelled'
+    s.ci.conclusion = change === 'conclusion' ? 'success' : 'cancelled'
+    s.ci.jobs[0].conclusion = 'cancelled'
+    if (change === 'attempt') s.ci.jobs[0].attempt++
+    if (change === 'job') s.ci.jobs = []
+    if (change === 'running') s.ci.jobs[0].status = 'running'
+    if (change === 'identity') s.ci.visibility = 'public'
+    if (change === 'base') s.ci.baseSha = 'e'.repeat(40)
+    if (change === 'head') s.ci.headSha = 'f'.repeat(40)
+    await assert.rejects(s.send())
+    assert.equal(s.writes.length, 0)
+  }
+})

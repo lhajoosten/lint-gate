@@ -135,7 +135,7 @@ Reproduce the same comparison locally.
   --base "${LINT_GATE_BASE:?missing base}" --head "${LINT_GATE_HEAD:?missing head}"
 ```
 
-Enforcement is automatic. Discussions currently use a separate protected, manually dispatched writer with `comment: 'any-pr'` restricted by the implementation to the intended PR. An independent trusted operator verifies the run, rescans both revisions and checks delivery receipts. Hidden workflows cannot write. The protected job token returned HTTP 403 for hidden run listings, run details and discussion history, so scheduling this writer cannot safely automate reconciliation.
+Enforcement is automatic. Discussions currently use a separate protected, manually dispatched writer with `comment: 'any-pr'` restricted by the implementation to the intended PR. A [connected local observer](docs/run-discussions.md#source-completion-signals) can trigger this writer when PR checks change. It verifies the run, independently rescans the exact revisions when applicable and checks delivery receipts. This requires an active trusted session. Hidden workflows cannot write. The protected job token returned HTTP 403 for hidden run listings, run details and discussion history, so scheduling this writer cannot safely automate reconciliation.
 
 See [run discussions](docs/run-discussions.md) for the adapter contracts. The examples above grant no comment permissions. Required checks remain authoritative.
 

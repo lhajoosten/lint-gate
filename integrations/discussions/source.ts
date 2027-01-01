@@ -65,7 +65,7 @@ export function source(host: SourceHost, ticket: Revision & { run: string }): Ad
         ci.trust === 'trusted' &&
         ci.headSha === head &&
         ci.baseSha === base &&
-        ci.status === 'completed',
+        (ci.status === 'completed' || (ci.status === 'cancelled' && ci.conclusion === 'cancelled')),
     )
     const jobs = rows(ci.jobs).filter((j) => j.key === 'scan')
     requireFact(jobs.length === 1 && jobs[0].attempt === attempt && jobs[0].status === 'completed')

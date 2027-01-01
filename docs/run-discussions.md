@@ -121,7 +121,49 @@ They neither contact providers nor establish installed permissions.
 | Provider | Authoritative event and remaining requirement |
 | --- | --- |
 | GitHub | Use a reviewed default-branch [pull_request_target](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request_target) verifier for automatic trusted dispatch. Reject forks and unexpected repositories before granting write access. Fetch the exact head as Git objects only. A default-branch workflow_run observer can check authenticated completion independently of the job. Handle a missing run separately. |
-| Azure Repos | Bind the Build Validation ID, source and target, PR iteration and synthetic merge parents. Use the project Build Service in a pinned required template. A retry of the same build keeps its thread. A cancellation before the job runs requires a separate authenticated build-completion observer. |
+| Azure Repos | Bind the Build Validation ID, source and target, PR iteration and synthetic merge parents. Use the project Build Service in a pinned required template. A retry of the same build keeps its thread. A cancellation before the job runs needs an independent receiver for the [run-state-changed event](https://learn.microsoft.com/en-us/azure/devops/service-hooks/events?view=azure-devops), scoped to the project and pipeline. No such receiver is installed by this integration. |
 | TanStack Source | Keep [hidden workflows](https://source.tanstack.com/docs/ci/hidden-workflows) authoritative. They have no write permission. A trusted protected reporter needs an independent run receipt and approved comment access. Check exact head, base, run ID and attempt. A [workflow after trigger](https://source.tanstack.com/docs/ci/reference) inherits the original ref and skips cancellation. A candidate workflow cannot substitute for the reporter. |
 
 Installation of new trusted workflows or event receivers is outside this draft.
+
+### Source completion signals
+
+[App webhooks](https://source.tanstack.com/docs/apps/webhooks) and
+[repository webhooks](https://source.tanstack.com/docs/webhooks-reference)
+exclude hidden workflow runs. A [Source app](https://source.tanstack.com/docs/apps)
+cannot obtain administrator rights. Installing one does not unlock hidden run
+details. A protected CI token with permission to comment can read the current PR
+checks, but the canary received 403 for run inventory, individual runs and
+discussion history. Scheduling that same token cannot supply those reads.
+
+Use an existing authenticated Source CLI session authorized to read the hidden
+workflow and the PR discussion. In a separate trusted checkout, set `OWNER`
+and `REPO` to the reviewed repository owner and name. Configure the protected
+writer on a PR-required branch, pin its commit and restrict its target PR.
+Keep credentials in the operator’s existing CLI session. No token export or
+cloud credential transfer is required. For example, subscribe to PR check changes with the
+[Source CLI](https://source.tanstack.com/docs/cli-watch).
+
+```sh
+src watch repo -R "$OWNER/$REPO" --events checks --timeout 90
+```
+
+This command only prints events. The host must connect the event stream to
+`deliver(source(host, ticket), reporter)` using the [protected host contract](#protected-host-contract).
+Filter for the intended PR, bound the wait for completion and reconcile
+again on startup to cover missed events. A checks event carries a PR number. It
+does not attest a result or identify an attempt. An independent observer must
+verify the repository and pull, enumerate the relevant runs, re-read the status,
+check live refs and rescan exact Git objects before dispatching a protected
+writer. Treat resets, restarts and ambiguous writes as reasons to reconcile.
+Never run the observer in PR-controlled code or pass the operator's credentials
+to the scanner, the writer or CI. Do not expose hidden logs. Restrict summaries
+to authorized readers. Use a single serialized writer with durable ownership
+receipts. A create-only writer must stop on replacement requests.
+
+A cancelled run can have status and conclusion `cancelled` while its scan job
+has status `completed`. Report cancellation without scanning or granting approval.
+If a job never received a verifiable attempt, leave the check unresolved and
+surface the missing identity to the operator. Do not manufacture an attempt.
+A local observer offers coverage while connected only. It is not an installed
+Source service or an unattended delivery guarantee.
