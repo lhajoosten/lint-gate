@@ -35,7 +35,7 @@ impl Input {
         }
         let tested = match (self.provider.as_str(), self.iteration) {
             ("azure", Some(n)) if n > 0 => format!("{}-i{n}", self.tested),
-            ("source", None) if self.tested == self.head => self.tested.clone(),
+            ("source" | "github", None) if self.tested == self.head => self.tested.clone(),
             _ => return Err(invalid()),
         };
         Discussion::new(

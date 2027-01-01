@@ -28,11 +28,16 @@ what passed. Only current required checks decide merge eligibility.
 
 ## Supported paths
 
-The GitHub workflow adapter uses the Rust reconciliation logic directly. It
+The existing GitHub workflow adapter uses the Rust reconciliation logic directly. It
 checks the live open same-repository PR, clean merge revision and trusted
 base. It skips stale comparisons and forks. It can comment only when a
 report exists. The GitHub App review threads, Source advisory cards, required
 checks and scanner report schemas retain their existing behavior.
+
+For a separate default-branch completion observer, use
+[githubTarget](../integrations/discussions/github.ts) with `deliver`. Keep
+the existing GitHub CLI path for ordinary `pull_request` jobs. These paths
+are alternatives. Do not install two writers for the same run.
 
 The [Azure](../integrations/discussions/azure.ts) and
 [Source](../integrations/discussions/source.ts) adapters call the same
@@ -58,6 +63,26 @@ The host must check its trusted policy, tool identity and evidence origin
 before returning. A matching revision in a candidate artifact is insufficient.
 Missing, contradictory or mismatched evidence yields incomplete feedback.
 
+- GitHub.com requires a reviewed `pull_request_target` workflow, a known
+  numeric repository and workflow ID, a literal workflow path and a trusted
+  default branch. Use the provider's pull number, head SHA and base SHA in
+  the run name `lg-pr-<number>-<head>-<base>`. The REST run reports the
+  head SHA. The privileged job executes only the reviewed base. Refuse
+  forks, unexpected actors and refs before granting write access. Fetch
+  the candidate only as data. The gate writes the `Lint Gate / scan`
+  check on the head, with external ID `lg:<number>:<run ID>:<head>` and
+  summary `Run <run ID> · attempt <attempt> · head <head> · exit <exit>`.
+  Use a separate `workflow_run` completion observer with Actions and checks
+  read access and PR comment permission. Derive the ticket from that event,
+  verify the actor, and bind authenticated fetch to the expected repository.
+  The adapter queries the run, comparison and check and reads back the bot
+  comment. Missing checks yield incomplete feedback. A verified cancellation
+  needs no check. A startup refusal without a usable event cannot be reported
+  through this path. More than one page of results fails closed.
+  GitHub Actions shares a bot identity across workflows. Use this transport
+  only where all writers of checks and bot comments are trusted. Protect the
+  workflow definitions and restrict the [event policy](https://docs.github.com/en/rest/actions/policies)
+  to the reviewed path and actors. The bot ID alone cannot prove authorship.
 - Azure uses the server build, Verify job attempt, PR, iterations and exact
   Build Validation policy. Supply an authenticated fetch implementation bound
   to the personal project and existing Build Service. The adapter sends
@@ -83,12 +108,12 @@ the repository root.
 
 ```sh
 cargo build --locked
-LINT_GATE_BIN="$PWD/target/debug/lint-gate" node --test integrations/discussions/report.test.ts
+LINT_GATE_BIN="$PWD/target/debug/lint-gate" node --test integrations/discussions/*.test.ts
 ```
 
 The tests use in-memory provider transports and real CLI subprocesses. They
 replay sanitized synthetic scanner outputs for Azure builds 105 through 107
-and Source PRs 3 through 5. The Source pass case reuses a clean fixture.
+and Source PRs 3 through 5. GitHub and Source reuse the clean fixture.
 They neither contact providers nor establish installed permissions.
 
 ### Installation boundaries

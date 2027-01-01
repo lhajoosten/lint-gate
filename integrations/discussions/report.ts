@@ -4,7 +4,7 @@ import { dirname, isAbsolute } from 'node:path'
 export type Revision = Readonly<{ pull: number; head: string; base: string; ref: string; attempt: number }>
 export type Run = Revision &
   Readonly<{
-    provider: 'azure' | 'source'
+    provider: 'azure' | 'source' | 'github'
     repository: string
     run: string
     tested: string
@@ -125,7 +125,7 @@ function details(run: Run, state: Terminal, evidence: Evidence) {
     requireFact(
       !errors.length &&
         r.scan === Number(blocked) &&
-        (badCoverage || coverage.status === 'passed') &&
+        (badCoverage || coverage.status === (total === 0 ? 'not_applicable' : 'passed')) &&
         exit === Number(blocked || badCoverage),
     )
   }
