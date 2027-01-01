@@ -77,6 +77,8 @@ def validate_source_run(call, number, expected_head, source_run):
         or run.get("status") != "completed"
         or not isinstance(run.get("run_number"), int)
         or run.get("run_number") < 1
+        or not isinstance(run.get("run_attempt"), int)
+        or run.get("run_attempt") < 1
     ):
         raise PublishError("The source run is not a completed RC3 canary workflow run")
     exact = any(
@@ -257,6 +259,8 @@ def publish(env, call=api):
         outcome = "superseded"
     elif not is_latest:
         outcome = "superseded"
+    elif not associated:
+        outcome = "incomplete"
     elif source_conclusion == "cancelled":
         outcome = "cancelled"
     elif source_conclusion == "failure":
@@ -383,7 +387,11 @@ def publish(env, call=api):
     required_published = False
     if is_latest and not stale and current_head == expected_head:
         final_latest = latest_source_run(call, run["workflow_id"], number, expected_head)
-        if final_latest is not None and final_latest.get("id") == source_run:
+        if (
+            final_latest is not None
+            and final_latest.get("id") == source_run
+            and final_latest.get("run_attempt") == run.get("run_attempt")
+        ):
             required_external_id = f"lint-gate-rc3-required:{number}:{expected_head}"
             required_matches = check_records(
                 call, expected_head, required_external_id, REQUIRED_CHECK_NAME
