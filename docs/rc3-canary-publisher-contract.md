@@ -14,7 +14,7 @@ The dispatch payload is limited to these fields:
 }
 ```
 
-The values identify one completed `pull_request_target` run from the fixed private
+The values identify one completed `pull_request_target` run from the fixed public
 canary repository. The publisher independently reads the current PR and native
 Actions run. It rejects a different repository ID, workflow, event, run, attempt,
 PR base, or head. It never takes an image, script, scanner output, or credential
@@ -38,3 +38,9 @@ The separate `Lint Gate (required)` context is successful only for a verified
 RC3 scan pass on the exact current PR head. Findings, cancellation, failure,
 incomplete evidence, and stale source runs cannot produce a successful required
 verdict. A stale run leaves the newer head-bound required result unchanged.
+
+Only the public repository with ID 1520723089 and workflow ID 476885548 is eligible.
+PR 2 introduces the first Rust source and policy. Its exact audited head and base
+require a full standalone scan of one Rust file under the publisher's independently
+pinned strict limit of 1, with no diagnostics or findings. Its comment labels that
+initial result separately. Every later PR requires a complete base comparison.

@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -65,12 +66,13 @@ def comments_for_pr(call, number):
 
 def validate_source_run(call, number, expected_head, source_run):
     repo = call(f"/repos/{REPOSITORY}")
-    if repo.get("id") != REPOSITORY_ID or repo.get("private") is not True:
+    if repo.get("id") != REPOSITORY_ID or repo.get("private") is not False or repo.get("full_name") != REPOSITORY:
         raise PublishError("The configured canary repository identity changed")
     workflow = call(f"/repos/{REPOSITORY}/actions/workflows/rc3-qualification.yml")
     run = call(f"/repos/{REPOSITORY}/actions/runs/{source_run}")
     if (
-        run.get("id") != source_run
+        workflow.get("id") != 476885548
+        or run.get("id") != source_run
         or run.get("repository", {}).get("id") != REPOSITORY_ID
         or run.get("workflow_id") != workflow.get("id")
         or run.get("event") != "pull_request_target"
@@ -171,8 +173,17 @@ def load_verified_scan(directory, number, head, base, source_run, expected, run_
     comparison = report.get("comparison") or {}
     findings = report.get("findings")
     diagnostics = report.get("diagnostics")
-    if (
-        comparison.get("base_revision") != base
+    initial = (number, base, head) == (
+        2, "50720f2574f1dff01f50c845b71e40a8bac17260", "c74ea6651febfdc4dccc8bc0d16a968e50084ffc"
+    )
+    if initial:
+        if (report.get("mode") != "strict" or report.get("files_scanned") != 1
+                or comparison or findings != [] or diagnostics != [] or native_exit != 0):
+            return None
+    elif (
+        comparison.get("status") != "complete"
+        or comparison.get("base_diagnostics") != []
+        or comparison.get("base_revision") != base
         or comparison.get("candidate_revision") != head
         or not isinstance(findings, list)
         or not isinstance(diagnostics, list)
@@ -185,6 +196,7 @@ def load_verified_scan(directory, number, head, base, source_run, expected, run_
     if bool(blocking) != (native_exit == 1):
         return None
     return {
+        "initial": initial,
         "outcome": "blocking" if native_exit == 1 else "passed",
         "provenance_verified": provenance_verified,
         "blocking": blocking,
@@ -197,7 +209,7 @@ def check_records(call, head, external_id, check_name=CHECK_NAME):
     path = (
         f"/repos/{REPOSITORY}/commits/{head}/check-runs?check_name="
         + urllib.parse.quote(check_name)
-        + f"&app_id={APP_ID}&per_page=100"
+        + f"&app_id={APP_ID}&filter=all&per_page=100"
     )
     result = call(path)
     records = result.get("check_runs")
@@ -231,7 +243,7 @@ def publish(env, call=api):
         and latest.get("run_attempt") == run.get("run_attempt")
     )
     pr = call(f"/repos/{REPOSITORY}/pulls/{number}")
-    if pr.get("number") != number or pr.get("base", {}).get("ref") != "main":
+    if pr.get("head", {}).get("repo", {}).get("id") != REPOSITORY_ID or pr.get("number") != number or pr.get("base", {}).get("ref") != "main":
         raise PublishError("The requested PR is not the configured canary PR")
     observed_head = pr.get("head", {}).get("sha")
     observed_base = pr.get("base", {}).get("sha")
@@ -275,6 +287,8 @@ def publish(env, call=api):
         f"Blocking: {scan['blocking']}; reported: {scan['reported']}; baselined: {scan['baselined']}."
         if scan else "No trusted complete RC3 report was available for this exact head."
     )
+    if scan and scan.get("initial"):
+        count_text = "Initial strict full scan of the first Rust fixture. No base comparison. " + count_text
     association_text = "" if associated else " GitHub did not provide exact PR/head run association evidence."
     status_text = {
         "passed": "passed",
@@ -431,16 +445,21 @@ def publish(env, call=api):
                 )
             if written_required.get("app", {}).get("id") != APP_ID:
                 raise PublishError("The required gate response was not attributed to the Lint Gate App")
-            readback = check_records(
-                call, expected_head, required_external_id, REQUIRED_CHECK_NAME
-            )
-            if (
-                len(readback) != 1
-                or readback[0].get("id") != written_required.get("id")
-                or readback[0].get("head_sha") != expected_head
-                or readback[0].get("conclusion") != required_conclusion
-                or readback[0].get("app", {}).get("id") != APP_ID
-            ):
+            # The list endpoint can briefly return the previous result after a write.
+            # Retry only reads and require the same App, object, head and verdict.
+            for delay in (0, 1, 2, 4):
+                if delay:
+                    time.sleep(delay)
+                readback = check_records(call, expected_head, required_external_id, REQUIRED_CHECK_NAME)
+                if (
+                    len(readback) == 1
+                    and readback[0].get("id") == written_required.get("id")
+                    and readback[0].get("head_sha") == expected_head
+                    and readback[0].get("conclusion") == required_conclusion
+                    and readback[0].get("app", {}).get("id") == APP_ID
+                ):
+                    break
+            else:
                 raise PublishError("The required App gate readback did not match its fail-closed write")
             required_published = True
 

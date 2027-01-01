@@ -39,15 +39,15 @@ class FakeGitHub:
     def __call__(self, path, method="GET", body=None):
         self.calls.append((path, method, body))
         if path == f"/repos/{publisher.REPOSITORY}":
-            return {"id": publisher.REPOSITORY_ID, "private": True}
+            return {"id": publisher.REPOSITORY_ID, "private": False, "full_name": publisher.REPOSITORY}
         if path.endswith("/actions/workflows/rc3-qualification.yml"):
-            return {"id": 77}
+            return {"id": 476885548}
         if path.endswith(f"/actions/runs/{RUN}"):
-            prs = [{"number": NUMBER, "head": {"sha": HEAD}}] if self.associated else []
+            prs = [{"number": NUMBER, "head": {"repo": {"id": publisher.REPOSITORY_ID}, "sha": HEAD}}] if self.associated else []
             return {
                 "id": RUN,
                 "repository": {"id": publisher.REPOSITORY_ID},
-                "workflow_id": 77,
+                "workflow_id": 476885548,
                 "event": "pull_request_target",
                 "status": "completed",
                 "run_attempt": 1,
@@ -57,16 +57,16 @@ class FakeGitHub:
                 "pull_requests": prs,
                 "html_url": f"https://github.com/{publisher.REPOSITORY}/actions/runs/{RUN}",
             }
-        if "/actions/workflows/77/runs?" in path:
+        if "/actions/workflows/476885548/runs?" in path:
             prs = [{"number": NUMBER, "head_sha": HEAD}] if self.associated else []
-            current = {"id": RUN, "run_number": self.run_number, "run_attempt": 1, "workflow_id": 77, "event": "pull_request_target", "head_sha": HEAD, "pull_requests": prs}
+            current = {"id": RUN, "run_number": self.run_number, "run_attempt": 1, "workflow_id": 476885548, "event": "pull_request_target", "head_sha": HEAD, "pull_requests": prs}
             return {"workflow_runs": [current, *self.newer_runs]}
         if path.endswith(f"/pulls/{NUMBER}"):
             return {
                 "number": NUMBER,
                 "state": "open",
                 "base": {"ref": "main", "sha": BASE},
-                "head": {"sha": self.head},
+                "head": {"repo": {"id": publisher.REPOSITORY_ID}, "sha": self.head},
             }
         if "/check-runs?" in path:
             query = urllib.parse.parse_qs(urllib.parse.urlsplit(path).query)
@@ -134,7 +134,7 @@ def make_artifact(directory, native_exit=0, *, blocking=False, report=True, prov
     if report:
         payload = json.dumps(
             {
-                "comparison": {"base_revision": BASE, "candidate_revision": HEAD},
+                "comparison": {"status": "complete", "base_diagnostics": [], "base_revision": BASE, "candidate_revision": HEAD},
                 "findings": ([{"status": "blocking"}] if blocking else []),
                 "diagnostics": [],
             }
@@ -158,6 +158,47 @@ class PublisherTests(unittest.TestCase):
     @staticmethod
     def check(gh, name):
         return next(item for item in gh.checks if item.get("name") == name)
+    def test_unavailable_comparison_with_zero_exit_is_incomplete(self):
+        with tempfile.TemporaryDirectory() as directory:
+            make_artifact(directory)
+            root = Path(directory)
+            manifest = json.loads((root / "manifest.json").read_text())
+            report = json.loads((root / "report.json").read_text())
+            report["comparison"]["status"] = "unavailable"
+            payload = json.dumps(report).encode()
+            manifest["report_sha256"] = hashlib.sha256(payload).hexdigest()
+            (root / "report.json").write_bytes(payload)
+            (root / "manifest.json").write_text(json.dumps(manifest))
+            gh = FakeGitHub()
+            publisher.publish(env(directory), gh)
+            self.assertEqual(self.check(gh, publisher.REQUIRED_CHECK_NAME)["conclusion"], "failure")
+
+    def test_required_readback_retries_without_another_write(self):
+        with tempfile.TemporaryDirectory() as directory:
+            make_artifact(directory)
+            gh = FakeGitHub()
+            stale = [True]
+
+            def delayed(path, method="GET", body=None):
+                reply = gh(path, method, body)
+                if method == "GET" and "check_runs" in reply and reply["check_runs"]:
+                    if reply["check_runs"][0]["name"] == publisher.REQUIRED_CHECK_NAME and stale:
+                        stale.pop()
+                        return {"total_count": 0, "check_runs": []}
+                return reply
+
+            self.assertTrue(publisher.publish(env(directory), delayed))
+            self.assertFalse(stale)
+            self.assertEqual(len(gh.checks), 2)
+            self.assertEqual(len(gh.comments), 1)
+
+    def test_fixed_public_repository_only(self):
+        for repo in ({"id": 2, "private": False, "full_name": publisher.REPOSITORY},
+                     {"id": publisher.REPOSITORY_ID, "private": True, "full_name": publisher.REPOSITORY},
+                     {"id": publisher.REPOSITORY_ID, "private": False, "full_name": "other/repo"}):
+            with self.assertRaises(publisher.PublishError):
+                publisher.validate_source_run(lambda path: repo, NUMBER, HEAD, RUN)
+
     def test_pass_and_blocking_publish_actual_conclusions(self):
         for expected, native, want_conclusion in (("passed", 0, "success"), ("blocking", 1, "failure")):
             with self.subTest(expected=expected), tempfile.TemporaryDirectory() as directory:
@@ -252,7 +293,7 @@ class PublisherTests(unittest.TestCase):
             "id": RUN + 1,
             "run_number": 2,
             "run_attempt": 1,
-            "workflow_id": 77,
+            "workflow_id": 476885548,
             "event": "pull_request_target",
             "head_sha": HEAD,
             "pull_requests": [{"number": NUMBER, "head_sha": HEAD}],
