@@ -196,6 +196,10 @@ one result per replay, including cancellation with the correction on main.
 
 These are canary results, not installation guarantees for arbitrary repos.
 The Source cancellation correction is included in the published RC2 image.
-Use the [verified RC2 digest](../README.md#stable-and-release-candidate) when qualifying that behavior. Keep the provider, verified image, protected workflow and
+Use the [current verified RC3 digest](../README.md#stable-and-release-candidate) when qualifying that behavior. Keep the provider, verified image, protected workflow and
 actual completion signal together when qualifying a consumer. Do not mark a
 missing completion event green or grant broader rights to obtain feedback.
+
+### RC3 recovery
+
+The RC3 release includes [native cancellation and reconnect recovery](https://source.tanstack.com/@lhajoosten/lint-gate/pull/190). The implementation recovered two Azure Verify attempts cancelled before execution and prepared separate local comment plans; replay preserved their identities. It also read a superseded Source run and the current failing run. Existing protected checks remain authoritative. The native evidence and local plans do not establish hosted comment delivery on RC3 or unattended Source execution. Do not treat a missing provider attempt as a successful run.

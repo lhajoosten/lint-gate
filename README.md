@@ -12,28 +12,29 @@ Use `"mode": "strict"` to block errors. Warnings and informational findings alon
 
 ## Stable and release candidate
 
-**Stable v0.11.1 remains unchanged.** [v1.0.0-rc.2](https://source.tanstack.com/@lhajoosten/lint-gate/releases/tag/v1.0.0-rc.2) is the published release candidate. It removes C++ and header analysis; [migrate explicit C++ settings](#migrating-c-policies) and retain independent C++ checks before upgrading. It includes the verified Source cancellation correction from [#187](https://source.tanstack.com/@lhajoosten/lint-gate/pull/187), with the protected scan still independently authoritative.
+**Stable v0.11.1 remains unchanged.** [v1.0.0-rc.3](https://source.tanstack.com/@lhajoosten/lint-gate/releases/tag/v1.0.0-rc.3) is the published release candidate. It removes C++ and header analysis; [migrate explicit C++ settings](#migrating-c-policies) and retain independent C++ checks before upgrading. It retains the Source cancellation correction from [#187](https://source.tanstack.com/@lhajoosten/lint-gate/pull/187) and includes [native cancellation and reconnect recovery](https://source.tanstack.com/@lhajoosten/lint-gate/pull/190). RC3 recovers recorded Azure Verify attempts cancelled before execution and observable Source runs after a trusted observer reconnects. A separate trusted writer posts per-run results; the required gate remains independently authoritative. Recovery was tested against native canary records; hosted RC3 comment delivery is not yet fully qualified. See [run discussions](docs/run-discussions.md#native-canary-qualification).
 
-Install RC2 from Source with Rust 1.88 or newer, Git and a C compiler, in a separate install directory:
+Install RC3 from Source with Rust 1.88 or newer, Git and a C compiler, in a separate install directory:
 
 ```sh
 cargo install --locked --git https://source.tanstack.com/@lhajoosten/lint-gate.git \
-  --tag v1.0.0-rc.2 --root "$HOME/.local/lint-gate-rc" lint-gate
+  --tag v1.0.0-rc.3 --root "$HOME/.local/lint-gate-rc" lint-gate
 "$HOME/.local/lint-gate-rc/bin/lint-gate" --version
 ```
 
-For Linux amd64, use the verified RC2 image by its immutable digest:
+For Linux amd64, use the verified RC3 image by its immutable digest:
 
 ```sh
-export LINT_GATE_IMAGE=docker.io/lhajoosten/lint-gate@sha256:99cfc8d54eefa3d8120a378ba244ee2989d887f30f1e569de4e69106afd146e7
+export LINT_GATE_IMAGE=docker.io/lhajoosten/lint-gate@sha256:67e579f7a84d9bbe2c56f56a6e9523efcbed70b6005813d6d489c28bd1d16635
 docker pull --platform linux/amd64 "$LINT_GATE_IMAGE"
 docker run --rm --network none "$LINT_GATE_IMAGE" --version
 ```
 
-Expect `lint-gate 1.0.0-rc.2`. Never substitute a floating tag; consult the [Source releases](https://source.tanstack.com/@lhajoosten/lint-gate/releases) and [Docker Hub tags](https://hub.docker.com/r/lhajoosten/lint-gate/tags) before changing any protected pin. The exact predecessor scanner and its required coverage should remain pinned until the consumer's policy is independently qualified.
+Expect `lint-gate 1.0.0-rc.3`. Never substitute a floating tag; consult the [Source releases](https://source.tanstack.com/@lhajoosten/lint-gate/releases) and [Docker Hub tags](https://hub.docker.com/r/lhajoosten/lint-gate/tags) before changing any protected pin. The exact predecessor scanner and its required coverage should remain pinned until the consumer's policy is independently qualified.
 
 <a id="try-v100-rc1"></a>
 <a id="try-v100-rc2"></a>
+<a id="try-v100-rc3"></a>
 
 [Architecture diagram](docs/architecture-diagram.md).
 
