@@ -98,20 +98,22 @@ def latest_source_run(call, workflow_id, number, expected_head):
         if not isinstance(items, list):
             raise PublishError("The App token could not read qualification run ordering")
         for item in items:
-            associated = any(
-                pr.get("number") == number and pr.get("head_sha") == expected_head
-                for pr in item.get("pull_requests", [])
-            )
-            if associated:
+            if (
+                item.get("workflow_id") == workflow_id
+                and item.get("event") == "pull_request_target"
+                and item.get("head_sha") == expected_head
+            ):
                 if (
                     not isinstance(item.get("id"), int)
                     or not isinstance(item.get("run_number"), int)
                     or item.get("run_number") < 1
+                    or not isinstance(item.get("run_attempt"), int)
+                    or item.get("run_attempt") < 1
                 ):
                     raise PublishError("A matching qualification run lacks native ordering metadata")
                 matches.append(item)
         if len(items) < 100:
-            return max(matches, key=lambda item: item["run_number"]) if matches else None
+            return max(matches, key=lambda item: (item["run_number"], item["run_attempt"])) if matches else None
     raise PublishError("Qualification run pagination limit reached; refusing to guess which run is current")
 
 def load_verified_scan(directory, number, head, base, source_run, expected):
