@@ -1,6 +1,8 @@
 name: Publish RC3 private canary result
 
 on:
+  repository_dispatch:
+    types: [lint-gate-rc3-qualification-completed]
   workflow_dispatch:
     inputs:
       pull-request:
@@ -29,13 +31,19 @@ on:
 permissions:
   contents: read
 
+env:
+  CANARY_PR_NUMBER: ${{ github.event_name == 'workflow_dispatch' && inputs.pull-request || github.event.client_payload.pull_request }}
+  CANARY_HEAD_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.head-sha || github.event.client_payload.head_sha }}
+  CANARY_SOURCE_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.source-run || github.event.client_payload.source_run }}
+  CANARY_EXPECTED_OUTCOME: ${{ github.event_name == 'workflow_dispatch' && inputs.expected-outcome || 'automated' }}
+
 concurrency:
-  group: lint-gate-rc3-canary-${{ inputs.pull-request }}
+  group: lint-gate-rc3-canary-${{ env.CANARY_PR_NUMBER }}
   queue: max
 
 jobs:
   scan:
-    if: github.ref == 'refs/heads/main' && inputs.inspect-app-permissions == false
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'repository_dispatch' || inputs.inspect-app-permissions == false)
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -64,11 +72,14 @@ jobs:
         id: verify
         env:
           GH_TOKEN: ${{ steps.read_token.outputs.token }}
-          PR_NUMBER: ${{ inputs.pull-request }}
-          EXPECTED_HEAD: ${{ inputs.head-sha }}
-          SOURCE_RUN: ${{ inputs.source-run }}
+          PR_NUMBER: ${{ env.CANARY_PR_NUMBER }}
+          EXPECTED_HEAD: ${{ env.CANARY_HEAD_SHA }}
+          SOURCE_RUN: ${{ env.CANARY_SOURCE_RUN }}
         run: |
           [[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ && "$SOURCE_RUN" =~ ^[1-9][0-9]*$ && "$EXPECTED_HEAD" =~ ^[0-9a-f]{40}$ ]] || exit 1
+          if [[ "$GITHUB_EVENT_NAME" == 'repository_dispatch' ]]; then
+            [[ $(jq -r '.client_payload.repository_id // empty' "$GITHUB_EVENT_PATH") == '1520723089' ]] || exit 1
+          fi
           repo=$(gh api repos/lhajoosten/lint-gate-rc3-private-canary)
           [[ $(jq -r '.id' <<<"$repo") == '1520723089' && $(jq -r '.private' <<<"$repo") == 'true' ]] || exit 1
           pr=$(gh api "repos/lhajoosten/lint-gate-rc3-private-canary/pulls/$PR_NUMBER")
@@ -126,8 +137,8 @@ jobs:
         if: always() && steps.verify.outputs.head_sha != ''
         working-directory: publisher
         env:
-          PR_NUMBER: ${{ inputs.pull-request }}
-          EXPECTED_OUTCOME: ${{ inputs.expected-outcome }}
+          PR_NUMBER: ${{ env.CANARY_PR_NUMBER }}
+          EXPECTED_OUTCOME: ${{ env.CANARY_EXPECTED_OUTCOME }}
           HEAD_SHA: ${{ steps.verify.outputs.head_sha }}
           BASE_SHA: ${{ steps.verify.outputs.base_sha }}
           SOURCE_RUN: ${{ steps.verify.outputs.source_run }}
@@ -148,7 +159,7 @@ jobs:
 
   publish:
     needs: scan
-    if: always() && github.ref == 'refs/heads/main' && inputs.inspect-app-permissions == false
+    if: always() && github.ref == 'refs/heads/main' && (github.event_name == 'repository_dispatch' || inputs.inspect-app-permissions == false)
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -184,17 +195,17 @@ jobs:
       - name: Publish verified result or honest incomplete status
         env:
           GH_TOKEN: ${{ steps.installation.outputs.token }}
-          PR_NUMBER: ${{ inputs.pull-request }}
-          EXPECTED_HEAD: ${{ inputs.head-sha }}
-          SOURCE_RUN: ${{ inputs.source-run }}
-          EXPECTED_OUTCOME: ${{ inputs.expected-outcome }}
+          PR_NUMBER: ${{ env.CANARY_PR_NUMBER }}
+          EXPECTED_HEAD: ${{ env.CANARY_HEAD_SHA }}
+          SOURCE_RUN: ${{ env.CANARY_SOURCE_RUN }}
+          EXPECTED_OUTCOME: ${{ env.CANARY_EXPECTED_OUTCOME }}
           SCAN_RESULT: ${{ needs.scan.result }}
           ARTIFACT_READY: ${{ needs.scan.outputs.artifact_ready }}
           ARTIFACT_DIR: ${{ runner.temp }}/lint-gate-staged
         run: python scripts/publish-rc3-canary.py
 
   inspect-app-installation:
-    if: github.ref == 'refs/heads/main' && inputs.inspect-app-permissions == true
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.inspect-app-permissions == true
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
