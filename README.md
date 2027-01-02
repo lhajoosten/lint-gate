@@ -8,7 +8,7 @@ Use `"mode": "strict"` to block errors. Warnings and informational findings alon
 
 [Browse saved check reports in the optional terminal viewer](docs/tui.md)
 
-[Release workflow](https://source.tanstack.com/@lhajoosten/rolling-release/blob/708f7d540a9614c2ec0f301c0422f4cb074b310d/docs/source-self-consumer.md) | [Docker Hub versions](https://hub.docker.com/r/lhajoosten/lint-gate/tags) | [Source releases](https://source.tanstack.com/@lhajoosten/lint-gate/releases)
+[Rolling Release v2.1.1 consumer workflow](https://source.tanstack.com/@lhajoosten/rolling-release/blob/fc555a5265bc90d4d0d2b02a8e33540d71f15b2c/docs/v2/source-consumer.md) | [Docker Hub versions](https://hub.docker.com/r/lhajoosten/lint-gate/tags) | [Source releases](https://source.tanstack.com/@lhajoosten/lint-gate/releases)
 
 ## Stable and release candidate
 

@@ -9,7 +9,7 @@ Both image producers install these read-only text files in `/usr/share/doc/lint-
 | `NOTICE` | Attribution and existing third-party credits |
 | `THIRD_PARTY_NOTICES.txt` | License and notice files from the locked Linux Rust dependency graph |
 
-The [protected Source caller](../.source/workflows/rolling-release.ts) pins Rolling Release to `708f7d540a9614c2ec0f301c0422f4cb074b310d`. Its [publisher](https://source.tanstack.com/@lhajoosten/rolling-release/blob/708f7d540a9614c2ec0f301c0422f4cb074b310d/integrations/source/publish-image.mjs) archives `Dockerfile`, `src`, `Cargo.toml` and `Cargo.lock` from the exact landing. It adds a Rust compiler stage and replaces the executable copy instruction. The separate notice copy in the [Dockerfile](../Dockerfile) therefore uses [src/distribution](../src/distribution), which travels in that same immutable archive. The fallback [local build](../scripts/build-image.sh) stages only the executable and these four files. Its exit trap removes the files and directories even when staging fails.
+The [protected Source caller](../.source/workflows/rolling-release.ts) pins Rolling Release v2.1.1 for planning. Build the image from the exact reviewed release landing. The [local build](../scripts/build-image.sh) stages the binary and the four notice files from [src/distribution](../src/distribution). Its exit trap removes the staging files and directories.
 
 ## Offline verification
 
