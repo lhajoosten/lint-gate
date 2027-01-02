@@ -53,12 +53,25 @@ export function prepareJob(scope: JobScope, read: Read, rescan: Scan) {
   }
 }
 
-type Worker = Readonly<{ mirror: string; scanner: string; scannerSha256: string;
-  imageId: string; workflowSha256: string }>
+type ScannerWorker = Readonly<{ mirror: string; scanner: string; scannerSha256: string; imageId: string }>
+type Worker = ScannerWorker & Readonly<{ workflowSha256: string }>
 
 export async function isolatedScanner(config: Worker): Promise<Scan> {
-  const { scannerSha256, imageId, workflowSha256 } = config
-  if (!digest.test(scannerSha256) || !digest.test(workflowSha256) ||
+  if (!digest.test(config.workflowSha256)) throw Error('Invalid workflow digest')
+  return runIsolatedScanner(config, config.workflowSha256)
+}
+
+// The operator directly observes Source PRs in this route. There is no runner
+// evidence or PR-controlled workflow to validate.
+type ResolverRuntime = Readonly<{ node: string; engine: string; store: string; pins: string; libatomic: string }>
+
+export function isolatedPullScanner(config: ScannerWorker, runtime?: ResolverRuntime): Promise<Scan> {
+  return runIsolatedScanner(config, undefined, runtime)
+}
+
+async function runIsolatedScanner(config: ScannerWorker, workflowSha256?: string, runtime?: ResolverRuntime): Promise<Scan> {
+  const { scannerSha256, imageId } = config
+  if (!digest.test(scannerSha256) ||
       !/^sha256:[a-f0-9]{64}$/.test(imageId) || !config.scanner.startsWith('/') || !config.mirror.startsWith('/')) {
     throw new Error('Invalid scanner configuration')
   }
@@ -69,6 +82,18 @@ export async function isolatedScanner(config: Worker): Promise<Scan> {
   if (!uid || gid === undefined || scanner.includes(',') || mirror.includes(',')) throw new Error('Invalid scanner host')
   const local = { env: scrubbed, cwd: '/', timeout: 30000, maxBuffer: 16 * 1024 * 1024 }
   const fingerprint = (input: string | Buffer) => createHash('sha256').update(input).digest('hex')
+  const mount = (src: string, dst: string) => ['--mount', 'type=bind,src=' + src + ',dst=' + dst + ',readonly']
+  const mounts = runtime ? [
+    ...mount(await realpath(runtime.node), '/tools/node'),
+    ...mount(await realpath(runtime.libatomic), '/usr/lib/x86_64-linux-gnu/libatomic.so.1'),
+    ...mount(await realpath(runtime.engine), '/tools/engine'),
+    ...mount(await realpath(runtime.store), '/resolver'),
+  ] : []
+  if (mounts.some((arg, i) => i % 2 === 1 && arg.split(',').length !== 4)) throw Error('Invalid runtime path')
+  const runtimeEnv = runtime ? [
+    'PATH=/tools:/usr/bin:/bin', 'LINT_GATE_DEPCRUISE=/tools/engine/node_modules/.bin/depcruise',
+    'LINT_GATE_NODE_STORE=/resolver', 'LINT_GATE_NODE_PINS=' + runtime.pins,
+  ] : ['PATH=/usr/bin:/bin']
   return async (base, head) => {
     if (!oid.test(base) || !oid.test(head)) return null
     const folder = await mkdtemp(join(tmpdir(), 'lint-gate-worker-'))
@@ -81,7 +106,7 @@ export async function isolatedScanner(config: Worker): Promise<Scan> {
       await writeFile(binary, executable, { mode: 0o500, flag: 'wx' })
       await run('/usr/bin/git', ['init', '--bare', objects], local)
       await run('/usr/bin/git', ['-C', objects, 'fetch', '--no-tags', '--', mirror, base, head], local)
-      for (const sha of [base, head]) {
+      for (const sha of workflowSha256 ? [base, head] : []) {
         const blob = await run('/usr/bin/git', ['--no-replace-objects', '-C', objects,
           'cat-file', 'blob', sha + ':' + workflowFile], { ...local, encoding: 'buffer' })
         if (fingerprint(blob.stdout) !== workflowSha256) return null
@@ -90,8 +115,8 @@ export async function isolatedScanner(config: Worker): Promise<Scan> {
         '--read-only', '--tmpfs', '/tmp:rw,nosuid,nodev,noexec', '--user', uid + ':' + gid,
         '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges', '--memory', '512m', '--pids-limit', '64',
         '--mount', 'type=bind,src=' + binary + ',dst=/opt/lint-gate,readonly',
-        '--mount', 'type=bind,src=' + objects + ',dst=/objects.git', '--entrypoint', '/usr/bin/env',
-        imageId, '-i', 'PATH=/usr/bin:/bin', 'HOME=/nonexistent', 'GIT_CONFIG_NOSYSTEM=1',
+        '--mount', 'type=bind,src=' + objects + ',dst=/objects.git', ...mounts, '--entrypoint', '/usr/bin/env',
+        imageId, '-i', ...runtimeEnv, 'HOME=/nonexistent', 'GIT_CONFIG_NOSYSTEM=1',
         '/usr/bin/timeout', '100s', '/opt/lint-gate', 'source-scan', '--root', '/objects.git', '--base', base, '--head', head]
       const result = await run('/usr/bin/docker', args, { ...local, timeout: 110000 }).then(
         value => ({ stdout: value.stdout, code: 0 }),

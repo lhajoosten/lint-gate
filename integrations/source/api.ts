@@ -6,6 +6,12 @@ import { DeliveryError, type AdvisoryUpdate, type Binding, type ControlPlane, ty
 import { validateRevision } from './feedback.ts'
 
 export const SOURCE = 'https://source.tanstack.com'
+const visibleInstall = '2ae85415-007b-4e0b-9842-fa38c6055f4a'
+export const visibleRepositories = Object.freeze({
+  'lhajoosten/lint-gate-canary-1942a5b': '45a6afda-de1b-4377-8f25-fc660d5663d3',
+  'lhajoosten/rolling-release': 'd980dbb9-ab0a-4bab-a390-280d782b5072',
+  'lhajoosten/upkeep-bot': '03ca10fc-3610-4ac7-8a2c-165105913f5a',
+})
 const minimalActions = ['contents:read', 'pulls:read', 'surfaces:write']
 const pilotActions = [...minimalActions, 'contents:write', 'pulls:create']
 const visibleActions = [...pilotActions, 'jobs:read', 'issues:comment']
@@ -96,9 +102,8 @@ export class SourceControl implements ControlPlane {
       throw new DeliveryError('binding')
     }
     if (pilot?.visibleCheck && (!pilot.publishAdvisory ||
-        config.installation !== '2ae85415-007b-4e0b-9842-fa38c6055f4a' ||
-        config.repository !== '45a6afda-de1b-4377-8f25-fc660d5663d3' ||
-        config.fullName !== 'lhajoosten/lint-gate-canary-1942a5b')) throw new DeliveryError('binding')
+        config.installation !== visibleInstall || config.baseBranch !== 'main' ||
+        visibleRepositories[config.fullName as keyof typeof visibleRepositories] !== config.repository)) throw new DeliveryError('binding')
     // A picked installation may serve several repositories. Each process
     // remains bound to one target, even when the token covers the whole set.
     const picked = pilot?.pickedRepositories === undefined ? [config.fullName] : pilot.pickedRepositories

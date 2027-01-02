@@ -68,9 +68,13 @@ export function render(raw: unknown, code: number, r: Revision): Outcome {
   const report = object(raw)
   const comparison = object(report.comparison)
   const mode = text(report.mode)
-  if (![2, 3].includes(integer(report.format_version)) || !integer(report.scoring_version) ||
+  const reportVersion = integer(report.format_version)
+  const comparisonVersion = integer(comparison.format_version)
+  const supported = ([2, 3].includes(reportVersion) && [1, 2].includes(comparisonVersion)) ||
+    (reportVersion === 4 && comparisonVersion === 3)
+  if (!supported || !integer(report.scoring_version) ||
       !['strict', 'baseline', 'report-only'].includes(mode) ||
-      ![1, 2].includes(integer(comparison.format_version)) || comparison.status !== 'complete' ||
+      comparison.status !== 'complete' ||
       comparison.base_revision !== r.base || comparison.candidate_revision !== r.candidate ||
       list(report.diagnostics).length || list(comparison.base_diagnostics).length) {
     throw new Error('incomplete comparison')

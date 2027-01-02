@@ -139,3 +139,44 @@ Provide the pinned dependency-cruiser 17.3.8 executable outside the project via 
 On success, comparison format 3 adds `comparison.architecture`. Its `added` and `removed` arrays describe violations by rule, source, target, ordered cycle and effective severity. Its `unchanged` count includes retained duplicates. A changed edge appears as one removal and one addition. The ordinary findings list still contains every candidate violation. Strict mode blocks retained errors as well as new errors. Warnings remain visible. An incomplete comparison has no architecture delta.
 
 For protected pnpm projects, see [frozen dependency resolution](source-frozen-resolver.md).
+
+### Visible App check for enrolled release repositories
+
+The canary continues to use its protected completion observer. Rolling Release and
+Upkeep use a separate entry point that reads the open PR and fetches its exact
+base and head from Source. It runs the published RC4 scanner in a disposable,
+network-disabled container. A failed PR workflow does not supply a verdict or
+execute code on the controller. The scanner loads policy from the base commit.
+
+The controller requires a public, same-repository PR into main, with main as the
+sole parent of the proposed commit. Source records App status against the head.
+This constraint and the required linear, up-to-date PR rules prevent success
+from applying to a PR after main advances. Other comparisons remain blocked.
+The initial rollout covers one-commit PRs. Rebase or squash updates onto current
+main before retrying.
+
+Run from the reviewed Lint Gate checkout on the trusted WSL host. Use the
+existing unlocked Lint Gate App credential in Secret Service. Preload the RC4
+image by the digest in the README. For Rolling Release, set
+`LINT_GATE_RR_RUNTIME` to the protected resolver root with `node/node`,
+`engine/node_modules`, `reviewed` and `reviewed.json`. Provision it using the
+[reviewed dependency procedure](source-frozen-resolver.md). Never use the PR
+checkout as the runtime root. Upkeep uses the scanner without that runtime.
+
+```sh
+node integrations/source/watch-pulls.ts lhajoosten/rolling-release 350 --preview
+node integrations/source/watch-pulls.ts lhajoosten/rolling-release 350 --publish
+node integrations/source/watch-pulls.ts lhajoosten/upkeep-bot - --follow
+```
+
+Run at most one publisher per repository. Stop its polling session before
+running a one-off publication for that repository. The controller waits for
+App status and comment readback on the exact comparison and reuses the
+comparison's comment on replay. Keep the host and unlocked session online.
+When the host or evidence is unavailable, new heads lack a passing App check.
+
+Keep existing hidden checks required during qualification. Verify the actual
+`app:lint-gate` verdict and `lint-gate[app]` comment on each repository, including
+a blocked comparison, before changing required checks. Add the real App check
+to branch protection before removing a hidden check. Keep the existing
+up-to-date and linear-history rules and all other branch protections.
