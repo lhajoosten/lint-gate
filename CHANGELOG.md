@@ -2,6 +2,49 @@
 
 <!-- release-log:pending:v1 sha256:62e6a04c819cc7ae795011be4b388124f6df6f4b358ea5d2b73abef9f14c1341 -->
 
+## v1.0.0
+
+Release: v1.0.0 - (2027-01-02)
+
+### Summary
+
+This release includes 5 features, 3 fixes, 5 documentation changes and 6 maintenance changes.
+
+### What changed
+
+#### Features
+
+- feat(check): qualify native engines and add an optional terminal report viewer ([#181](https://source.tanstack.com/@lhajoosten/lint-gate/pull/181), by [@lhajoosten](https://source.tanstack.com/@lhajoosten))
+- feat(feedback): reconcile PR discussions per verified workflow run ([#184](https://source.tanstack.com/@lhajoosten/lint-gate/pull/184), by [@lhajoosten](https://source.tanstack.com/@lhajoosten))
+- feat(feedback): recover native cancellation and reconnect runs ([#190](https://source.tanstack.com/@lhajoosten/lint-gate/pull/190), by [@lhajoosten](https://source.tanstack.com/@lhajoosten))
+- feat(feedback): ship verified App publishers in v1.0.0-rc.4 ([#193](https://source.tanstack.com/@lhajoosten/lint-gate/pull/193), by [@lhajoosten](https://source.tanstack.com/@lhajoosten))
+- feat(source): qualify visible App checks for release repositories ([#195](https://source.tanstack.com/@lhajoosten/lint-gate/pull/195), by [@lhajoosten](https://source.tanstack.com/@lhajoosten))
+
+#### Bugfixes
+
+- fix(source): resolve frozen pnpm dependencies in protected architecture checks ([#182](https://source.tanstack.com/@lhajoosten/lint-gate/pull/182), by [@lhajoosten](https://source.tanstack.com/@lhajoosten))
+- fix(feedback): verify GitHub target workflow completions against both revisions ([#185](https://source.tanstack.com/@lhajoosten/lint-gate/pull/185), by [@lhajoosten](https://source.tanstack.com/@lhajoosten))
+- fix(feedback): recognize verified cancelled Source runs ([#187](https://source.tanstack.com/@lhajoosten/lint-gate/pull/187), by [@lhajoosten](https://source.tanstack.com/@lhajoosten))
+
+#### Documentation
+
+- docs: refresh project banner ([#175](https://source.tanstack.com/@lhajoosten/lint-gate/pull/175), by [@lhajoosten](https://source.tanstack.com/@lhajoosten))
+- docs(governance): standardize Source repository governance ([#176](https://source.tanstack.com/@lhajoosten/lint-gate/pull/176), by [@lhajoosten](https://source.tanstack.com/@lhajoosten))
+- docs(release): document published RC2 and native reporting ([#189](https://source.tanstack.com/@lhajoosten/lint-gate/pull/189), by [@lhajoosten](https://source.tanstack.com/@lhajoosten))
+- docs(release): document Lint Gate RC3 preview ([#192](https://source.tanstack.com/@lhajoosten/lint-gate/pull/192), by [@lhajoosten](https://source.tanstack.com/@lhajoosten))
+- docs(release): pin RC4 and explain trusted feedback delivery ([#194](https://source.tanstack.com/@lhajoosten/lint-gate/pull/194), by [@lhajoosten](https://source.tanstack.com/@lhajoosten))
+
+#### Maintenance
+
+- chore: pin Rolling Release v1.3.3 ([#178](https://source.tanstack.com/@lhajoosten/lint-gate/pull/178), by [@lhajoosten](https://source.tanstack.com/@lhajoosten))
+- chore(release): prepare v0.12.0 ([#183](https://source.tanstack.com/@lhajoosten/lint-gate/pull/183), by [@lhajoosten](https://source.tanstack.com/@lhajoosten))
+- chore(release): prepare v1.0.0-rc.1 ([#186](https://source.tanstack.com/@lhajoosten/lint-gate/pull/186), by [@lhajoosten](https://source.tanstack.com/@lhajoosten))
+- chore(release): prepare v1.0.0-rc.2 ([#188](https://source.tanstack.com/@lhajoosten/lint-gate/pull/188), by [@lhajoosten](https://source.tanstack.com/@lhajoosten))
+- chore(release): prepare v1.0.0-rc.3 ([#191](https://source.tanstack.com/@lhajoosten/lint-gate/pull/191), by [@lhajoosten](https://source.tanstack.com/@lhajoosten))
+- ci(release): verify Lint Gate originals with the RR v2.1.1 caller ([#196](https://source.tanstack.com/@lhajoosten/lint-gate/pull/196), by [@lhajoosten](https://source.tanstack.com/@lhajoosten))
+
+**Full changelog**: [v0.11.1...v1.0.0](https://source.tanstack.com/@lhajoosten/lint-gate/compare/v0.11.1...v1.0.0)
+
 ## v1.0.0-rc.4
 
 - Publish a separate GitHub App check for merge decisions and keep advisory results visible. Reject missing, stale and cancelled evidence and reconcile retries against the original run.
